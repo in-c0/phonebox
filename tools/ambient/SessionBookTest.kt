@@ -1,0 +1,4 @@
+import ambient.SessionBook
+fun main() {
+ val b=SessionBook(); check(!b.wake("GPT",false)); check(b.wake("GPT",true)); check(b.append("GPT","first")); check(b.wake("Claude",true)); check(!b.append("GPT","wrong")); check(b.append("Claude","second")); check(b.authorize("GPT",true,true,false)==null); check(b.authorize("Claude",false,true,false)==null); check(b.authorize("Claude",true,false,false)==null); check(b.authorize("Claude",true,true,true)==null); val c=b.authorize("Claude",true,true,false)!!; check(b.authorize("Claude",true,true,false)==null); check(b.wake("GPT",true)); val g=b.authorize("GPT",true,true,false)!!; check(g.id!=c.id); check(!b.acknowledge("GPT",c.id)); check(b.acknowledge("Claude",c.id)); check(b.draft("GPT")=="first"); check(b.acknowledge("GPT",g.id)); println("SessionBook checks passed")
+}
