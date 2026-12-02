@@ -1,0 +1,7 @@
+{
+  "profile": "device-bench",
+  "note": "Frozen 2026-12-02 (Ji picked the voice-benchmark option). Wake loop of the Ambient phone app, judged by android/ambient-bench over incubation/ambient-wake/corpus.json. Thresholds follow openWakeWord's stated practical targets (<5% false-reject, <0.5 false-accept/hour), loosened for a first loop: 90% accept, 80% mention reject, ≤1 false wake/hour on TV speech.",
+  "bench": { "file": "bench/bench.json", "min": { "address_accept": 0.9, "mention_reject": 0.8 }, "max": { "noise_wakes_per_hour": 1 } },
+  "slop": true,
+  "critical": 0
+}

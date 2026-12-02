@@ -1,10 +1,9 @@
 package ambient.voice.android
 
 import ambient.voice.Profile
-import ambient.voice.Profiles
-import ambient.voice.WakeVerifier
+import ambient.voice.Asr
+import ambient.voice.WakeStream
 import ambient.voice.WakeWindow
-import ambient.voice.Word
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
@@ -105,57 +104,19 @@ class Ears(
         val aec = if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true } else null
         val ns = if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true } else null
         val vosk = Recognizer(model, rate.toFloat()).apply { setWords(true) }
+        val asr = object : Asr {
+            override fun accept(buf: ShortArray, n: Int) = vosk.acceptWaveForm(buf, n)
+            override fun result(): String = vosk.result
+            override fun partial(): String = vosk.partialResult
+            override fun flush(): String = vosk.finalResult
+        }
+        val stream = WakeStream(asr, profiles, selfSpeaking, onProvisional, onWindow, heard, rate)
         val buf = ShortArray(1600) // 100 ms
-        val recent = ArrayDeque<Word>()
-        var audioSec = 0.0
-        var pending: Pending? = null
-        var speakingSeen = false
         try {
             rec.startRecording()
-            while (running) {
-                val n = rec.read(buf, 0, buf.size)
-                if (n <= 0) continue
-                audioSec += n / rate.toDouble()
-                if (selfSpeaking()) speakingSeen = true
-                val final = vosk.acceptWaveForm(buf, n)
-                if (final) addWords(recent, vosk.result, audioSec)
-                else if (pending == null) {
-                    val partial = JSONObject(vosk.partialResult).optString("partial")
-                    val p = if (partial.isNotEmpty() && !selfSpeaking()) WakeVerifier.partialHit(partial, profiles()) else null
-                    if (p != null) { pending = Pending(p, audioSec, speakingSeen); onProvisional(p) }
-                }
-                val pd = pending
-                if (pd != null && audioSec >= pd.at + WakeVerifier.WINDOW_SEC) {
-                    if (!final) addWords(recent, vosk.finalResult, audioSec) // flush what was said after the name
-                    val words = recent.filter { it.end >= pd.at - 2 * WakeVerifier.WINDOW_SEC }
-                    val hit = words.lastOrNull { w -> pd.profile.wakeWords.any { Profiles.byWord(listOf(pd.profile), w.text) != null || w.text.contains(it) } }
-                    val window = WakeWindow(pd.profile.id, hit?.start ?: (pd.at - 1), hit?.end ?: pd.at, words,
-                        selfSpeaking = pd.speaking || selfSpeaking())
-                    pending = null; speakingSeen = false
-                    recent.clear() // the window is judged once; rejected audio leaves no trace
-                    onWindow(pd.profile, window)
-                }
-                while (recent.isNotEmpty() && recent.first().end < audioSec - 10) recent.removeFirst()
-                if (pending == null && !selfSpeaking()) speakingSeen = false
-            }
+            while (running) stream.feed(buf, rec.read(buf, 0, buf.size))
         } finally {
             runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release(); vosk.close()
         }
-    }
-
-    private data class Pending(val profile: Profile, val at: Double, val speaking: Boolean)
-
-    private fun addWords(into: ArrayDeque<Word>, json: String, nowSec: Double) {
-        val arr = JSONObject(json).optJSONArray("result") ?: return
-        val got = (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o -> Word(o.getString("word"), o.getDouble("start"), o.getDouble("end"), o.optDouble("conf", 1.0)) } }
-        align(got, nowSec).forEach { into.addLast(it) }
-        heard(got.joinToString(" ") { it.text })
-    }
-
-    /** Vosk word times may restart after a flush; re-anchor each result so its last word ends at [nowSec]. */
-    private fun align(words: List<Word>, nowSec: Double): List<Word> {
-        val last = words.maxOfOrNull { it.end } ?: return words
-        val shift = nowSec - last
-        return if (shift > 1.5 || shift < -0.5) words.map { it.copy(start = it.start + shift, end = it.end + shift) } else words
     }
 }

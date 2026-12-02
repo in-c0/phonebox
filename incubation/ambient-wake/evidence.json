@@ -1,0 +1,60 @@
+{
+ "job": "talk to my assistant by name from anywhere without pressing a button, and without it waking up for the TV or other people",
+ "builder": "claude.ai/code/session_01S3MvYUriLNjWExeyxrHnEd",
+ "anchors": [
+  {
+   "url": "https://github.com/in-c0/combinatory-venture-farming/issues/1195#issuecomment-7332601565",
+   "author": "in-c0 (Ji, owner)",
+   "date": "2026-12-02",
+   "quote": "3초정도 앞뒤로 분석해서 만약 노이즈에 잘못 깨어난것 같으면 다시 잠듬 ... 활성화를위해 따로 버튼을 누르거나 필요도 없음",
+   "read_directly": true
+  },
+  {
+   "url": "https://community.home-assistant.io/t/i-built-a-speaker-verification-proxy-that-filters-out-tv-noise-from-voice-commands/986233",
+   "author": "jxlarrea",
+   "date": "2026-02-13",
+   "quote": "The satellite picks up everything - my voice, the TV, whoever else is in the room.",
+   "read_directly": true
+  },
+  {
+   "url": "https://community.home-assistant.io/t/voice-assistant-preview-edition-sometimes-listens-while-idle/980426",
+   "author": "OlegsJ",
+   "date": "2026-01-28",
+   "quote": "Sometimes it responds when I'm watching YouTube or talking to someone.",
+   "read_directly": true
+  },
+  {
+   "url": "https://en.community.sonos.com/amazon-alexa-and-sonos-229102/keeps-hearing-things-that-aren-t-alexa-6793527",
+   "author": "danielkea",
+   "date": "2017-11-04",
+   "quote": "I was watching tv last night and 6 times in one hour she muted the tv volume and beeped as if she heard her name.",
+   "read_directly": true
+  },
+  {
+   "url": "https://en.community.sonos.com/amazon-alexa-and-sonos-229102/keeps-hearing-things-that-aren-t-alexa-6793527",
+   "author": "shadybee",
+   "date": "2017-11-05",
+   "quote": "Alexa wakes up all the time when Bloomberg TV is on",
+   "read_directly": true
+  },
+  {
+   "url": "https://bitworking.org/news/2026/06/fixing-false-positives-in-the-homebrain/",
+   "author": "Joe Gregorio",
+   "date": "2026-06-05",
+   "quote": "one the most pressing issues with the HomeBrain has been false positives",
+   "read_directly": true
+  }
+ ],
+ "verified_by": {
+  "agent": "claude-subagent/haiku-verifier (separate agent, did not collect)",
+  "provider": "anthropic",
+  "at": "2026-12-02T05:50:00Z",
+  "checked": [
+   "https://bitworking.org/news/2026/06/fixing-false-positives-in-the-homebrain/",
+   "https://community.home-assistant.io/t/i-built-a-speaker-verification-proxy-that-filters-out-tv-noise-from-voice-commands/986233",
+   "https://community.home-assistant.io/t/voice-assistant-preview-edition-sometimes-listens-while-idle/980426",
+   "https://en.community.sonos.com/amazon-alexa-and-sonos-229102/keeps-hearing-things-that-aren-t-alexa-6793527",
+   "https://github.com/in-c0/combinatory-venture-farming/issues/1195#issuecomment-7332601565"
+  ]
+ }
+}

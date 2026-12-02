@@ -1,0 +1,88 @@
+package ambient.voice
+
+import org.json.JSONObject
+
+/** The recogniser as the wake loop sees it (Vosk on the phone, desktop Vosk in the benchmark). */
+interface Asr {
+    /** Feed PCM; true when an utterance was finalised (then [result] holds it). */
+    fun accept(buf: ShortArray, n: Int): Boolean
+    fun result(): String
+    fun partial(): String
+    /** Force the current utterance out (used 3 s after a name to judge what followed it). */
+    fun flush(): String
+}
+
+/**
+ * The always-on wake loop without the microphone: a wake name in a *partial* result starts a provisional
+ * wake at once; the words from up to ~6 s before to 3 s after are then handed to [onWindow] for
+ * [WakeVerifier]. Shared by the phone (Ears) and the offline benchmark so both run the same code.
+ */
+class WakeStream(
+    private val asr: Asr,
+    private val profiles: () -> List<Profile>,
+    private val selfSpeaking: () -> Boolean,
+    private val onProvisional: (Profile) -> Unit,
+    private val onWindow: (Profile, WakeWindow) -> Unit,
+    private val heard: (String) -> Unit = {},
+    private val rate: Int = 16_000,
+) {
+    var audioSec = 0.0; private set
+    private val recent = ArrayDeque<Word>()
+    private var pending: Pending? = null
+    private var speakingSeen = false
+    private val ring = ShortArray(rate * 8) // last 8 s of audio, for the free transcription after an accepted wake
+    private var ringPos = 0L
+
+    private data class Pending(val profile: Profile, val at: Double, val speaking: Boolean)
+
+    fun feed(buf: ShortArray, n: Int) {
+        if (n <= 0) return
+        audioSec += n / rate.toDouble()
+        for (i in 0 until n) ring[((ringPos + i) % ring.size).toInt()] = buf[i]
+        ringPos += n
+        if (selfSpeaking()) speakingSeen = true
+        val final = asr.accept(buf, n)
+        if (final) addWords(asr.result())
+        if (pending == null) {
+            // a name inside an utterance that just finalised counts too (short calls can end before a partial shows it)
+            val text = if (final) recent.takeLast(12).joinToString(" ") { it.text } else JSONObject(asr.partial()).optString("partial")
+            val p = if (text.isNotEmpty() && !selfSpeaking()) WakeVerifier.partialHit(text, profiles()) else null
+            if (p != null) { pending = Pending(p, audioSec, speakingSeen); onProvisional(p) }
+        }
+        val pd = pending
+        if (pd != null && audioSec >= pd.at + WakeVerifier.WINDOW_SEC) {
+            if (!final) addWords(asr.flush()) // flush what was said after the name
+            val words = recent.filter { it.end >= pd.at - 2 * WakeVerifier.WINDOW_SEC }
+            val merged = WakeVerifier.mergeSpelled(words, pd.profile.wakeWords)
+            val names = pd.profile.wakeWords.map(Text::norm)
+            val hit = merged.lastOrNull { w -> names.any { Text.norm(w.text).startsWith(it) } }
+            val hitEnd = hit?.end ?: pd.at
+            val window = WakeWindow(pd.profile.id, hit?.start ?: (pd.at - 1), hitEnd, words,
+                selfSpeaking = pd.speaking || selfSpeaking(), after = audioSince(hitEnd))
+            pending = null; speakingSeen = false
+            recent.clear() // the window is judged once; rejected audio leaves no trace
+            onWindow(pd.profile, window)
+        }
+        while (recent.isNotEmpty() && recent.first().end < audioSec - 10) recent.removeFirst()
+        if (pending == null && !selfSpeaking()) speakingSeen = false
+    }
+
+    private fun audioSince(sec: Double): ShortArray {
+        val want = ((audioSec - sec).coerceIn(0.0, ring.size / rate.toDouble() - 0.1) * rate).toInt()
+        return ShortArray(want) { i -> ring[((ringPos - want + i) % ring.size).toInt()] }
+    }
+
+    private fun addWords(json: String) {
+        val arr = JSONObject(json).optJSONArray("result") ?: return
+        val got = (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o -> Word(o.getString("word"), o.getDouble("start"), o.getDouble("end"), o.optDouble("conf", 1.0)) } }
+        align(got, audioSec).forEach { recent.addLast(it) }
+        heard(got.joinToString(" ") { it.text })
+    }
+
+    /** Vosk word times may restart after a flush; re-anchor a result whose last word ends far from now. */
+    private fun align(words: List<Word>, nowSec: Double): List<Word> {
+        val last = words.maxOfOrNull { it.end } ?: return words
+        val shift = nowSec - last
+        return if (shift > 1.5 || shift < -0.5) words.map { it.copy(start = it.start + shift, end = it.end + shift) } else words
+    }
+}
