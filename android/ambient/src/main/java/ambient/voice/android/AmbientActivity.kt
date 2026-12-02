@@ -84,8 +84,13 @@ class AmbientActivity : Activity() {
     override fun onStart() { super.onStart(); AmbientState.listen(listener) }
     override fun onStop() { AmbientState.unlisten(listener); super.onStop() }
 
+    override fun onPause() { visible = false; super.onPause() }
+
     override fun onResume() {
         super.onResume()
+        visible = true
+        // an update may be waiting for Android's one-time confirmation: check now, while we may show it
+        Thread { runCatching { Updater.check(this) } }.start()
         allow.visibility = if (Updater.canInstall(this)) View.GONE else View.VISIBLE
         if (intent?.getBooleanExtra("autostart", false) == true && !AmbientState.now.running) { intent.removeExtra("autostart"); startAmbient() }
     }
@@ -189,6 +194,7 @@ class AmbientActivity : Activity() {
     }
 
     companion object {
+        @Volatile var visible = false
         private const val BG = 0xFF0B0D12.toInt()
         private const val CARD = 0xFF161A22.toInt()
         private const val MUTED = 0xFF8A93A6.toInt()

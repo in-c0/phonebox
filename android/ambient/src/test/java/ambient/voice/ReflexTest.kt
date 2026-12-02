@@ -305,3 +305,24 @@ class TextVerifierTest {
         assertFalse(ok("오늘 날씨가 좋네요.", "meta"))
     }
 }
+
+class SegmenterTest {
+    private fun tone(sec: Double, amp: Double) = ShortArray((16000 * sec).toInt()) { i -> (Math.sin(i * 0.2) * amp * 32767).toInt().toShort() }
+    private fun feedAll(s: Segmenter, a: ShortArray) { var i = 0; while (i < a.size) { val n = minOf(1600, a.size - i); s.feed(a.copyOfRange(i, i + n), n); i += n } }
+
+    @Test fun cutsOneUtteranceBetweenPauses() {
+        val out = ArrayList<ShortArray>()
+        val s = Segmenter(selfSpeaking = { false }) { out += it }
+        feedAll(s, tone(1.0, 0.005)); feedAll(s, tone(1.2, 0.3)); feedAll(s, tone(1.5, 0.005))
+        assertEquals(1, out.size)
+        assertTrue(out[0].size / 16000.0 in 1.2..2.5)
+    }
+
+    @Test fun dropsWhatWasHeardWhileSpeaking() {
+        var speaking = false
+        val out = ArrayList<ShortArray>()
+        val s = Segmenter(selfSpeaking = { speaking }) { out += it }
+        feedAll(s, tone(1.0, 0.005)); speaking = true; feedAll(s, tone(1.0, 0.3)); speaking = false; feedAll(s, tone(1.5, 0.005))
+        assertEquals(0, out.size)
+    }
+}

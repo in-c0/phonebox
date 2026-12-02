@@ -83,6 +83,8 @@ class Ears(
 ) {
     private val model = Model(modelDir.absolutePath)
     @Volatile private var running = false
+    /** Non-null while awake with Whisper available: the mic stays here and feeds dictation instead of the spotter. */
+    @Volatile var dictation: ambient.voice.Segmenter? = null
     private var thread: Thread? = null
 
     init { LibVosk.setLogLevel(LogLevel.WARNINGS) }
@@ -117,7 +119,11 @@ class Ears(
         val buf = ShortArray(1600) // 100 ms
         try {
             rec.startRecording()
-            while (running) stream.feed(buf, rec.read(buf, 0, buf.size))
+            while (running) {
+                val n = rec.read(buf, 0, buf.size)
+                val d = dictation
+                if (d != null) d.feed(buf, n) else stream.feed(buf, n)
+            }
         } finally {
             runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release(); vosk.close()
         }

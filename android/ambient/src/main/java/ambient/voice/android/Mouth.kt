@@ -87,6 +87,8 @@ class Dictation(private val ctx: Context, private val log: (String) -> Unit, pri
     private var sr: SpeechRecognizer? = null
     private var wanted = false
     private var lang = "ko"
+    private var preferOffline = true
+    private var forceDefault = false
 
     fun available() = SpeechRecognizer.isRecognitionAvailable(ctx)
 
@@ -99,13 +101,13 @@ class Dictation(private val ctx: Context, private val log: (String) -> Unit, pri
 
     private fun begin() {
         if (!wanted) return
-        if (sr == null) sr = (if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx))
+        if (sr == null) sr = (if (!forceDefault && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx))
             SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx)).apply { setRecognitionListener(listener) }
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang.startsWith("en")) "en-US" else "ko-KR")
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
         sr?.startListening(i)
     }
@@ -123,6 +125,8 @@ class Dictation(private val ctx: Context, private val log: (String) -> Unit, pri
             if (error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT && error != SpeechRecognizer.ERROR_NO_MATCH && error != lastErr) log("받아쓰기 오류 $error")
             lastErr = error
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { wanted = false; return }
+            // 12/13: the offline language pack isn't there — use whatever recogniser the phone has instead
+            if ((error == 12 || error == 13) && preferOffline) { preferOffline = false; sr?.destroy(); sr = null; forceDefault = true }
             again(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600 else 250)
         }
         override fun onReadyForSpeech(p: Bundle?) { lastErr = -1 }

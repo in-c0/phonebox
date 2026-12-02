@@ -185,11 +185,28 @@ class AmbientService : Service() {
     /** One microphone owner at a time: Vosk while asleep, the phone recogniser while awake. */
     private fun setListening(on: Boolean) {
         listening = on
+        val e = ears; val w = whisper
+        if (e != null && w != null) {
+            // Whisper dictation on the phone: the mic never changes hands, no system recogniser, no language packs
+            e.dictation = if (on) ambient.voice.Segmenter(selfSpeaking = { mouth.isSpeaking }) { seg ->
+                confirmIo.execute {
+                    val t = w.transcribe(seg)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
+                    if (t.isNotEmpty() && !t.all { it == '?' || it == '.' || it == ' ' }) main.post {
+                        AmbientState.update { it.copy(heard = t) }
+                        Diag.event("utterance len=${t.length} cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper)")
+                        apply(conductor.utterance(t, echo = false))
+                    }
+                }
+            } else null
+            if (!on) e.start()
+            return
+        }
         if (on) { ears?.stop(); resumeDictation() }
         else { dictation.stop(); ears?.start() }
     }
 
     private fun resumeDictation() {
+        if (ears?.dictation != null) return // Whisper dictation runs inside Ears
         if (listening && !mouth.isSpeaking && conductor.phase != Phase.SLEEPING) dictation.start(conductor.current?.voice?.lang ?: "ko")
         if (conductor.phase == Phase.SLEEPING && !listening) ears?.start()
     }
