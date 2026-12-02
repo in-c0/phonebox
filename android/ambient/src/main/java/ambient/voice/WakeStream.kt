@@ -43,6 +43,8 @@ class WakeStream(
     private var bg = Double.NaN     // room level, dBFS (fast down, slow up); first frame seeds it
     private var quiet = 0.0         // seconds since the level last rose above the room
     private var onsetAt: Double? = null
+    private var quietEndedAt = -100.0
+    private var quietLen = 0.0
     private var lastOnset = -100.0
 
     fun feed(buf: ShortArray, n: Int) {
@@ -91,10 +93,12 @@ class WakeStream(
         val db = 10 * Math.log10(sum / n + 1e-12)
         val dt = n / rate.toDouble()
         if (bg.isNaN()) bg = db
-        if (db >= bg + ONSET_DB && quiet >= ONSET_QUIET && onsetAt == null && pending == null && audioSec - lastOnset >= ONSET_GAP && !selfSpeaking()) {
+        // speech ramps up over a frame or two: the pause counts if it ended at most 0.3 s ago
+        val pausedBefore = quiet >= ONSET_QUIET || (audioSec - quietEndedAt <= 0.3 && quietLen >= ONSET_QUIET)
+        if (db >= bg + ONSET_DB && pausedBefore && onsetAt == null && pending == null && audioSec - lastOnset >= ONSET_GAP && !selfSpeaking()) {
             onsetAt = audioSec - dt; lastOnset = audioSec
         }
-        quiet = if (db < bg + 6) quiet + dt else 0.0
+        if (db < bg + 6) quiet += dt else { if (quiet > 0) { quietEndedAt = audioSec; quietLen = quiet }; quiet = 0.0 }
         bg = if (db < bg) 0.7 * bg + 0.3 * db else 0.98 * bg + 0.02 * db
     }
 

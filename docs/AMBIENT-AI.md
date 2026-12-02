@@ -63,5 +63,25 @@ Stage-1 limits (stated, not hidden): no speaker verification (any voice near the
 - MEASURED_UNREPRODUCED: `vosk-model-small-ko-0.22` on Zeroth-Korean test (120 utterances, 20.7 min): CER 0.177, RTF 0.21 on one cloud CPU core. Good enough to spot names, too weak for dictation → the phone recogniser does dictation.
 - NOT RUN: anything on a phone (mic service, Vosk on ARM, TTS voices, SpeechRecognizer on S10), the bridge on macOS with the real `claude` CLI and `dns-sd`.
 
+## Wake loop after /iterate (2026-12-02, device-bench, engine PASSED at iteration 9 — proxy)
+Two stages: Vosk grammar spotter (names + 250 vocabulary fillers + openers) and a loudness-onset trigger find candidates on the phone; whisper.cpp (base-q5_1, JNI, ~60 MB, sha256-pinned) transcribes ~4 s around the candidate and `TextVerifier` decides address vs mention (jamo-fuzzy names, glued/misheard openers, particles, words before the name) and supplies the draft seed; when the transcript misses or hears the room, the spotter's timing/loudness evidence decides.
+
+Bench (`android/ambient-bench`, corpus `incubation/ambient-wake/corpus.json`: 3 Korean TTS voices × 2 rates, half over TV speech at −12 dB, 60 Zeroth-Korean clips as TV noise), same code and models as the phone:
+
+| iter | address accept | mention reject | false wakes/h | change |
+|---|---|---|---|---|
+| 0 | 0.01 | 0.96 | 0 | free recogniser (what 0.1.x shipped) |
+| 1 | 0.54 | 0.40 | 0 | grammar spotting |
+| 2 | 0.61 | 0.54 | 0 | loudness-aware running speech, openers |
+| 3 | 0.71 | 0.92 | 0 | whisper confirmer |
+| 4 | 0.76 | 0.94 | 0 | confirmer picks the profile, 250 fillers |
+| 5 | 0.82 | 0.94 | 0 | fuzzy spotting |
+| 6 | 0.85 | 0.94 | 0 | wide-window retry |
+| 7 | 0.85 | 0.94 | 0 | slop-gate fixes (3 critical → 0) |
+| 8 | 0.86 | 0.94 | 0 | loudness-onset trigger |
+| 9 | 0.90 | 0.94 | 0 | onset pause fix, misheard openers, dotted acronyms |
+
+Evidence grade: SYNTHETIC (TTS voices, mixed noise) and REPRODUCED in-session; not Ji's voice, not the S10's microphone or CPU. Whisper latency on an S10 is unmeasured (desktop ~1.3 s per call with 4 threads). Real lane: Ji Line `/ambient/report` diagnostics once Ji runs 0.2.x.
+
 ## Gates
 P1: compare foreground service and VoiceInteractionService on physical Android, screen off, reboot, battery, mute. P2: existing-client new conversation/model selection/response retrieval feasibility. P3: draft editing, wake/command ambiguity, idempotent sends and privacy tests. P4: multi-assistant and device handoff. P5: real-world pilot. No claim of implementation or device validation until evidence exists.

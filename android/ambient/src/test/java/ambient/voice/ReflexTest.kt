@@ -296,6 +296,7 @@ class TextVerifierTest {
     @Test fun addressesAndMentions() {
         assertEquals(Verdict.Accept("몇 시야."), TextVerifier.judge("자비스, 몇 시야.", "jarvis"))
         assertTrue(ok("하이클로드", "claude")); assertTrue(ok("야 자비스", "jarvis"))
+        assertTrue(ok("G.P.T.", "gpt")); assertTrue(ok("배이클로드", "claude"))
         assertTrue(ok("매타.", "meta")); assertTrue(ok("잡히스야.", "jarvis")); assertTrue(ok("지필", "gpt"))
         assertFalse(ok("클로드가 그러는데 이거 괜찮대.", "claude"))
         assertFalse(ok("오늘 클로드 써봤는데 진짜 좋더라", "claude"))

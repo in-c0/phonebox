@@ -71,13 +71,22 @@ object TextVerifier {
         return false
     }
 
-    private fun stripOpener(tok: String): String =
-        openers.filter { it.length >= 2 && tok.startsWith(it) && tok.length > it.length }.maxByOrNull { it.length }?.let { tok.removePrefix(it) } ?: tok
+    /** "헤이클로드", "배이클로드" (헤이 misheard): an opener glued to the name, exact or within 2 jamo edits. */
+    private fun stripOpener(tok: String): String {
+        openers.filter { it.length >= 2 && tok.startsWith(it) && tok.length > it.length }.maxByOrNull { it.length }?.let { return tok.removePrefix(it) }
+        for (k in 1..2) {
+            if (tok.length <= k + 1) continue
+            val head = tok.take(k)
+            if (openers.any { o -> o.length == k && o.first() in '\uAC00'..'\uD7A3' && edit(jamo(head), jamo(o)) <= 2 } &&
+                variants.values.flatten().any { n -> tok.drop(k).startsWith(n) }) return tok.drop(k)
+        }
+        return tok
+    }
 
     fun judge(text: String, profileId: String): Verdict {
         val names = (variants[profileId] ?: return Verdict.Reject("unknown profile")).map { it.lowercase() }
         // sentences, then words; punctuation inside a sentence is dropped
-        val sentences = text.replace("\uFFFD", "").lowercase().split(Regex("[.?!。\\n]+")).map { s -> s.split(Regex("[\\s,，、~]+")).map { it.trim('"', '\'', '“', '”') }.filter { it.isNotEmpty() } }
+        val sentences = text.replace("\uFFFD", "").replace(Regex("(?<=\\b[A-Za-z])\\.(?=[A-Za-z]\\b)"), "").lowercase().split(Regex("[.?!。\\n]+")).map { s -> s.split(Regex("[\\s,，、~]+")).map { it.trim('"', '\'', '“', '”') }.filter { it.isNotEmpty() } }
         for (words in sentences) {
             val ws = words.map(::stripOpener)
             val i = ws.indexOfFirst { nameLen(it, names) > 0 }

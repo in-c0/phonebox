@@ -1,5 +1,5 @@
 {
- "at": "2026-12-02T10:00:06.679714454Z",
+ "at": "2026-12-02T10:25:55.722223149Z",
  "grammar": true,
  "counts": {
   "address": 72,
@@ -11,7 +11,7 @@
  "metrics": {
   "address_provisional": 0.9027777777777778,
   "mention_reject": 0.9375,
-  "address_accept": 0.8611111111111112,
+  "address_accept": 0.9027777777777778,
   "noise_wakes_per_hour": 0,
   "noise_provisional_per_hour": 51.413585536878
  },
@@ -347,14 +347,14 @@
   },
   {
    "file": "address_027.wav",
-   "accepted": null,
+   "accepted": "claude",
    "text": "헤이 클로드",
    "category": "address",
-   "ok": false,
+   "ok": true,
    "events": [
     "wake? jarvis",
     "heard: 수 수 자비스 헤이 삼 로 들 자비스 사이에서",
-    "reject jarvis: confirmer did not hear the name \u2014 heard \"배이클로드\" | 수(0.70 0.78-0.87 -38dB) 수(1.00 0.87-1.14 -31dB) 자비스(0.55 1.14-1.56 -31dB) 헤이(0.55 1.56-1.68 -15dB) 삼(1.00 1.68-1.92 -18dB) 로(1.00 1.92-2.04 -14dB) 들(1.00 2.04-2.19 -27dB) 자비스(1.00 2.19-2.73 -34dB) 사이에서(0.83 3.59-4.26 -35dB)"
+    "accept jarvis seed=\"\" | 수(0.70 0.78-0.87 -38dB) 수(1.00 0.87-1.14 -31dB) 자비스(0.55 1.14-1.56 -31dB) 헤이(0.55 1.56-1.68 -15dB) 삼(1.00 1.68-1.92 -18dB) 로(1.00 1.92-2.04 -14dB) 들(1.00 2.04-2.19 -27dB) 자비스(1.00 2.19-2.73 -34dB) 사이에서(0.83 3.59-4.26 -35dB)"
    ]
   },
   {
@@ -403,7 +403,8 @@
    "events": [
     "wake? jarvis",
     "heard: 수 연구진 아이 자비스 백 수 간 한 협상 까지 사 사이에서 줄",
-    "reject jarvis: confirmer did not hear the name \u2014 heard \"맵다, 안녕?\" | 수(1.00 0.74-1.14 -31dB) 연구진(1.00 1.14-1.56 -32dB) 아이(1.00 1.56-1.77 -31dB) 자비스(1.00 1.77-2.38 -32dB) 백(0.51 2.38-2.76 -19dB) 수(0.45 2.76-3.09 -33dB) 간(0.79 3.12-3.38 -32dB) 한(0.38 3.38-3.54 -14dB) 협상(1.00 3.54-3.90 -21dB) 까지(1.00 3.90-4.14 -35dB) 사(1.00 4.14-4.87 -37dB) 사이에서(0.63 4.87-5.28 -38dB) 줄(0.55 5.28-5.88 -39dB)"
+    "reject jarvis: confirmer did not hear the name \u2014 heard \"맵다, 안녕?\" | 수(1.00 0.74-1.14 -31dB) 연구진(1.00 1.14-1.56 -32dB) 아이(1.00 1.56-1.77 -31dB) 자비스(1.00 1.77-2.38 -32dB) 백(0.51 2.38-2.76 -19dB) 수(0.45 2.76-3.09 -33dB) 간(0.79 3.12-3.38 -32dB) 한(0.38 3.38-3.54 -14dB) 협상(1.00 3.54-3.90 -21dB) 까지(1.00 3.90-4.14 -35dB) 사(1.00 4.14-4.87 -37dB) 사이에서(0.63 4.87-5.28 -38dB) 줄(0.55 5.28-5.88 -39dB)",
+    "onset onset without a call \u2014 heard \"-아유, 아유, 아유, 아유, 아유, 아유, 아유, 아유,\""
    ]
   },
   {
@@ -591,7 +592,7 @@
    "category": "address",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"헬클로드\"",
+    "onset accept claude seed=\"\"",
     "wake? claude",
     "heard: 수 오케이 일 로 지 된 상황에서 그러나 수 사",
     "accept claude seed=\"\" | 수(1.00 0.54-1.08 -28dB) 오케이(1.00 1.08-1.53 -17dB) 일(0.82 1.59-1.73 -13dB) 로(1.00 1.73-1.86 -12dB) 지(1.00 1.86-2.16 -23dB) 된(1.00 2.16-2.31 -32dB) 상황에서(1.00 2.31-2.93 -30dB) 그러나(0.82 2.97-3.42 -24dB) 수(1.00 3.42-3.66 -29dB) 사(0.63 3.66-3.88 -29dB)"
@@ -616,7 +617,7 @@
    "category": "address",
    "ok": false,
    "events": [
-    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???, ???\"",
+    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???\"",
     "heard: 수 수 시간이 시 하지 된다 인 이었다 해 붙어 사실을 사실을"
    ]
   },
@@ -638,7 +639,10 @@
    "text": "메타, 안녕",
    "category": "address",
    "ok": false,
-   "events": ["heard: 구 사 전 수 백 사이에서 사이에서 수 있었다 사 수 서 셈이다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"내 다, 안녕.\"",
+    "heard: 구 사 전 수 백 사이에서 사이에서 수 있었다 사 수 서 셈이다"
+   ]
   },
   {
    "file": "mention_052.wav",
@@ -738,11 +742,14 @@
   },
   {
    "file": "address_060.wav",
-   "accepted": null,
+   "accepted": "jarvis",
    "text": "자비스",
    "category": "address",
-   "ok": false,
-   "events": ["heard: 사기 시"]
+   "ok": true,
+   "events": [
+    "heard: 사기 시",
+    "onset accept jarvis seed=\"\""
+   ]
   },
   {
    "file": "address_061.wav",
@@ -849,6 +856,7 @@
    "category": "address",
    "ok": true,
    "events": [
+    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???\"",
     "wake? claude",
     "heard: 구속 수 사기 헤이 여전히 지금 지 피 도시 적으로 될 라는 시 현재 하지 사실을",
     "accept claude seed=\"오늘 날씨 어때?\" | 구속(0.97 0.45-0.72 -31dB) 수(0.42 0.72-0.86 -31dB) 사기(0.48 0.86-1.08 -30dB) 헤이(0.73 1.09-1.35 -30dB) 여전히(0.78 1.36-1.74 -33dB) 지금(0.47 1.74-2.00 -34dB) 지(1.00 2.00-2.19 -19dB) 피(0.98 2.19-2.32 -16dB) 도시(0.75 2.34-2.64 -22dB) 적으로(1.00 2.64-3.00 -22dB) 될(1.00 3.00-3.18 -13dB) 라는(0.49 3.18-3.38 -17dB) 시(0.84 3.38-3.51 -19dB) 현재(0.84 3.51-3.99 -22dB) 하지(0.57 4.32-4.62 -32dB) 사실을(1.00 4.79-6.15 -33dB)"
@@ -1073,11 +1081,14 @@
   },
   {
    "file": "address_088.wav",
-   "accepted": null,
+   "accepted": "gpt",
    "text": "지피티",
    "category": "address",
-   "ok": false,
-   "events": ["heard: 지 피 유치"]
+   "ok": true,
+   "events": [
+    "heard: 지 피 유치",
+    "onset accept gpt seed=\"\""
+   ]
   },
   {
    "file": "address_089.wav",
@@ -1497,7 +1508,7 @@
    "category": "noise",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ??\"",
+    "onset onset without a call \u2014 heard \"??, ???, ???, ???, ???, ???, ???, ???, ??\"",
     "heard: 수 한 상정 대통령 측은 아프리카 정신 과 관련 의 수 상황 게 대한 있다는 하지 하지는 경우 이란 의 할 은 상황 은 도 삼 하게 개 한다 는 사실을 이다"
    ]
   },
@@ -1576,6 +1587,8 @@
    "category": "noise",
    "ok": true,
    "events": [
+    "onset onset without a call \u2014 heard \"성력력이 강한 이 미생물들은 바닷물에서\"",
+    "onset onset without a call \u2014 heard \"바위가 치생긴 집에 칭칭히 바랍니다.\"",
     "heard: 재의결 장 한 기 생활 들은 사 상황에서 줄 과 분 한 정신 서 사실을 같은 당 사 유 가 지 생각 인 지 에 친박 습니다",
     "onset onset without a call \u2014 heard \"[뚜껑을 넣어줄게요]\""
    ]
@@ -1590,7 +1603,7 @@
     "wake? gpt",
     "heard: 지 으로 는 가 라면 불법 지 는 사실을 들은 면서 그 수 라는 대 자",
     "reject gpt: confirmer did not hear the name \u2014 heard \"???, ???, ???, ???, ???, ???, ???, ???, ??\" | 지(0.23 1.17-1.32 -45dB) 으로(0.68 1.89-2.25 -21dB) 는(0.81 2.25-2.43 -21dB) 가(0.44 2.43-2.58 -27dB) 라면(1.00 2.58-2.85 -19dB) 불법(1.00 2.88-3.18 -20dB) 지(0.79 3.18-3.63 -21dB) 는(0.79 3.63-3.75 -20dB) 사실을(1.00 3.75-4.08 -16dB) 들은(1.00 4.08-4.32 -22dB) 면서(0.59 4.32-4.74 -20dB) 그(1.00 4.80-4.95 -18dB) 수(1.00 4.95-5.13 -21dB) 라는(1.00 5.13-5.52 -17dB) 대(0.63 5.52-5.67 -25dB) 자(0.23 5.73-5.88 -19dB)",
-    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???, ???, ???, ???, ??\"",
+    "onset onset without a call \u2014 heard \"??, ???, ???, ???, ???, ???, ???, ???, ??\"",
     "heard: % 두 지 서 지 는 두 시 나무 사랑 분 시 분 에 일 모든 구속 이다 그러나 에서 을 경우 는 것 헤 그 를 지 우리 것 하였습니다"
    ]
   },
@@ -1627,7 +1640,7 @@
    "ok": true,
    "events": [
     "onset onset without a call \u2014 heard \"김범석 쿠팡 대표는 지난해 11월 3\"",
-    "onset onset without a call \u2014 heard \"??, ???, ???, ???, ???, ???, ???, ???, ??\"",
+    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???, ???\"",
     "heard: 진행 상당히 는 지방 의 시 일 삼 한다 말을 고 대통령 상황 위해 이천 씨는 육 년 한 만 면 이천 시 지 년 일 만 다 서 천 면 까지 는 하겠다고 고 했다"
    ]
   },
@@ -1662,6 +1675,7 @@
    "category": "noise",
    "ok": true,
    "events": [
+    "onset onset without a call \u2014 heard \"오늘 날의 청순행세대가 심각한 문제를 겪고 있습니다.\"",
     "heard: 사람이 천 선 현재 대 심각한 문제에 를 겹치 있다는 현재 될 수 의원의 여전히 하였습니다",
     "onset onset without a call \u2014 heard \"[뚜껑을 넣어줄게요]\""
    ]
@@ -1672,7 +1686,10 @@
    "text": "(zeroth test 18)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 시 게 구 과 하기가 해 도 하며 것 현장에 친박 인 할 백 삼 들을 상황 씨는 사 하기가 지 말 하지 다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"세계 보관지구의 노함이 보관 프로그램에\"",
+    "heard: 시 게 구 과 하기가 해 도 하며 것 현장에 친박 인 할 백 삼 들을 상황 씨는 사 하기가 지 말 하지 다"
+   ]
   },
   {
    "file": "noise_019.wav",
@@ -1680,7 +1697,10 @@
    "text": "(zeroth test 19)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 매각 언론 사이에서 대 상정 자 추정 삼 하는 박 하기도 아예 없다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"카울름사에서 대선 주작 취재를 장담하는\"",
+    "heard: 매각 언론 사이에서 대 상정 자 추정 삼 하는 박 하기도 아예 없다"
+   ]
   },
   {
    "file": "noise_020.wav",
@@ -1701,7 +1721,7 @@
    "ok": true,
    "events": [
     "onset onset without a call \u2014 heard \"프리시작 댄시 3층 집주인 이모시와\"",
-    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???, ???, ???\"",
+    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???\"",
     "heard: 들이 정신 시 삼 측은 지방 기 없이 이 시 지방 마음 에서 이 명의 수 측은 됐다 사 정신 측은 으로 추가 개 선 이 시 의 주장을 구속 상황 으로 이천 백 지 간 은 내 생활 것"
    ]
   },
@@ -1713,6 +1733,7 @@
    "ok": true,
    "events": [
     "onset onset without a call \u2014 heard \"수사 분부 관계장은 화제발생호 첫 신고\"",
+    "onset onset without a call \u2014 heard \"건물 출입으로 누군가 한명만 지나갔어도 피해\"",
     "heard: 추정 구 보다 장 년 사 지방 고 천 인 구 전 시간이 분 사이에서 거미 추정 % 두 분 가 한 육 만 지난 것은 피 우리 줄 있었다 을 것을 하며 안 사 가운데"
    ]
   },
@@ -1723,7 +1744,7 @@
    "category": "noise",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???, ???, ??\"",
+    "onset onset without a call \u2014 heard \"??, ???, ???, ???, ???, ???, ???, ???, ??\"",
     "heard: 사 씨는 지난 우리 모든 언론 과 장 시 간 정신 수 들을 할 정신 수 인 사기 시 사 사실을 가 한 이었다"
    ]
   },
@@ -1744,7 +1765,10 @@
    "text": "(zeroth test 25)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 정신 에서 들 육 시 수 줄 오케이 구 를 선 추가 에 가 장 한 전 하고 과 적인 경우 일 결정을 시 개 된다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"통신 회사들 역시 수준 케이블을 설치할 때\"",
+    "heard: 정신 에서 들 육 시 수 줄 오케이 구 를 선 추가 에 가 장 한 전 하고 과 적인 경우 일 결정을 시 개 된다"
+   ]
   },
   {
    "file": "noise_026.wav",
@@ -1753,7 +1777,7 @@
    "category": "noise",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"???, ???, ???, ??\"",
+    "onset onset without a call \u2014 heard \"이러로에 앱스어, They're going to come out and come out.\"",
     "heard: 하여 서 상황 인 하기 것을 아이 할 수 박 장 위해 말을 추정 지난 수 간 하기 만 하고 선 저기 관련 상정 해 당 기 지 않았다"
    ]
   },
@@ -1763,7 +1787,10 @@
    "text": "(zeroth test 27)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 씨는 주장을 일본 로 에 결혼 사 들 의 유 월 저기 줄 조 과 상정 지방 젊은 등 지방 우리 하고 시 로 이 사기 개 구속 현재 하고 것 에서 진행 되고 이다 할 수 사 의 적으로 혈투 한 삼 개 이다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"신회장은 일본 롯데 계열사들의 유월\"",
+    "heard: 씨는 주장을 일본 로 에 결혼 사 들 의 유 월 저기 줄 조 과 상정 지방 젊은 등 지방 우리 하고 시 로 이 사기 개 구속 현재 하고 것 에서 진행 되고 이다 할 수 사 의 적으로 혈투 한 삼 개 이다"
+   ]
   },
   {
    "file": "noise_028.wav",
@@ -1794,6 +1821,7 @@
    "category": "noise",
    "ok": true,
    "events": [
+    "onset onset without a call \u2014 heard \"한 온라인 영화관은 여자 아이돌 그룹에\"",
     "onset onset without a call \u2014 heard \"강사들에게 똑같이 피고 비슷한 포즈로 꼬스\"",
     "wake? meta",
     "heard: 삼 언론 인 의원의 역제안 아이 줄 불법 헤 일본 지 피 사실을 당 것을 당 사 들 에게 가 지 피 고 비슷한 % 서 천 메타",
@@ -1807,7 +1835,7 @@
    "category": "noise",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"??, ???, ???, ???, ???, ???, ???\"",
+    "onset onset without a call \u2014 heard \"지금 박근혜 후보에게 지난 대성대표를도\"",
     "heard: 지금 같은 의 회복 에게 지난 대 선 대 피고인 정신 사람 들 모든 가 적인 육 을 한 로 구속 적으로 분 게 아니 라는 사실을 대통령 개 서 하여 사면 시 습니다"
    ]
   },
@@ -1819,7 +1847,8 @@
    "ok": true,
    "events": [
     "onset onset without a call \u2014 heard \"1965년 5월 11일 김광진입니다.\"",
-    "heard: 천 백 유치 결혼 시 일 지방 지방 게 삼 분 젊은 당 하는 모든 피 한다 언론 의 수 자 습니다"
+    "heard: 천 백 유치 결혼 시 일 지방 지방 게 삼 분 젊은 당 하는 모든 피 한다 언론 의 수 자 습니다",
+    "onset onset without a call \u2014 heard \"이 상황에 판문점을 건강하는 모습이 한국 언론에 후찾되기도 했다.\""
    ]
   },
   {
@@ -1839,7 +1868,10 @@
    "text": "(zeroth test 34)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 들을 도 게 있는 하기가 새벽 문제에 하게 다시 기 이다 협상"]
+   "events": [
+    "onset onset without a call \u2014 heard \"그래도 권위에 있는 아이비리그 명문 대학의 발표\"",
+    "heard: 들을 도 게 있는 하기가 새벽 문제에 하게 다시 기 이다 협상"
+   ]
   },
   {
    "file": "noise_035.wav",
@@ -1871,7 +1903,10 @@
    "text": "(zeroth test 37)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 그 는 이 구 관련 들은 전 시 를 아프리카 한다 이란 장 하게 남부 유치 상황 결혼 말을 사 과 로 정신 했다고 일 했다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"그는 미국 관료들은 전시를 악화시켜\"",
+    "heard: 그 는 이 구 관련 들은 전 시 를 아프리카 한다 이란 장 하게 남부 유치 상황 결혼 말을 사 과 로 정신 했다고 일 했다"
+   ]
   },
   {
    "file": "noise_038.wav",
@@ -1939,7 +1974,7 @@
    "category": "noise",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???, ???, ???, ??\"",
+    "onset onset without a call \u2014 heard \"그러다 비받게 유승민의 의원은 침묵입니다.\"",
     "heard: 요 그러나 지방 게 육 인 의원의 은 친박 을 진행 박 대통령 의 투자를 다 상황 사"
    ]
   },
@@ -1949,7 +1984,10 @@
    "text": "(zeroth test 44)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 그렇게 자주 시 년 확보 들은 정신 과 피 전 일 까지 고 국민 들이 게 새벽 은 대한 을 어떤 개 만 줄 것이다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"이렇게 해주시면 후보들은 정책과 비전해가지고\"",
+    "heard: 그렇게 자주 시 년 확보 들은 정신 과 피 전 일 까지 고 국민 들이 게 새벽 은 대한 을 어떤 개 만 줄 것이다"
+   ]
   },
   {
    "file": "noise_045.wav",
@@ -1981,7 +2019,10 @@
    "text": "(zeroth test 47)",
    "category": "noise",
    "ok": true,
-   "events": ["heard: 사기 대통령 은 위한 인 것 삼 측은 협상 국민 헤이 사이에서 삼 모든 과 벌이고 정도 수 측은 저기 한다 고 한다"]
+   "events": [
+    "onset onset without a call \u2014 heard \"밖 대통령은 위민관 삼층 영상\"",
+    "heard: 사기 대통령 은 위한 인 것 삼 측은 협상 국민 헤이 사이에서 삼 모든 과 벌이고 정도 수 측은 저기 한다 고 한다"
+   ]
   },
   {
    "file": "noise_048.wav",
@@ -2037,7 +2078,7 @@
    "category": "noise",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"미디어가 거래선 전용 공간을 70%\"",
+    "onset onset without a call \u2014 heard \"?\"",
     "heard: 하지 요 와 거미 선 적인 간 을 지 시 % 로 확보 하여 삼 서 자 의 피고인 사 는 전 시간이 으로 개 간 것 시"
    ]
   },
@@ -2083,7 +2124,7 @@
    "category": "noise",
    "ok": true,
    "events": [
-    "onset onset without a call \u2014 heard \"???, ???, ???, ???, ???, ???, ???, ???, ??\"",
+    "onset onset without a call \u2014 heard \"또 바른 정답을 제외한 야산단을 탄핵을\"",
     "heard: 구속 다른 주장을 지 위한 야 삼 상황 사실을 구속 추정 구 했다"
    ]
   },
