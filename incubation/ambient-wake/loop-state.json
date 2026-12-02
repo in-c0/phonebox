@@ -18,8 +18,8 @@
   "require": [],
   "created": "2026-12-02T05:37:59.473Z",
   "max": 10,
-  "iteration": 8,
-  "status": "running",
+  "iteration": 9,
+  "status": "passed",
   "open": null,
   "gates_file": "/home/claude/phonebox/incubation/ambient-wake/gates.json",
   "gates_hash": "c9ecd2685427fba0",
@@ -28,11 +28,9 @@
     "auc": 0.529,
     "source": "/home/claude/combinatory-venture-farming/ops/validate/backtest/result.json"
   },
-  "best": 3.566,
+  "best": 3.9200999999999997,
   "stale": 0,
-  "last_failures": [
-    "bench:address_accept"
-  ],
+  "last_failures": [],
   "history": [
     {
       "i": 1,
@@ -313,6 +311,35 @@
       ],
       "advisory": [],
       "verdict": "CONTINUE"
+    },
+    {
+      "i": 9,
+      "why": [
+        "bench:address_accept"
+      ],
+      "at": "2026-12-02T10:03:59.349Z",
+      "ended": "2026-12-02T10:31:57.836Z",
+      "gates": {
+        "slop_pass": true,
+        "critical": 0,
+        "bench": true,
+        "bench_score": 1.9201,
+        "bench_metrics": {
+          "address_accept": 0.9027777777777778,
+          "mention_reject": 0.9375,
+          "noise_wakes_per_hour": 0
+        }
+      },
+      "cold_open_capture": null,
+      "cold_open_url": null,
+      "design_check": null,
+      "failures": [],
+      "removed": [],
+      "asset": "onset pause fix, glued/misheard opener, dotted acronyms (slop verdict carried from #7: no UI change)",
+      "score": 3.9200999999999997,
+      "reasons": [],
+      "advisory": [],
+      "verdict": "PASSED"
     }
   ]
 }

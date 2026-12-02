@@ -128,7 +128,8 @@ object WakeVerifier {
     fun judgeQuiet(w: WakeWindow, confirmer: Confirmer?): Verdict {
         if (confirmer == null) return Verdict.Reject("no confirmer")
         if (w.selfSpeaking) return Verdict.Reject("own voice was playing")
-        val text = confirmer.transcribe(w.around) ?: return Verdict.Reject("confirmer failed")
+        var text = confirmer.transcribe(w.around) ?: return Verdict.Reject("confirmer failed")
+        if (text.contains("??") && w.wide.size > w.around.size) confirmer.transcribe(w.wide)?.let { text = it }
         for (id in TextVerifier.variants.keys) { val v = TextVerifier.judge(text, id); if (v is Verdict.Accept) return Verdict.Accept(v.seed, id) }
         return Verdict.Reject("onset without a call — heard \"${text.take(60)}\"")
     }
