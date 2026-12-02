@@ -28,6 +28,8 @@ data class WakeWindow(
     val after: ShortArray = ShortArray(0),
     /** Audio from 0.6 s before the name to the end of the window, for the second-stage [Confirmer]. */
     val around: ShortArray = ShortArray(0),
+    /** The last ~6 s, for a retry when the short window comes back garbled or without the name. */
+    val wide: ShortArray = ShortArray(0),
 )
 
 sealed class Verdict {
@@ -99,7 +101,11 @@ object WakeVerifier {
         // The grammar spotter's words after the name are fillers, not what was said: never use them as the draft.
         if (confirmer == null) return judge(w, profile.wakeWords).let { if (it is Verdict.Accept) Verdict.Accept("") else it }
         if (w.selfSpeaking) return Verdict.Reject("own voice was playing")
-        val text = confirmer.transcribe(w.around) ?: return judge(w, profile, null)
+        var text = confirmer.transcribe(w.around) ?: return judge(w, profile, null)
+        if (w.wide.size > w.around.size && (text.contains("??") || named(text) == null)) {
+            // a short window cut out of TV/room sound often decodes as "???" or misses the call: hear it in context once
+            confirmer.transcribe(w.wide)?.let { if (named(it) != null || !it.contains("??")) text = it }
+        }
         val v = TextVerifier.judge(text, profile.id)
         if (v is Verdict.Accept) return v
         // the spotter often confuses names (TV, short calls); the transcript says who was really called
@@ -117,6 +123,9 @@ object WakeVerifier {
         }
         return Verdict.Reject("$reason — heard \"${text.take(80)}\"")
     }
+
+    private fun named(text: String): String? =
+        TextVerifier.variants.keys.firstOrNull { TextVerifier.judge(text, it).let { v -> v is Verdict.Accept || (v as Verdict.Reject).reason != TextVerifier.NOT_HEARD } }
 
     fun judge(w: WakeWindow, wakeWords: List<String>): Verdict {
         if (w.selfSpeaking) return Verdict.Reject("own voice was playing")
