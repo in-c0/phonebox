@@ -1,0 +1,14 @@
+{
+	"backtraceGraph" : 
+	{
+		"commands" : [],
+		"files" : [],
+		"nodes" : []
+	},
+	"installers" : [],
+	"paths" : 
+	{
+		"build" : "_deps/whisper-build/ggml/src/ggml-cpu",
+		"source" : "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-src/ggml/src/ggml-cpu"
+	}
+}

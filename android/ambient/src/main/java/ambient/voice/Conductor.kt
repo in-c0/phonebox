@@ -254,7 +254,7 @@ class Conductor(
     }
 
     companion object {
-        const val VERIFY_TIMEOUT_MS = 4_500L
+        const val VERIFY_TIMEOUT_MS = 9_000L // 3 s window + on-device confirmer (~2–4 s on an S10-class phone)
         const val CONFIRM_TIMEOUT_MS = 6_000L
         const val IDLE_SLEEP_MS = 30_000L
     }

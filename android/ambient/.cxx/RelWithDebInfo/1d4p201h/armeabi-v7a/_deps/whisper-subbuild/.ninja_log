@@ -1,0 +1,21 @@
+# ninja log v5
+0	33	1796197662048031072	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-mkdir	c7ed02d4876f5f9c
+0	33	1796197662048031072	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-mkdir	c7ed02d4876f5f9c
+33	6368	1796197668383436155	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-download	e28dac9630564f2e
+33	6368	1796197668383436155	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-download	e28dac9630564f2e
+6368	6380	0	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-update	aa19e177886131e3
+6368	6380	0	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-update	aa19e177886131e3
+6380	6386	1796197668400031299	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-patch	6f3b71dee1faa9b7
+6380	6386	1796197668400031299	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-patch	6f3b71dee1faa9b7
+6386	6392	1796197668404031299	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-configure	8ac39f57e8e10d7f
+6386	6392	1796197668404031299	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-configure	8ac39f57e8e10d7f
+6392	6397	1796197668412031299	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-build	b54df5da995f1674
+6392	6397	1796197668412031299	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-build	b54df5da995f1674
+6397	6401	1796197668416031299	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-install	910c1761c23a858a
+6397	6401	1796197668416031299	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-install	910c1761c23a858a
+6401	6406	1796197668420031300	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-test	a1d685307a0ca5d3
+6401	6406	1796197668420031300	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-test	a1d685307a0ca5d3
+6406	6412	1796197668424031300	CMakeFiles/whisper-populate-complete	5087cb2c48cd28c3
+6406	6412	1796197668424031300	whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-done	5087cb2c48cd28c3
+6406	6412	1796197668424031300	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/CMakeFiles/whisper-populate-complete	5087cb2c48cd28c3
+6406	6412	1796197668424031300	/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-subbuild/whisper-populate-prefix/src/whisper-populate-stamp/whisper-populate-done	5087cb2c48cd28c3

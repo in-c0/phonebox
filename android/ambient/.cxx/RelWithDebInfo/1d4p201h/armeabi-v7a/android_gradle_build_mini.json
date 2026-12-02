@@ -1,0 +1,62 @@
+{
+  "buildFiles": [
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-src/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-src/ggml/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-src/ggml/src/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-src/ggml/src/ggml-cpu/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-src/src/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/home/claude/sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/home/claude/sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "ggml-base::@adb943a8c98c89f2306b": {
+      "artifactName": "ggml-base",
+      "abi": "armeabi-v7a",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-build/ggml/src/libggml-base.a",
+      "runtimeFiles": []
+    },
+    "whisper::@042bb418fb5bf6c59093": {
+      "artifactName": "whisper",
+      "abi": "armeabi-v7a",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-build/src/libwhisper.a",
+      "runtimeFiles": []
+    },
+    "ambientwhisper::@6890427a1f51a3e7e1df": {
+      "artifactName": "ambientwhisper",
+      "abi": "armeabi-v7a",
+      "output": "/home/claude/phonebox/android/ambient/build/intermediates/cxx/RelWithDebInfo/1d4p201h/obj/armeabi-v7a/libambientwhisper.so",
+      "runtimeFiles": []
+    },
+    "ggml-cpu::@adb943a8c98c89f2306b": {
+      "artifactName": "ggml-cpu",
+      "abi": "armeabi-v7a",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-build/ggml/src/libggml-cpu.a",
+      "runtimeFiles": []
+    },
+    "ggml::@adb943a8c98c89f2306b": {
+      "artifactName": "ggml",
+      "abi": "armeabi-v7a",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-build/ggml/src/libggml.a",
+      "runtimeFiles": []
+    },
+    "parakeet::@042bb418fb5bf6c59093": {
+      "artifactName": "parakeet",
+      "abi": "armeabi-v7a",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/armeabi-v7a/_deps/whisper-build/src/libparakeet.a",
+      "runtimeFiles": []
+    }
+  }
+}

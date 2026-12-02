@@ -53,6 +53,8 @@ class AmbientService : Service() {
     private lateinit var bridge: BridgeClient
     private lateinit var profilesStore: ProfileStore
     private var ears: Ears? = null
+    @Volatile private var whisper: Whisper? = null
+    private val confirmIo = Executors.newSingleThreadExecutor()
     private var listening = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -90,19 +92,23 @@ class AmbientService : Service() {
     private fun loadEars() {
         try {
             val dir = VoskModels.ensure(this) { pct -> main.post { AmbientState.update { it.copy(model = "음성 모델 받는 중 $pct%") } } }
-            val e = Ears(dir, { conductor.profiles }, { mouth.isSpeaking },
+            val grammar = ambient.voice.WakeGrammar.json(assets.open("wake-fillers.txt").bufferedReader().readLines())
+            val e = Ears(dir, grammar, { conductor.profiles }, { mouth.isSpeaking },
                 onProvisional = { p -> main.post { Diag.event("wake? ${p.id}"); apply(conductor.wake(p.id)) } },
-                onWindow = { p, w -> main.post {
-                    val v = WakeVerifier.judge(w, p.wakeWords)
+                onWindow = { p, w -> confirmIo.execute { val v = WakeVerifier.judge(w, p, whisper); main.post {
                     Diag.event((if (v is ambient.voice.Verdict.Reject) "reject: ${Diag.mask(v.reason)}" else "accept") +
                         " · " + w.words.joinToString(" ") { "${Diag.mask(it.text)}(${"%.2f".format(it.conf)}@${"%.1f".format(it.start)})" } +
                         " · hit ${"%.1f".format(w.hitStart)}-${"%.1f".format(w.hitEnd)} self=${w.selfSpeaking}")
                     net.execute { Diag.flush("wake", force = true) }
                     if (v is ambient.voice.Verdict.Reject) AmbientState.log("창: " + w.words.joinToString(" ") { "${it.text}(${"%.1f".format(it.conf)})" }.ifBlank { "(빈 결과)" })
                     apply(conductor.verified(v))
-                } },
+                } } },
                 heard = { t -> if (t.isNotBlank()) main.post { if (conductor.phase != Phase.SLEEPING) AmbientState.log("들은 것: $t") } })
             main.post { ears = e; AmbientState.update { it.copy(model = "듣는 중 (기기 안에서만)") }; if (!listening) e.start() }
+            // second stage (address vs mention); until it loads the spotter decides alone
+            whisper = Whisper.load(this) { pct -> main.post { AmbientState.update { it.copy(model = "확인 모델 받는 중 $pct%") } } }
+            Diag.event("confirmer=${whisper != null}")
+            main.post { AmbientState.update { it.copy(model = if (whisper != null) "듣는 중 (기기 안에서만)" else "듣는 중 · 확인 모델 없음") } }
         } catch (e: Exception) {
             main.post { AmbientState.update { it.copy(model = "음성 모델 실패: ${e.message}") } }
         }
@@ -187,7 +193,7 @@ class AmbientService : Service() {
         getSharedPreferences("ambient-voice", Context.MODE_PRIVATE).edit().putBoolean("on", false).apply()
         Diag.event("stop"); Thread { Diag.flush("stop", force = true) }.start()
         main.removeCallbacksAndMessages(null)
-        ears?.close(); dictation.stop(); mouth.shutdown(); io.shutdownNow(); net.shutdownNow()
+        ears?.close(); dictation.stop(); mouth.shutdown(); io.shutdownNow(); net.shutdownNow(); confirmIo.shutdownNow(); whisper?.close()
         AmbientState.update { AmbientState.Snapshot() }
         super.onDestroy()
     }

@@ -5,6 +5,7 @@ import ambient.Delivery
 import ambient.Reconciled
 import ambient.SessionBook
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -278,7 +279,21 @@ class ConductorTest {
     }
 
     @Test fun verificationTimeoutSleeps() {
-        c.wake("jarvis"); now += 5_000
+        c.wake("jarvis"); now += 10_000
         assertTrue(Fx.DiscardWakeAudio in c.tick())
+    }
+}
+
+class TextVerifierTest {
+    private fun ok(t: String, p: String) = TextVerifier.judge(t, p) is Verdict.Accept
+    @Test fun addressesAndMentions() {
+        assertEquals(Verdict.Accept("몇 시야."), TextVerifier.judge("자비스, 몇 시야.", "jarvis"))
+        assertTrue(ok("하이클로드", "claude")); assertTrue(ok("야 자비스", "jarvis"))
+        assertTrue(ok("매타.", "meta")); assertTrue(ok("잡히스야.", "jarvis")); assertTrue(ok("지필", "gpt"))
+        assertFalse(ok("클로드가 그러는데 이거 괜찮대.", "claude"))
+        assertFalse(ok("오늘 클로드 써봤는데 진짜 좋더라", "claude"))
+        assertFalse(ok("메타버스 관련 뉴스 봤어?", "meta"))
+        assertFalse(ok("지피티한테 물어봤더니 모르더라.", "gpt"))
+        assertFalse(ok("오늘 날씨가 좋네요.", "meta"))
     }
 }

@@ -6,7 +6,7 @@ plugins {
 // Runs the phone's wake loop (WakeStream + WakeVerifier, compiled from the Ambient sources) over a recorded
 // corpus with desktop Vosk and the same Korean model, and writes bench.json for ops/incubate/engine.mjs.
 sourceSets["main"].kotlin.srcDir("../ambient/src/main/java")
-sourceSets["main"].kotlin.include("ambient/voice/Profiles.kt", "ambient/voice/WakeVerifier.kt", "ambient/voice/WakeStream.kt", "ambient/voice/WakeGrammar.kt", "ambient/bench/**")
+sourceSets["main"].kotlin.include("ambient/voice/Profiles.kt", "ambient/voice/WakeVerifier.kt", "ambient/voice/WakeStream.kt", "ambient/voice/WakeGrammar.kt", "ambient/voice/Confirm.kt", "ambient/bench/**")
 
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

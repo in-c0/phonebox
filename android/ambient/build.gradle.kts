@@ -20,8 +20,8 @@ android {
         applicationId = "net.oxog.phonebox.ambient"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // phones only; keeps Vosk's native libs small
     }
 
@@ -46,6 +46,8 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     lint { fatal += "NewApi" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
