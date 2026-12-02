@@ -52,6 +52,11 @@ class AmbientActivity : Activity() {
         face = runCatching { resources.getFont(net.oxog.phonebox.ambient.R.font.gowun_ui) }.getOrDefault(Typeface.DEFAULT)
         window.statusBarColor = BG; window.navigationBarColor = BG
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG); setPadding(dp(24), dp(36), dp(24), dp(24)); gravity = Gravity.CENTER_HORIZONTAL }
+        // version, big: Ji has to be able to see at a glance which build is running
+        val version = text(26f, Color.WHITE, ui = true).apply {
+            text = "v${net.oxog.phonebox.ambient.BuildConfig.VERSION_NAME}"; gravity = Gravity.CENTER
+            typeface = Typeface.create(face, Typeface.BOLD)
+        }
         status = text(13f, MUTED).apply { gravity = Gravity.CENTER; setOnLongClickListener { askMacAddress(); true } }
         orb = Orb(this).apply { setOnLongClickListener { log.visibility = if (log.visibility == View.VISIBLE) View.GONE else View.VISIBLE; true } }
         who = text(28f, Color.WHITE, ui = true).apply { gravity = Gravity.CENTER }
@@ -68,7 +73,8 @@ class AmbientActivity : Activity() {
             setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))) }
         }
         log = text(11f, 0xFF5C6370.toInt()).apply { maxLines = 40; visibility = View.GONE } // diagnostics: long-press the orb
-        root.addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        root.addView(version, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        root.addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         root.addView(orb, LinearLayout.LayoutParams(dp(240), dp(240)).apply { topMargin = dp(20) })
         root.addView(who, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         root.addView(state, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
