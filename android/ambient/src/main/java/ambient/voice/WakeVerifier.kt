@@ -124,6 +124,15 @@ object WakeVerifier {
         return Verdict.Reject("$reason — heard \"${text.take(80)}\"")
     }
 
+    /** A loudness-onset window: wake only if the confirmer clearly hears someone being addressed. */
+    fun judgeQuiet(w: WakeWindow, confirmer: Confirmer?): Verdict {
+        if (confirmer == null) return Verdict.Reject("no confirmer")
+        if (w.selfSpeaking) return Verdict.Reject("own voice was playing")
+        val text = confirmer.transcribe(w.around) ?: return Verdict.Reject("confirmer failed")
+        for (id in TextVerifier.variants.keys) { val v = TextVerifier.judge(text, id); if (v is Verdict.Accept) return Verdict.Accept(v.seed, id) }
+        return Verdict.Reject("onset without a call — heard \"${text.take(60)}\"")
+    }
+
     private fun named(text: String): String? =
         TextVerifier.variants.keys.firstOrNull { TextVerifier.judge(text, it).let { v -> v is Verdict.Accept || (v as Verdict.Reject).reason != TextVerifier.NOT_HEARD } }
 

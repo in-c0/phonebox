@@ -79,6 +79,7 @@ class Ears(
     private val onWindow: (Profile, WakeWindow) -> Unit,
     /** Debug: what the local recogniser heard, shown in the on-screen log so false rejects can be read. */
     private val heard: (String) -> Unit = {},
+    private val onQuiet: ((WakeWindow) -> Unit)? = null,
 ) {
     private val model = Model(modelDir.absolutePath)
     @Volatile private var running = false
@@ -112,7 +113,7 @@ class Ears(
             override fun partial(): String = vosk.partialResult
             override fun flush(): String = vosk.finalResult
         }
-        val stream = WakeStream(asr, profiles, selfSpeaking, onProvisional, onWindow, heard, rate)
+        val stream = WakeStream(asr, profiles, selfSpeaking, onProvisional, onWindow, heard, rate, onQuiet)
         val buf = ShortArray(1600) // 100 ms
         try {
             rec.startRecording()

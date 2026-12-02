@@ -25,6 +25,12 @@ class WakeStream(
     private val onWindow: (Profile, WakeWindow) -> Unit,
     private val heard: (String) -> Unit = {},
     private val rate: Int = 16_000,
+    /**
+     * Second trigger, independent of the spotter: a short burst of speech clearly louder than the room right after a
+     * pause (someone near the phone starting to talk, over a TV). No sound is played; the window goes to the confirmer,
+     * which wakes only if it hears a name. Null = off.
+     */
+    private val onQuiet: ((WakeWindow) -> Unit)? = null,
 ) {
     var audioSec = 0.0; private set
     private val recent = ArrayDeque<Word>()
@@ -34,6 +40,10 @@ class WakeStream(
     private var ringPos = 0L
 
     private data class Pending(val profile: Profile, val at: Double, val speaking: Boolean)
+    private var bg = Double.NaN     // room level, dBFS (fast down, slow up); first frame seeds it
+    private var quiet = 0.0         // seconds since the level last rose above the room
+    private var onsetAt: Double? = null
+    private var lastOnset = -100.0
 
     fun feed(buf: ShortArray, n: Int) {
         if (n <= 0) return
@@ -41,6 +51,7 @@ class WakeStream(
         for (i in 0 until n) ring[((ringPos + i) % ring.size).toInt()] = buf[i]
         ringPos += n
         if (selfSpeaking()) speakingSeen = true
+        if (onQuiet != null) onset(buf, n)
         val final = asr.accept(buf, n)
         if (final) addWords(asr.result())
         if (pending == null) {
@@ -63,8 +74,28 @@ class WakeStream(
             recent.clear() // the window is judged once; rejected audio leaves no trace
             onWindow(pd.profile, window)
         }
+        val on = onsetAt
+        if (on != null && audioSec >= on + ONSET_WINDOW) {
+            onsetAt = null
+            if (pending == null && !selfSpeaking()) // the spotter didn't fire on it: let the confirmer listen
+                onQuiet?.invoke(WakeWindow("?", on, on, emptyList(), selfSpeaking = speakingSeen,
+                    around = audioSince(on - 0.3), wide = audioSince(audioSec - 6.0)))
+        }
         while (recent.isNotEmpty() && recent.first().end < audioSec - 10) recent.removeFirst()
         if (pending == null && !selfSpeaking()) speakingSeen = false
+    }
+
+    private fun onset(buf: ShortArray, n: Int) {
+        var sum = 0.0
+        for (i in 0 until n) { val v = buf[i] / 32768.0; sum += v * v }
+        val db = 10 * Math.log10(sum / n + 1e-12)
+        val dt = n / rate.toDouble()
+        if (bg.isNaN()) bg = db
+        if (db >= bg + ONSET_DB && quiet >= ONSET_QUIET && onsetAt == null && pending == null && audioSec - lastOnset >= ONSET_GAP && !selfSpeaking()) {
+            onsetAt = audioSec - dt; lastOnset = audioSec
+        }
+        quiet = if (db < bg + 6) quiet + dt else 0.0
+        bg = if (db < bg) 0.7 * bg + 0.3 * db else 0.98 * bg + 0.02 * db
     }
 
     /** dBFS of [from, to] seconds if still in the ring, else 0 (unknown). */
@@ -80,6 +111,13 @@ class WakeStream(
     private fun audioSince(sec: Double): ShortArray {
         val want = minOf(((audioSec - sec).coerceIn(0.0, ring.size / rate.toDouble() - 0.1) * rate).toLong(), ringPos).toInt()
         return ShortArray(want) { i -> ring[((ringPos - want + i) % ring.size).toInt()] }
+    }
+
+    companion object {
+        const val ONSET_DB = 10.0      // louder than the room by this much
+        const val ONSET_QUIET = 0.4    // after this much relative quiet
+        const val ONSET_GAP = 4.0      // at most one candidate per 4 s
+        const val ONSET_WINDOW = 2.5   // seconds of audio after the onset handed to the confirmer
     }
 
     private fun addWords(json: String) {
