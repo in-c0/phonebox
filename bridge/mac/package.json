@@ -1,0 +1,6 @@
+{
+  "name": "phonebox-ambient-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/bridge.test.mjs" }
+}

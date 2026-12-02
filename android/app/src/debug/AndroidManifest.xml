@@ -1,7 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug builds only: a separate launcher icon to exercise the Ambient AI session book on a real phone. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Ambient (stage 1, CVF #1195): always-on wake listening, local weather, Mac bridge on the home network -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application>
+        <activity
+            android:name="ambient.voice.android.AmbientActivity"
+            android:exported="true"
+            android:label="Ambient"
+            android:launchMode="singleTask"
+            android:taskAffinity="net.oxog.phonebox.ambient"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name="ambient.voice.android.AmbientService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"
+            tools:ignore="NewApi" /> <!-- started only on API 26+ (AmbientActivity checks) -->
         <activity
             android:name="ambient.AmbientLabActivity"
             android:exported="true"

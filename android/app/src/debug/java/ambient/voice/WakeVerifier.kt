@@ -1,0 +1,111 @@
+package ambient.voice
+
+object Text {
+    private val punct = Regex("[\\p{Punct}“”‘’…·「」『』]")
+    private val spaces = Regex("\\s+")
+    fun norm(s: String): String = spaces.replace(punct.replace(s.lowercase(), " "), " ").trim()
+    fun words(s: String): List<String> = norm(s).split(' ').filter { it.isNotEmpty() }
+}
+
+/** One recognised word with timing in seconds (recogniser clock) and confidence 0..1. */
+data class Word(val text: String, val start: Double, val end: Double, val conf: Double = 1.0)
+
+/**
+ * Everything known about a provisional wake: the keyword spotter's hit, a free (ungrammared)
+ * transcript of up to 3 s before and after it, whether our own TTS was audible, and how much
+ * voiced audio followed the name.
+ */
+data class WakeWindow(
+    val wakeWord: String,
+    val hitStart: Double,
+    val hitEnd: Double,
+    val words: List<Word>,
+    val selfSpeaking: Boolean = false,
+    val voicedAfterSec: Double = 0.0,
+)
+
+sealed class Verdict {
+    /** [seed] = what the owner already said after the name, to treat as the first utterance. */
+    data class Accept(val seed: String) : Verdict()
+    data class Reject(val reason: String) : Verdict()
+}
+
+/**
+ * Decides whether a provisional wake was the owner *addressing* an assistant, or noise:
+ * our own voice, the name inside a longer word (메타버스), the name mentioned in running speech
+ * ("클로드가 그러는데", "오늘 클로드 써봤는데"), or a hit the free transcript did not hear.
+ * Fails closed: anything not clearly an address goes back to sleep and the audio is discarded.
+ */
+object WakeVerifier {
+    const val WINDOW_SEC = 3.0
+    private const val MIN_CONF = 0.55
+    private const val RUNNING_SPEECH_GAP = 0.35
+    private const val MATCH_SLACK = 0.6
+
+    /** Vocative endings that still mean "I'm talking to you". */
+    private val vocative = listOf("", "야", "아", "씨", "님", "요")
+    /** Particles that mean the name is being talked *about*. */
+    private val mention = listOf("가", "는", "은", "를", "을", "의", "한테", "에게", "랑", "이랑", "하고", "도", "만", "처럼", "보다", "로", "으로", "이", "이가", "이는", "s", "'s")
+    /** Interjections allowed right before the name ("야 클로드", "hey jarvis"). */
+    private val openers = setOf("야", "헤이", "hey", "ok", "okay", "오케이", "저기", "음", "어")
+
+    /**
+     * The Korean small Vosk model has no "지피티" in its vocabulary; it hears "지 피 티". Glue such
+     * spelled-out runs back into the name so the rest of the verifier sees one word.
+     */
+    fun mergeSpelled(words: List<Word>, wakeWords: List<String>): List<Word> {
+        val spelled = wakeWords.map(Text::norm).filter { n -> n.length in 2..4 && n.all { it in '\uAC00'..'\uD7A3' } }
+        val out = ArrayList<Word>(); var i = 0
+        loop@ while (i < words.size) {
+            for (n in spelled) {
+                val k = n.length
+                if (i + k <= words.size && (0 until k).all { Text.norm(words[i + it].text) == n[it].toString() } &&
+                    (1 until k).all { words[i + it].start - words[i + it - 1].end < 0.25 }) {
+                    out += Word(n, words[i].start, words[i + k - 1].end, (0 until k).minOf { words[i + it].conf })
+                    i += k; continue@loop
+                }
+            }
+            out += words[i]; i++
+        }
+        return out
+    }
+
+    /** Cheap check on a partial (untimed) result, used only to start a *provisional* wake. */
+    fun partialHit(partial: String, profiles: List<Profile>): Profile? {
+        val squashed = Text.norm(partial).replace(" ", "")
+        return profiles.firstOrNull { p -> p.wakeWords.any { squashed.contains(Text.norm(it).replace(" ", "")) } }
+    }
+
+    fun judge(w: WakeWindow, wakeWords: List<String>): Verdict {
+        if (w.selfSpeaking) return Verdict.Reject("own voice was playing")
+        val names = wakeWords.map(Text::norm).filter { it.isNotEmpty() }.sortedByDescending { it.length }
+        val inWindow = mergeSpelled(w.words, wakeWords).filter { it.end >= w.hitStart - WINDOW_SEC && it.start <= w.hitEnd + WINDOW_SEC }
+
+        val idx = inWindow.indexOfFirst { word ->
+            word.end >= w.hitStart - MATCH_SLACK && word.start <= w.hitEnd + MATCH_SLACK &&
+                names.any { Text.norm(word.text).startsWith(it) }
+        }
+        if (idx < 0) return Verdict.Reject("free transcript did not hear the name")
+        val hit = inWindow[idx]
+        if (hit.conf < MIN_CONF) return Verdict.Reject("low confidence ${"%.2f".format(hit.conf)}")
+
+        val token = Text.norm(hit.text)
+        val name = names.first { token.startsWith(it) }
+        val suffix = token.removePrefix(name)
+        if (suffix in mention && suffix !in vocative) return Verdict.Reject("name mentioned, not addressed (\"$token\")")
+        if (suffix !in vocative) return Verdict.Reject("name is part of a longer word (\"$token\")")
+
+        val before = inWindow.getOrNull(idx - 1)
+        if (before != null && hit.start - before.end < RUNNING_SPEECH_GAP && Text.norm(before.text) !in openers) {
+            return Verdict.Reject("name inside running speech (after \"${before.text}\")")
+        }
+
+        val after = inWindow.drop(idx + 1).filter { it.start <= hit.end + WINDOW_SEC }
+        val nextTok = after.firstOrNull()?.let { Text.norm(it.text) }
+        if (suffix.isEmpty() && nextTok != null && nextTok in mention && after.first().start - hit.end < 0.15) {
+            // recogniser split "클로드 가" into two tokens
+            return Verdict.Reject("name mentioned, not addressed (\"$token $nextTok\")")
+        }
+        return Verdict.Accept(after.joinToString(" ") { it.text }.trim())
+    }
+}
