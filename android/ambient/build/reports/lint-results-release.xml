@@ -13,7 +13,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/build.gradle.kts"
-            line="40"
+            line="57"
             column="20"/>
     </issue>
 
@@ -31,7 +31,7 @@
         errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/build.gradle.kts"
-            line="20"
+            line="25"
             column="29"/>
     </issue>
 

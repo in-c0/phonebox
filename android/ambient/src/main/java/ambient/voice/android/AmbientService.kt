@@ -68,8 +68,9 @@ class AmbientService : Service() {
         }
         conductor = Conductor(profilesStore.load(Profiles.DEFAULTS), book, profilesStore.loadEta(), System::currentTimeMillis,
             { Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) to it.get(Calendar.MINUTE) } }, bridge::availability)
-        mouth = Mouth(this) { apply(conductor.spoken()); resumeDictation() }
-        dictation = Dictation(this, onFinal = { t ->
+        val logMain: (String) -> Unit = { l -> main.post { AmbientState.log(l) } }
+        mouth = Mouth(this, logMain) { apply(conductor.spoken()); resumeDictation() }
+        dictation = Dictation(this, logMain, onFinal = { t ->
             AmbientState.update { it.copy(heard = t) }
             apply(conductor.utterance(t, echo = mouth.isSpeaking))
         }, onPartial = { t -> AmbientState.update { it.copy(heard = "$t…") } })
@@ -85,7 +86,12 @@ class AmbientService : Service() {
             val dir = VoskModels.ensure(this) { pct -> main.post { AmbientState.update { it.copy(model = "음성 모델 받는 중 $pct%") } } }
             val e = Ears(dir, { conductor.profiles }, { mouth.isSpeaking },
                 onProvisional = { p -> main.post { apply(conductor.wake(p.id)) } },
-                onWindow = { p, w -> main.post { apply(conductor.verified(WakeVerifier.judge(w, p.wakeWords))) } })
+                onWindow = { p, w -> main.post {
+                    val v = WakeVerifier.judge(w, p.wakeWords)
+                    if (v is ambient.voice.Verdict.Reject) AmbientState.log("창: " + w.words.joinToString(" ") { "${it.text}(${"%.1f".format(it.conf)})" }.ifBlank { "(빈 결과)" })
+                    apply(conductor.verified(v))
+                } },
+                heard = { t -> if (t.isNotBlank()) main.post { if (conductor.phase != Phase.SLEEPING) AmbientState.log("들은 것: $t") } })
             main.post { ears = e; AmbientState.update { it.copy(model = "듣는 중 (기기 안에서만)") }; if (!listening) e.start() }
         } catch (e: Exception) {
             main.post { AmbientState.update { it.copy(model = "음성 모델 실패: ${e.message}") } }

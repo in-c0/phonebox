@@ -38,7 +38,7 @@ sealed class Verdict {
  */
 object WakeVerifier {
     const val WINDOW_SEC = 3.0
-    private const val MIN_CONF = 0.55
+    private const val MIN_CONF = 0.35
     private const val RUNNING_SPEECH_GAP = 0.35
     private const val MATCH_SLACK = 0.6
 
@@ -50,20 +50,24 @@ object WakeVerifier {
     private val openers = setOf("야", "헤이", "hey", "ok", "okay", "오케이", "저기", "음", "어")
 
     /**
-     * The Korean small Vosk model has no "지피티" in its vocabulary; it hears "지 피 티". Glue such
-     * spelled-out runs back into the name so the rest of the verifier sees one word.
+     * The Korean small Vosk model splits words into morphemes and has no "지피티" in its vocabulary:
+     * it hears "지 피 티", "자비 스" or "자비스 야". Glue runs of 2–4 back-to-back tokens back into the
+     * name (plus a vocative, if one is glued on) so the rest of the verifier sees one word.
      */
     fun mergeSpelled(words: List<Word>, wakeWords: List<String>): List<Word> {
-        val spelled = wakeWords.map(Text::norm).filter { n -> n.length in 2..4 && n.all { it in '\uAC00'..'\uD7A3' } }
+        val names = wakeWords.map(Text::norm).filter { it.isNotEmpty() }
         val out = ArrayList<Word>(); var i = 0
         loop@ while (i < words.size) {
-            for (n in spelled) {
-                val k = n.length
-                if (i + k <= words.size && (0 until k).all { Text.norm(words[i + it].text) == n[it].toString() } &&
-                    (1 until k).all { words[i + it].start - words[i + it - 1].end < 0.25 }) {
-                    out += Word(n, words[i].start, words[i + k - 1].end, (0 until k).minOf { words[i + it].conf })
-                    i += k; continue@loop
-                }
+            for (k in 4 downTo 2) {
+                if (i + k > words.size) continue
+                val run = words.subList(i, i + k)
+                if ((1 until k).any { run[it].start - run[it - 1].end >= 0.25 }) continue
+                val joined = run.joinToString("") { Text.norm(it.text) }
+                val shorter = run.dropLast(1).joinToString("") { Text.norm(it.text) }
+                val name = names.firstOrNull { n -> joined.startsWith(n) && shorter.length < n.length } ?: continue
+                if (joined.removePrefix(name) !in vocative) continue
+                out += Word(joined, run.first().start, run.last().end, run.minOf { it.conf })
+                i += k; continue@loop
             }
             out += words[i]; i++
         }
@@ -95,9 +99,14 @@ object WakeVerifier {
         if (suffix in mention && suffix !in vocative) return Verdict.Reject("name mentioned, not addressed (\"$token\")")
         if (suffix !in vocative) return Verdict.Reject("name is part of a longer word (\"$token\")")
 
+        // Running speech = at least two confident words flowing straight into the name. A single stray
+        // token (the small model often turns a breath or a click into "어"/"그") is not enough.
         val before = inWindow.getOrNull(idx - 1)
-        if (before != null && hit.start - before.end < RUNNING_SPEECH_GAP && Text.norm(before.text) !in openers) {
-            return Verdict.Reject("name inside running speech (after \"${before.text}\")")
+        val before2 = inWindow.getOrNull(idx - 2)
+        if (before != null && before2 != null && hit.start - before.end < RUNNING_SPEECH_GAP &&
+            before.start - before2.end < RUNNING_SPEECH_GAP && before.conf >= 0.6 && before2.conf >= 0.6 &&
+            Text.norm(before.text) !in openers) {
+            return Verdict.Reject("name inside running speech (after \"${before2.text} ${before.text}\")")
         }
 
         val after = inWindow.drop(idx + 1).filter { it.start <= hit.end + WINDOW_SEC }
@@ -106,6 +115,7 @@ object WakeVerifier {
             // recogniser split "클로드 가" into two tokens
             return Verdict.Reject("name mentioned, not addressed (\"$token $nextTok\")")
         }
-        return Verdict.Accept(after.joinToString(" ") { it.text }.trim())
+        val said = if (nextTok != null && nextTok in vocative && after.first().start - hit.end < 0.15) after.drop(1) else after
+        return Verdict.Accept(said.joinToString(" ") { it.text }.trim())
     }
 }

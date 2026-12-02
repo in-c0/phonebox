@@ -13,12 +13,12 @@
             priority="0"/>
         <location
             file="${:ambient*projectDir}/build.gradle.kts"
-            line="40"
+            line="57"
             column="20"
-            startOffset="1298"
-            endLine="40"
+            startOffset="2210"
+            endLine="57"
             endColumn="58"
-            endOffset="1336"/>
+            endOffset="2248"/>
     </incident>
 
     <incident
@@ -27,12 +27,12 @@
         message="Missing x86_64 ABI support for ChromeOS">
         <location
             file="${:ambient*projectDir}/build.gradle.kts"
-            line="20"
+            line="25"
             column="29"
-            startOffset="750"
-            endLine="20"
+            startOffset="1170"
+            endLine="25"
             endColumn="63"
-            endOffset="784"/>
+            endOffset="1204"/>
     </incident>
 
     <incident

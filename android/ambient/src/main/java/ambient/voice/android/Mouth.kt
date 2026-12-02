@@ -22,13 +22,17 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Speech out: per-assistant TTS voice, synthesised earcons, and the soft "thinking" pulse. Main thread. */
 @RequiresApi(26)
-class Mouth(ctx: Context, private val onDone: () -> Unit) {
+class Mouth(ctx: Context, private val log: (String) -> Unit, private val onDone: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private var ready = false
     private val queue = ArrayList<Pair<String, Voice>>()
     private val speaking = AtomicInteger(0)
     private val tts: TextToSpeech = TextToSpeech(ctx.applicationContext) { status ->
-        main.post { ready = status == TextToSpeech.SUCCESS; queue.forEach { (t, v) -> say(t, v) }; queue.clear() }
+        main.post {
+            ready = status == TextToSpeech.SUCCESS
+            if (!ready) log("⚠ 음성 출력(TTS) 초기화 실패 ($status) — 설정 > 텍스트 음성 변환 확인")
+            queue.forEach { (t, v) -> say(t, v) }; queue.clear()
+        }
     }
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
@@ -47,7 +51,8 @@ class Mouth(ctx: Context, private val onDone: () -> Unit) {
     fun say(text: String, v: Voice) {
         if (!ready) { queue += text to v; return }
         val loc = if (v.lang.startsWith("en")) Locale.US else Locale.KOREA
-        tts.language = loc
+        val lr = tts.setLanguage(loc)
+        if (lr < 0) log("⚠ TTS에 ${loc.displayLanguage} 음성이 없어요 ($lr) — Google 음성 데이터 설치 필요")
         val voices = tts.voices?.filter { it.locale.language == loc.language && !it.isNetworkConnectionRequired }?.sortedBy { it.name }.orEmpty()
         if (v.voiceIndex >= 0 && voices.isNotEmpty()) tts.voice = voices[v.voiceIndex % voices.size]
         tts.setPitch(v.pitch); tts.setSpeechRate(v.rate)
@@ -76,7 +81,7 @@ class Mouth(ctx: Context, private val onDone: () -> Unit) {
  * Dictation after a verified wake, through the phone's own recogniser (offline preferred). Restarts
  * itself after every result until stopped, and pauses while the assistant is talking (no self-echo).
  */
-class Dictation(private val ctx: Context, private val onFinal: (String) -> Unit, private val onPartial: (String) -> Unit) {
+class Dictation(private val ctx: Context, private val log: (String) -> Unit, private val onFinal: (String) -> Unit, private val onPartial: (String) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private var sr: SpeechRecognizer? = null
     private var wanted = false
@@ -84,7 +89,11 @@ class Dictation(private val ctx: Context, private val onFinal: (String) -> Unit,
 
     fun available() = SpeechRecognizer.isRecognitionAvailable(ctx)
 
-    fun start(language: String) { lang = language; wanted = true; main.post { begin() } }
+    private var lastErr = -1
+    fun start(language: String) {
+        if (!available()) { log("⚠ 이 폰에 음성 인식 서비스가 없어요 (Google 앱/음성 인식 확인)"); return }
+        lang = language; wanted = true; main.post { begin() }
+    }
     fun stop() { wanted = false; main.post { sr?.cancel(); sr?.destroy(); sr = null } }
 
     private fun begin() {
@@ -107,8 +116,14 @@ class Dictation(private val ctx: Context, private val onFinal: (String) -> Unit,
             again()
         }
         override fun onPartialResults(b: Bundle?) { b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(onPartial) }
-        override fun onError(error: Int) { again(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600 else 250) }
-        override fun onReadyForSpeech(p: Bundle?) {}
+        override fun onError(error: Int) {
+            // 6 = speech timeout, 7 = no match: normal silence. Anything else is worth seeing once.
+            if (error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT && error != SpeechRecognizer.ERROR_NO_MATCH && error != lastErr) log("받아쓰기 오류 $error")
+            lastErr = error
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { wanted = false; return }
+            again(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600 else 250)
+        }
+        override fun onReadyForSpeech(p: Bundle?) { lastErr = -1 }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(v: Float) {}
         override fun onBufferReceived(b: ByteArray?) {}

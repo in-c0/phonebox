@@ -179,7 +179,7 @@ document.getElementById(id).style.display = 'none';
     <div class="mdl-layout__header-row">
       <span class="mdl-layout-title">Lint Report: 23 warnings</span>
       <div class="mdl-layout-spacer"></div>
-      <nav class="mdl-navigation mdl-layout--large-screen-only">Check performed at Wed Dec 02 15:43:26 AEDT 2026 by AGP (8.7.3)</nav>
+      <nav class="mdl-navigation mdl-layout--large-screen-only">Check performed at Wed Dec 02 15:59:58 AEDT 2026 by AGP (8.7.3)</nav>
     </div>
   </header>
   <div class="mdl-layout__drawer">
@@ -251,14 +251,14 @@ Dismiss</button>            </div>
               <div class="mdl-card__supporting-text">
 <div class="issue">
 <div class="warningslist">
-<span class="location"><a href="../../build.gradle.kts">../../build.gradle.kts</a>:40</span>: <span class="message">A newer version of androidx.annotation:annotation than 1.9.1 is available: 1.11.0</span><br /><pre class="errorlines">
-<span class="lineno"> 37 </span>}
-<span class="lineno"> 38 </span>
-<span class="lineno"> 39 </span>dependencies {
-<span class="caretline"><span class="lineno"> 40 </span>    implementation(<span class="warning">"androidx.annotation:annotation:1.9.1"</span>)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-<span class="lineno"> 41 </span>    implementation("com.alphacephei:vosk-android:0.3.75@aar")
-<span class="lineno"> 42 </span>    implementation("net.java.dev.jna:jna:5.13.0@aar")
-<span class="lineno"> 43 </span>    testImplementation("junit:junit:4.13.2")
+<span class="location"><a href="../../build.gradle.kts">../../build.gradle.kts</a>:57</span>: <span class="message">A newer version of androidx.annotation:annotation than 1.9.1 is available: 1.11.0</span><br /><pre class="errorlines">
+<span class="lineno"> 54 </span>}
+<span class="lineno"> 55 </span>
+<span class="lineno"> 56 </span>dependencies {
+<span class="caretline"><span class="lineno"> 57 </span>    implementation(<span class="warning">"androidx.annotation:annotation:1.9.1"</span>)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+<span class="lineno"> 58 </span>    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+<span class="lineno"> 59 </span>    implementation("net.java.dev.jna:jna:5.13.0@aar")
+<span class="lineno"> 60 </span>    testImplementation("junit:junit:4.13.2")
 </pre>
 
 </div>
@@ -299,14 +299,14 @@ Dismiss</button>            </div>
               <div class="mdl-card__supporting-text">
 <div class="issue">
 <div class="warningslist">
-<span class="location"><a href="../../build.gradle.kts">../../build.gradle.kts</a>:20</span>: <span class="message">Missing x86_64 ABI support for ChromeOS</span><br /><pre class="errorlines">
-<span class="lineno"> 17 </span>      targetSdk = 35
-<span class="lineno"> 18 </span>      versionCode = 1
-<span class="lineno"> 19 </span>      versionName = "0.1.0"
-<span class="caretline"><span class="lineno"> 20 </span>      ndk { abiFilters += <span class="warning">listOf("arm64-v8a", "armeabi-v7a")</span> } // phones only; keeps Vosk's native libs small</span>
-<span class="lineno"> 21 </span>  }
-<span class="lineno"> 22 </span>
-<span class="lineno"> 23 </span>  sourceSets["main"].java.srcDir("../app/src/main/java/ambient")
+<span class="location"><a href="../../build.gradle.kts">../../build.gradle.kts</a>:25</span>: <span class="message">Missing x86_64 ABI support for ChromeOS</span><br /><pre class="errorlines">
+<span class="lineno"> 22 </span>      targetSdk = 35
+<span class="lineno"> 23 </span>      versionCode = 1
+<span class="lineno"> 24 </span>      versionName = "0.1.0"
+<span class="caretline"><span class="lineno"> 25 </span>      ndk { abiFilters += <span class="warning">listOf("arm64-v8a", "armeabi-v7a")</span> } // phones only; keeps Vosk's native libs small</span>
+<span class="lineno"> 26 </span>  }
+<span class="lineno"> 27 </span>
+<span class="lineno"> 28 </span>  sourceSets["main"].java.srcDir("../app/src/main/java/ambient")
 </pre>
 
 </div>
@@ -631,7 +631,7 @@ Dismiss</button>            </div>
 <span class="lineno">  22 </span>
 <span class="lineno">  23 </span><span class="javadoc">/** Speech out: per-assistant TTS voice, synthesised earcons, and the soft "thinking" pulse. Main thread. */</span>
 <span class="caretline"><span class="lineno">  24 </span><span class="warning"><span class="annotation">@RequiresApi</span>(<span class="number">26</span>)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-<span class="lineno">  25 </span><span class="keyword">class</span> Mouth(ctx: Context, private <span class="keyword">val</span> onDone: () -> Unit) {
+<span class="lineno">  25 </span><span class="keyword">class</span> Mouth(ctx: Context, private <span class="keyword">val</span> log: (String) -> Unit, private <span class="keyword">val</span> onDone: () -> Unit) {
 <span class="lineno">  26 </span>    private <span class="keyword">val</span> main = Handler(Looper.getMainLooper())
 <span class="lineno">  27 </span>    private <span class="keyword">var</span> ready = <span class="keyword">false</span></pre>
 
