@@ -52,6 +52,9 @@ object Phrases {
     fun cancelled(v: Voice) = if (en(v)) "Cancelled." else "취소했어요."
     fun sent(v: Voice) = if (en(v)) "Sending." else "보낼게요."
     fun eta(v: Voice, s: Int) = if (en(v)) "About $s seconds." else "예상 ${s}초."
+    fun switched(p: Profile) = if (en(p.voice)) "${p.display} here." else "${p.display}예요."
+    fun noted(v: Voice, brainUp: Boolean) = if (en(v)) (if (brainUp) "Noted. Say the send word to send it." else "Noted. The Mac isn't connected yet, so I can't answer.")
+        else (if (brainUp) "적었어요. 보내려면 메시지 전송이라고 해주세요." else "적었어요. 맥이 아직 연결 안 돼서 대답은 못 해요.")
     fun nothingToSend(v: Voice) = if (en(v)) "There's nothing to send yet." else "보낼 내용이 아직 없어요."
     fun brainOffline(v: Voice) = if (en(v)) "I can't reach the Mac. I kept your draft." else "맥에 연결이 안 돼요. 초안은 남겨뒀어요."
     fun notWired(p: Profile) = if (en(p.voice)) "${p.display}'s brain isn't connected yet." else "${p.display} 두뇌는 아직 연결 안 됐어요."
@@ -70,7 +73,7 @@ object Phrases {
 
 data class WeatherReport(val dayOffset: Int, val place: String, val minC: Int, val maxC: Int, val rainPct: Int)
 
-enum class Earcon { WAKE, SLEEP, THINK, SENT }
+enum class Earcon { WAKE, SLEEP, THINK, SENT, NOTED }
 
 /** Earcons are synthesised, not files: short, soft, distinct in pitch direction. 16-bit mono PCM. */
 object EarconSynth {
@@ -80,6 +83,7 @@ object EarconSynth {
         Earcon.WAKE -> notes(listOf(660.0 to 0.07, 990.0 to 0.10))           // rising: awake
         Earcon.SLEEP -> notes(listOf(880.0 to 0.07, 520.0 to 0.12))          // falling: asleep
         Earcon.SENT -> notes(listOf(784.0 to 0.05, 1175.0 to 0.05, 1568.0 to 0.07))
+        Earcon.NOTED -> notes(listOf(1320.0 to 0.04), peak = 0.10)                // a soft tick: "got that line"
         Earcon.THINK -> notes(listOf(440.0 to 0.18, 0.0 to 0.55), peak = 0.12) // one soft pulse; caller loops it
     }
 

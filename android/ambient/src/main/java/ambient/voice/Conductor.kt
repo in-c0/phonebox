@@ -49,6 +49,7 @@ class Conductor(
     private var awaiting: Pair<String, Long>? = null // submission id → ask start
     private var weatherAt = 0L
     private val heldWhileThinking = ArrayList<String>()
+    private var hinted = false // the send-word hint is spoken once per wake
 
     fun draft(): String? = current?.let { book.draft(it.id) }
     fun etaSnapshot(): Eta = eta
@@ -81,7 +82,7 @@ class Conductor(
                 if (called != null && called.id != p.id) current = called
                 val p = current!!
                 if (!book.wake(p.id, verified = true, resume = false)) return toSleep(Fx.Log("session store unavailable"))
-                phase = Phase.LISTENING; lastActivity = clock()
+                phase = Phase.LISTENING; lastActivity = clock(); hinted = false
                 val fx = mutableListOf<Fx>(Fx.Listen(true), Fx.Log("awake: ${p.display}"))
                 if (v.seed.isBlank()) fx += Fx.Say(Phrases.wakeAck(p), p.voice) else fx += utterance(v.seed)
                 fx
@@ -123,7 +124,10 @@ class Conductor(
             is Cmd.Dictate -> if (cmd.text.isNotBlank()) {
                 if (phase == Phase.THINKING) heldWhileThinking += cmd.text
                 else if (!book.append(me.id, cmd.text)) fx += Fx.Log("draft append refused")
+                else if (!hinted) { hinted = true; fx += Fx.Say(Phrases.noted(me.voice, brain(me.brain) == Availability.UP), me.voice) }
+                else fx += Fx.Play(Earcon.NOTED) // every line gets a sign of life
             }
+            is Cmd.Switch -> fx += switchTo(me, cmd.toId)
             Cmd.Confirm, Cmd.Revert -> Unit
         }
         return fx
@@ -210,6 +214,19 @@ class Conductor(
         fx += Fx.ThinkLoop(true)
         fx += Fx.Ask(p, inFlight.id, inFlight.text, inFlight.conversation)
         return fx
+    }
+
+    private fun switchTo(from: Profile, toId: String?): List<Fx> {
+        if (phase == Phase.THINKING) return listOf(Fx.Say(Phrases.busy(from.voice), from.voice))
+        val order = profiles.map { it.id }
+        val next = toId?.let { id -> profiles.firstOrNull { it.id == id } }
+            ?: profiles[(order.indexOf(from.id) + 1) % profiles.size]
+        if (next.id == from.id) return listOf(Fx.Say(Phrases.switched(next), next.voice))
+        book.sleep()
+        current = next; hinted = false
+        if (!book.wake(next.id, verified = true, resume = false)) return listOf(Fx.Log("session store unavailable"))
+        if (phase == Phase.CONFIRMING) phase = Phase.LISTENING
+        return listOf(Fx.Play(Earcon.WAKE), Fx.Say(Phrases.switched(next), next.voice), Fx.Log("switched ${from.id} → ${next.id}"))
     }
 
     private fun setting(p: Profile, c: SettingChange): List<Fx> {

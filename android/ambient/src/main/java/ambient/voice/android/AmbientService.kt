@@ -77,7 +77,7 @@ class AmbientService : Service() {
         mouth = Mouth(this, logMain) { apply(conductor.spoken()); resumeDictation() }
         dictation = Dictation(this, logMain, onFinal = { t ->
             AmbientState.update { it.copy(heard = t) }
-            Diag.event("utterance len=${t.length} cmd=${ambient.voice.Commands.parse(t)::class.simpleName}")
+            Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName}") // Ji agreed 2026-12-02: awake transcripts verbatim
             apply(conductor.utterance(t, echo = mouth.isSpeaking))
         }, onPartial = { t -> AmbientState.update { it.copy(heard = "$t…") } })
         AmbientState.update { it.copy(running = true) }
@@ -193,7 +193,7 @@ class AmbientService : Service() {
                     val t = w.transcribe(seg)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
                     if (t.isNotEmpty() && !t.all { it == '?' || it == '.' || it == ' ' }) main.post {
                         AmbientState.update { it.copy(heard = t) }
-                        Diag.event("utterance len=${t.length} cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper)")
+                        Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper)") // Ji agreed 2026-12-02: awake transcripts verbatim
                         apply(conductor.utterance(t, echo = false))
                     }
                 }
