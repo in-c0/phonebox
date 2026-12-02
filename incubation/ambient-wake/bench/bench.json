@@ -1,0 +1,1885 @@
+{
+ "at": "2026-12-02T05:45:54.885533510Z",
+ "grammar": true,
+ "counts": {
+  "address": 72,
+  "noise_min": 12.837073958333333,
+  "mention": 48
+ },
+ "corpus": "3398d8b0ca2dcbfe",
+ "model": "vosk-model-small-ko-0.22",
+ "metrics": {
+  "address_provisional": 0.7777777777777778,
+  "mention_reject": 0.3958333333333333,
+  "address_accept": 0.5416666666666666,
+  "noise_wakes_per_hour": 0,
+  "noise_provisional_per_hour": 18.695849286137456
+ },
+ "results": [
+  {
+   "file": "address_000.wav",
+   "accepted": "jarvis",
+   "text": "자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스",
+    "accept jarvis seed=\"\" | 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_001.wav",
+   "accepted": "jarvis",
+   "text": "자비스야",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 상황에서 고 자비스 여섯 다시 주장을 낯선 시 지시 요 하여",
+    "accept jarvis seed=\"여섯 다시 주장을 낯선 시 지시 요 하여\" | 상황에서(0.51) 고(0.38) 자비스(1.00) 여섯(1.00) 다시(0.73) 주장을(1.00) 낯선(1.00) 시(0.92) 지시(1.00) 요(1.00) 하여(1.00)"
+   ]
+  },
+  {
+   "file": "address_002.wav",
+   "accepted": "jarvis",
+   "text": "야 자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 제안 자비스",
+    "accept jarvis seed=\"\" | 제안(1.00) 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_003.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 몇 시야?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 수 내 에선 자비스 자 것이냐 시 향해 사 했습니다",
+    "accept jarvis seed=\"자 것이냐 시 향해 사 했습니다\" | 수(1.00) 내(0.55) 에선(0.30) 자비스(1.00) 자(1.00) 것이냐(1.00) 시(1.00) 향해(0.87) 사(1.00) 했습니다(0.80)",
+    "heard: 오후"
+   ]
+  },
+  {
+   "file": "address_004.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 내일 비 와?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스",
+    "heard: 내 일 비박",
+    "accept jarvis seed=\"내 일 비박\" | 자비스(1.00) 내(0.63) 일(0.63) 비박(0.57)"
+   ]
+  },
+  {
+   "file": "address_005.wav",
+   "accepted": "claude",
+   "text": "클로드",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 이란 수 있는 클로드 씨는 알았 은",
+    "accept claude seed=\"씨는 알았 은\" | 이란(1.00) 수(0.43) 있는(0.70) 클로드(1.00) 씨는(1.00) 알았(0.69) 은(0.52)"
+   ]
+  },
+  {
+   "file": "address_006.wav",
+   "accepted": "claude",
+   "text": "클로드, 이거 정리해줘",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 클로드",
+    "heard: 이 고 정도 실적",
+    "accept claude seed=\"이 고 정도 실적\" | 클로드(1.00) 이(0.50) 고(0.62) 정도(1.00) 실적(1.00)"
+   ]
+  },
+  {
+   "file": "address_007.wav",
+   "accepted": "claude",
+   "text": "헤이 클로드",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 이웃 자오웨이 클로드 수 자 후",
+    "heard: 현재 선",
+    "accept claude seed=\"수 자 후 현재 선\" | 이웃(0.51) 자오웨이(1.00) 클로드(1.00) 수(1.00) 자(0.91) 후(0.75) 현재(0.79) 선(0.79)"
+   ]
+  },
+  {
+   "file": "address_008.wav",
+   "accepted": "gpt",
+   "text": "지피티",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 티",
+    "accept gpt seed=\"\" | 지(1.00) 피(1.00) 티(1.00)"
+   ]
+  },
+  {
+   "file": "address_009.wav",
+   "accepted": null,
+   "text": "지피티, 오늘 날씨 어때?",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 비산 흐를수록 시 수 지 피 지시 수준 오후 말 실 ~ 자 붙어 아니 수준 제"]
+  },
+  {
+   "file": "address_010.wav",
+   "accepted": "meta",
+   "text": "메타",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? meta",
+    "heard: 메타",
+    "accept meta seed=\"\" | 메타(0.74)"
+   ]
+  },
+  {
+   "file": "address_011.wav",
+   "accepted": null,
+   "text": "메타, 안녕",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 수사를 그녀 매각 다섯 씨는 하며 수사를 지시 사"]
+  },
+  {
+   "file": "mention_012.wav",
+   "accepted": "claude",
+   "text": "클로드가 그러는데 이거 괜찮대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 그런데 이후 은 천 때",
+    "accept claude seed=\"그런데 이후 은 천 때\" | 클로드(1.00) 그런데(1.00) 이후(0.99) 은(0.56) 천(0.96) 때(0.91)"
+   ]
+  },
+  {
+   "file": "mention_013.wav",
+   "accepted": "claude",
+   "text": "오늘 클로드 써봤는데 진짜 좋더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 론을 클로드 서 반 는데 진 자 조 다",
+    "accept claude seed=\"서 반 는데 진 자 조 다\" | 론을(0.42) 클로드(1.00) 서(0.54) 반(0.54) 는데(1.00) 진(1.00) 자(0.96) 조(0.84) 다(0.80)"
+   ]
+  },
+  {
+   "file": "mention_014.wav",
+   "accepted": null,
+   "text": "메타버스 관련 뉴스 봤어?",
+   "category": "mention",
+   "ok": true,
+   "events": ["heard: ~ 시 관련 수 낯선"]
+  },
+  {
+   "file": "mention_015.wav",
+   "accepted": null,
+   "text": "자비스는 아이언맨에 나오는 AI잖아",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자주 씨는 아이 원내대표 바울 은 해야하는",
+    "reject jarvis: free transcript did not hear the name | 자주(1.00) 씨는(1.00) 아이(1.00) 원내대표(1.00) 바울(1.00) 은(1.00) 해야하는(0.76)"
+   ]
+  },
+  {
+   "file": "mention_016.wav",
+   "accepted": "gpt",
+   "text": "지피티한테 물어봤더니 모르더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 티 어째 불어 지 모두 도 다",
+    "accept gpt seed=\"어째 불어 지 모두 도 다\" | 지(1.00) 피(1.00) 티(1.00) 어째(1.00) 불어(1.00) 지(0.59) 모두(0.98) 도(0.63) 다(0.55)"
+   ]
+  },
+  {
+   "file": "mention_017.wav",
+   "accepted": null,
+   "text": "어제 메타에서 새 모델 냈대",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? meta",
+    "heard: 어째 맥 사이에서 셈이다 내 에",
+    "reject meta: free transcript did not hear the name | 어째(1.00) 맥(0.59) 사이에서(0.67) 셈이다(0.65) 내(0.99) 에(0.72)",
+    "heard: 이웃"
+   ]
+  },
+  {
+   "file": "mention_018.wav",
+   "accepted": "claude",
+   "text": "그 클로드 모네 그림 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 그 클로드 모든 글을 다섯",
+    "accept claude seed=\"모든 글을 다섯\" | 그(1.00) 클로드(1.00) 모든(0.85) 글을(1.00) 다섯(1.00)"
+   ]
+  },
+  {
+   "file": "mention_019.wav",
+   "accepted": null,
+   "text": "요즘 다들 지피티 쓰더라",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 사 들 지 피 티 다",
+    "reject gpt: name inside running speech (after \"사 들\") | 사(0.74) 들(1.00) 지(1.00) 피(1.00) 티(1.00) 다(0.59)"
+   ]
+  },
+  {
+   "file": "address_020.wav",
+   "accepted": "jarvis",
+   "text": "자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스",
+    "accept jarvis seed=\"\" | 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_021.wav",
+   "accepted": "jarvis",
+   "text": "자비스야",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 것은 자비스 여섯 자신 자 선 안에 수사를 치렀",
+    "accept jarvis seed=\"여섯 자신 자 선 안에 수사를 치렀\" | 것은(1.00) 자비스(1.00) 여섯(0.79) 자신(0.61) 자(0.62) 선(0.68) 안에(0.72) 수사를(1.00) 치렀(0.36)"
+   ]
+  },
+  {
+   "file": "address_022.wav",
+   "accepted": "jarvis",
+   "text": "야 자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자 자비스",
+    "accept jarvis seed=\"\" | 자(0.69) 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_023.wav",
+   "accepted": null,
+   "text": "자비스, 몇 시야?",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 제 주장을 에서 자비스 에선 시 사 하였습니다 알았 으로 쌓아",
+    "reject jarvis: name inside running speech (after \"주장을 에서\") | 제(0.69) 주장을(0.69) 에서(0.78) 자비스(1.00) 에선(1.00) 시(0.76) 사(1.00) 하였습니다(1.00) 알았(1.00) 으로(0.95) 쌓아(0.79)"
+   ]
+  },
+  {
+   "file": "address_024.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 내일 비 와?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 레이 피 와",
+    "accept jarvis seed=\"레이 피 와\" | 자비스(1.00) 레이(0.80) 피(0.58) 와(0.75)"
+   ]
+  },
+  {
+   "file": "address_025.wav",
+   "accepted": null,
+   "text": "클로드",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 변수 조 지원 클로드 나 수 자비스 사 수준",
+    "reject claude: name inside running speech (after \"조 지원\") | 변수(0.61) 조(0.80) 지원(1.00) 클로드(1.00) 나(0.57) 수(1.00) 자비스(1.00) 사(1.00) 수준(0.47)"
+   ]
+  },
+  {
+   "file": "address_026.wav",
+   "accepted": "claude",
+   "text": "클로드, 이거 정리해줘",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 클로드",
+    "heard: 이 겁니다",
+    "accept claude seed=\"이 겁니다\" | 클로드(1.00) 이(0.80) 겁니다(1.00)"
+   ]
+  },
+  {
+   "file": "address_027.wav",
+   "accepted": null,
+   "text": "헤이 클로드",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 수 수정 비산 로 드는 변수 폐쇄 수준 사는"]
+  },
+  {
+   "file": "address_028.wav",
+   "accepted": "gpt",
+   "text": "지피티",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 티",
+    "accept gpt seed=\"\" | 지(0.57) 피(0.57) 티(0.57)"
+   ]
+  },
+  {
+   "file": "address_029.wav",
+   "accepted": "gpt",
+   "text": "지피티, 오늘 날씨 어때?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 사이가 지 피 티 여섯 에서 흐를수록 됐다 장애 알았 라는 상황에서",
+    "accept gpt seed=\"여섯 에서 흐를수록 됐다 장애 알았 라는\" | 사이가(0.60) 지(1.00) 피(1.00) 티(1.00) 여섯(0.42) 에서(0.46) 흐를수록(1.00) 됐다(0.58) 장애(1.00) 알았(0.87) 라는(0.38) 상황에서(0.92)",
+    "heard: 나"
+   ]
+  },
+  {
+   "file": "address_030.wav",
+   "accepted": "meta",
+   "text": "메타",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? meta",
+    "heard: 메타",
+    "accept meta seed=\"\" | 메타(0.38)"
+   ]
+  },
+  {
+   "file": "address_031.wav",
+   "accepted": null,
+   "text": "메타, 안녕",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 잠수함 그리구 아이 제시 학생 간 여섯 까지 사 여섯 사람"]
+  },
+  {
+   "file": "mention_032.wav",
+   "accepted": "claude",
+   "text": "클로드가 그러는데 이거 괜찮대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 그런데 이천 때",
+    "accept claude seed=\"그런데 이천 때\" | 클로드(1.00) 그런데(1.00) 이천(0.86) 때(0.71)"
+   ]
+  },
+  {
+   "file": "mention_033.wav",
+   "accepted": "claude",
+   "text": "오늘 클로드 써봤는데 진짜 좋더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 을 클로드 서 는데 진 자주",
+    "accept claude seed=\"서 는데 진 자주\" | 을(0.74) 클로드(1.00) 서(0.41) 는데(1.00) 진(1.00) 자주(1.00)"
+   ]
+  },
+  {
+   "file": "mention_034.wav",
+   "accepted": null,
+   "text": "메타버스 관련 뉴스 봤어?",
+   "category": "mention",
+   "ok": true,
+   "events": ["heard: ~ 시 관련 수 낯선"]
+  },
+  {
+   "file": "mention_035.wav",
+   "accepted": null,
+   "text": "자비스는 아이언맨에 나오는 AI잖아",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 는 아이 올해 나무 는 유혈 자",
+    "reject jarvis: name mentioned, not addressed (\"자비스 는\") | 자비스(0.86) 는(0.86) 아이(1.00) 올해(0.57) 나무(0.53) 는(0.53) 유혈(0.43) 자(1.00)"
+   ]
+  },
+  {
+   "file": "mention_036.wav",
+   "accepted": "gpt",
+   "text": "지피티한테 물어봤더니 모르더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 티 어째 무료급식 오르 도 나",
+    "accept gpt seed=\"어째 무료급식 오르 도 나\" | 지(1.00) 피(1.00) 티(1.00) 어째(1.00) 무료급식(1.00) 오르(1.00) 도(1.00) 나(1.00)"
+   ]
+  },
+  {
+   "file": "mention_037.wav",
+   "accepted": "meta",
+   "text": "어제 메타에서 새 모델 냈대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? meta",
+    "heard: 어째 메타 ~ 셈이다",
+    "accept meta seed=\"셈이다\" | 어째(1.00) 메타(0.93) ~(0.47) 셈이다(1.00)"
+   ]
+  },
+  {
+   "file": "mention_038.wav",
+   "accepted": "claude",
+   "text": "그 클로드 모네 그림 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 그 클로드 모든 들은 바 수정",
+    "accept claude seed=\"모든 들은 바 수정\" | 그(0.92) 클로드(1.00) 모든(1.00) 들은(1.00) 바(0.61) 수정(0.37)"
+   ]
+  },
+  {
+   "file": "mention_039.wav",
+   "accepted": null,
+   "text": "요즘 다들 지피티 쓰더라",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 유지 사 될 지 피 티 다",
+    "reject gpt: name inside running speech (after \"사 될\") | 유지(0.89) 사(0.76) 될(0.65) 지(1.00) 피(1.00) 티(1.00) 다(0.53)"
+   ]
+  },
+  {
+   "file": "address_040.wav",
+   "accepted": null,
+   "text": "자비스",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 사 기습"]
+  },
+  {
+   "file": "address_041.wav",
+   "accepted": null,
+   "text": "자비스야",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 수 수 자비스 사",
+    "reject jarvis: name inside running speech (after \"수 수\") | 수(0.64) 수(1.00) 자비스(1.00) 사(0.56)"
+   ]
+  },
+  {
+   "file": "address_042.wav",
+   "accepted": "jarvis",
+   "text": "야 자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 제안 자비스",
+    "accept jarvis seed=\"\" | 제안(1.00) 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_043.wav",
+   "accepted": null,
+   "text": "자비스, 몇 시야?",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 그런 ~ 와 싶지 자비스 면 씨는 수준 수준 것을",
+    "reject jarvis: name inside running speech (after \"와 싶지\") | 그런(1.00) ~(0.50) 와(1.00) 싶지(0.85) 자비스(1.00) 면(0.78) 씨는(1.00) 수준(0.71) 수준(1.00) 것을(0.75)"
+   ]
+  },
+  {
+   "file": "address_044.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 내일 비 와?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 레이 비박",
+    "accept jarvis seed=\"레이 비박\" | 자비스(0.70) 레이(1.00) 비박(0.48)"
+   ]
+  },
+  {
+   "file": "address_045.wav",
+   "accepted": null,
+   "text": "클로드",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 수준 수 에게 여섯 유지 자비스 사 에서 자비스 사 수",
+    "reject jarvis: name inside running speech (after \"여섯 유지\") | 수준(0.55) 수(0.95) 에게(1.00) 여섯(0.78) 유지(1.00) 자비스(1.00) 사(0.89) 에서(0.89) 자비스(1.00) 사(1.00) 수(1.00)"
+   ]
+  },
+  {
+   "file": "address_046.wav",
+   "accepted": "claude",
+   "text": "클로드, 이거 정리해줘",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 이 가 엄청나 겠죠",
+    "accept claude seed=\"이 가 엄청나 겠죠\" | 클로드(1.00) 이(0.51) 가(1.00) 엄청나(0.75) 겠죠(1.00)"
+   ]
+  },
+  {
+   "file": "address_047.wav",
+   "accepted": null,
+   "text": "헤이 클로드",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 수 사태에 일부 지 예상 상황에서 크게 진 수 자신"]
+  },
+  {
+   "file": "address_048.wav",
+   "accepted": null,
+   "text": "지피티",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 지시",
+    "reject gpt: free transcript did not hear the name | 지(1.00) 피(1.00) 지시(1.00)"
+   ]
+  },
+  {
+   "file": "address_049.wav",
+   "accepted": null,
+   "text": "지피티, 오늘 날씨 어때?",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 수 식구 디치 이어질 피고인 시 여섯 때 알았 은"]
+  },
+  {
+   "file": "address_050.wav",
+   "accepted": null,
+   "text": "메타",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 매출"]
+  },
+  {
+   "file": "address_051.wav",
+   "accepted": null,
+   "text": "메타, 안녕",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 수준 수 백 사이에서 사이에서 수가 수 있었다 변수 서 사실을"]
+  },
+  {
+   "file": "mention_052.wav",
+   "accepted": "claude",
+   "text": "클로드가 그러는데 이거 괜찮대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 다 그런 에 미국",
+    "accept claude seed=\"다 그런 에 미국\" | 클로드(1.00) 다(0.53) 그런(0.85) 에(0.53) 미국(1.00)"
+   ]
+  },
+  {
+   "file": "mention_053.wav",
+   "accepted": "claude",
+   "text": "오늘 클로드 써봤는데 진짜 좋더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 의원이 클로드 서 반 는데 진 자 서",
+    "accept claude seed=\"서 반 는데 진 자 서\" | 의원이(0.71) 클로드(1.00) 서(0.87) 반(0.87) 는데(1.00) 진(1.00) 자(0.54) 서(0.60)"
+   ]
+  },
+  {
+   "file": "mention_054.wav",
+   "accepted": "jarvis",
+   "text": "메타버스 관련 뉴스 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 제 자비스 관련 유 제발 서",
+    "accept jarvis seed=\"관련 유 제발 서\" | 제(0.74) 자비스(1.00) 관련(1.00) 유(0.94) 제발(0.94) 서(0.36)"
+   ]
+  },
+  {
+   "file": "mention_055.wav",
+   "accepted": null,
+   "text": "자비스는 아이언맨에 나오는 AI잖아",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 는 아이 연애 나무 된 레이 아이 자 자",
+    "reject jarvis: name mentioned, not addressed (\"자비스 는\") | 자비스(0.66) 는(0.50) 아이(0.93) 연애(0.93) 나무(1.00) 된(0.61) 레이(1.00) 아이(1.00) 자(0.75) 자(0.43)"
+   ]
+  },
+  {
+   "file": "mention_056.wav",
+   "accepted": "gpt",
+   "text": "지피티한테 물어봤더니 모르더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 티 한 제발 사기 오르 다",
+    "accept gpt seed=\"한 제발 사기 오르 다\" | 지(1.00) 피(1.00) 티(1.00) 한(0.51) 제발(1.00) 사기(1.00) 오르(1.00) 다(1.00)"
+   ]
+  },
+  {
+   "file": "mention_057.wav",
+   "accepted": null,
+   "text": "어제 메타에서 새 모델 냈대",
+   "category": "mention",
+   "ok": true,
+   "events": ["heard: 헌재 내 사이에서 셈이다 될 내 때"]
+  },
+  {
+   "file": "mention_058.wav",
+   "accepted": "claude",
+   "text": "그 클로드 모네 그림 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 그 클로드 분 해 그리구 말 삼",
+    "accept claude seed=\"분 해 그리구 말 삼\" | 그(0.78) 클로드(1.00) 분(0.94) 해(0.94) 그리구(0.84) 말(0.34) 삼(0.63)"
+   ]
+  },
+  {
+   "file": "mention_059.wav",
+   "accepted": null,
+   "text": "요즘 다들 지피티 쓰더라",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 아예 죽음 들 지 피 티 다",
+    "reject gpt: name inside running speech (after \"죽음 들\") | 아예(0.31) 죽음(0.94) 들(1.00) 지(1.00) 피(1.00) 티(1.00) 다(1.00)"
+   ]
+  },
+  {
+   "file": "address_060.wav",
+   "accepted": null,
+   "text": "자비스",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 사기 시"]
+  },
+  {
+   "file": "address_061.wav",
+   "accepted": null,
+   "text": "자비스야",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 얘기 수사를 자비스 여부와 수준 사태에 들이 하지 실적 붙어 제한",
+    "reject jarvis: name inside running speech (after \"얘기 수사를\") | 얘기(0.60) 수사를(1.00) 자비스(1.00) 여부와(0.88) 수준(1.00) 사태에(0.59) 들이(0.85) 하지(0.85) 실적(1.00) 붙어(0.41) 제한(0.72)"
+   ]
+  },
+  {
+   "file": "address_062.wav",
+   "accepted": "jarvis",
+   "text": "야 자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 제안 자비스",
+    "accept jarvis seed=\"\" | 제안(1.00) 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_063.wav",
+   "accepted": null,
+   "text": "자비스, 몇 시야?",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 수 도시 자비스 쌓아 사람들이",
+    "heard: 에서 시 시",
+    "reject jarvis: name inside running speech (after \"수 도시\") | 수(1.00) 도시(1.00) 자비스(1.00) 쌓아(0.57) 사람들이(0.59) 에서(0.56) 시(0.84) 시(0.81)"
+   ]
+  },
+  {
+   "file": "address_064.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 내일 비 와?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 레이 이 와",
+    "accept jarvis seed=\"레이 이 와\" | 자비스(1.00) 레이(1.00) 이(0.55) 와(1.00)"
+   ]
+  },
+  {
+   "file": "address_065.wav",
+   "accepted": null,
+   "text": "클로드",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 수 수 에서 유지 경찰서 사 수 자신 수 사실을 사이에서"]
+  },
+  {
+   "file": "address_066.wav",
+   "accepted": "claude",
+   "text": "클로드, 이거 정리해줘",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 이 겁니다 자",
+    "accept claude seed=\"이 겁니다 자\" | 클로드(1.00) 이(0.66) 겁니다(1.00) 자(1.00)",
+    "heard: 때"
+   ]
+  },
+  {
+   "file": "address_067.wav",
+   "accepted": null,
+   "text": "헤이 클로드",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 수 사실을 레이 클로드 위한 습니다 에선 수가 유지 한다",
+    "reject claude: name inside running speech (after \"사실을 레이\") | 수(1.00) 사실을(1.00) 레이(0.87) 클로드(1.00) 위한(0.46) 습니다(0.59) 에선(0.99) 수가(0.99) 유지(0.99) 한다(0.35)"
+   ]
+  },
+  {
+   "file": "address_068.wav",
+   "accepted": null,
+   "text": "지피티",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 지",
+    "reject gpt: free transcript did not hear the name | 지(1.00) 피(1.00) 지(0.59)"
+   ]
+  },
+  {
+   "file": "address_069.wav",
+   "accepted": null,
+   "text": "지피티, 오늘 날씨 어때?",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 구속 수사를 피해자 지시 지시 정신과 될 라는 시 어째 아들이 사실을"]
+  },
+  {
+   "file": "address_070.wav",
+   "accepted": "meta",
+   "text": "메타",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? meta",
+    "heard: 메타",
+    "accept meta seed=\"\" | 메타(0.56)"
+   ]
+  },
+  {
+   "file": "address_071.wav",
+   "accepted": null,
+   "text": "메타, 안녕",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 수 사이에서 수면 드는 지난 비산 아니 앉아 실적 친구들 찾지 에서"]
+  },
+  {
+   "file": "mention_072.wav",
+   "accepted": "claude",
+   "text": "클로드가 그러는데 이거 괜찮대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 아들이 는데 미국 %",
+    "accept claude seed=\"아들이 는데 미국 %\" | 클로드(1.00) 아들이(0.68) 는데(0.68) 미국(0.79) %(1.00)"
+   ]
+  },
+  {
+   "file": "mention_073.wav",
+   "accepted": "claude",
+   "text": "오늘 클로드 써봤는데 진짜 좋더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 의원이 클로드 생활 는데 진 자 조사를",
+    "accept claude seed=\"생활 는데 진 자 조사를\" | 의원이(0.40) 클로드(1.00) 생활(0.51) 는데(1.00) 진(1.00) 자(0.88) 조사를(0.88)"
+   ]
+  },
+  {
+   "file": "mention_074.wav",
+   "accepted": "jarvis",
+   "text": "메타버스 관련 뉴스 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 제 자비스 관련 기습 할 서",
+    "accept jarvis seed=\"관련 기습 할 서\" | 제(1.00) 자비스(1.00) 관련(0.53) 기습(0.81) 할(0.59) 서(0.26)"
+   ]
+  },
+  {
+   "file": "mention_075.wav",
+   "accepted": null,
+   "text": "자비스는 아이언맨에 나오는 AI잖아",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 디치 는 아이 원내대표 나무 등 레이 아이 자신",
+    "reject jarvis: free transcript did not hear the name | 디치(0.35) 는(0.70) 아이(0.48) 원내대표(0.29) 나무(0.71) 등(1.00) 레이(1.00) 아이(1.00) 자신(0.61)"
+   ]
+  },
+  {
+   "file": "mention_076.wav",
+   "accepted": null,
+   "text": "지피티한테 물어봤더니 모르더라",
+   "category": "mention",
+   "ok": true,
+   "events": ["heard: 지시 한 제발 사기 오르 다"]
+  },
+  {
+   "file": "mention_077.wav",
+   "accepted": null,
+   "text": "어제 메타에서 새 모델 냈대",
+   "category": "mention",
+   "ok": true,
+   "events": ["heard: 헌재 에서 ~ 셈이다 밀림"]
+  },
+  {
+   "file": "mention_078.wav",
+   "accepted": "claude",
+   "text": "그 클로드 모네 그림 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 그 클로드 분 해 그리구 반 선",
+    "accept claude seed=\"분 해 그리구 반 선\" | 그(1.00) 클로드(1.00) 분(0.89) 해(0.89) 그리구(0.46) 반(0.72) 선(0.48)"
+   ]
+  },
+  {
+   "file": "mention_079.wav",
+   "accepted": null,
+   "text": "요즘 다들 지피티 쓰더라",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 마음 들 지 피 티 다",
+    "reject gpt: name inside running speech (after \"마음 들\") | 마음(1.00) 들(0.69) 지(1.00) 피(1.00) 티(1.00) 다(1.00)"
+   ]
+  },
+  {
+   "file": "address_080.wav",
+   "accepted": "jarvis",
+   "text": "자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스",
+    "accept jarvis seed=\"\" | 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_081.wav",
+   "accepted": null,
+   "text": "자비스야",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 들은 수가 선 수사를 하고 자비스 알았 은",
+    "reject jarvis: name inside running speech (after \"수사를 하고\") | 들은(0.40) 수가(0.72) 선(0.46) 수사를(0.66) 하고(0.92) 자비스(1.00) 알았(1.00) 은(0.73)"
+   ]
+  },
+  {
+   "file": "address_082.wav",
+   "accepted": "jarvis",
+   "text": "야 자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 한 자비스",
+    "accept jarvis seed=\"\" | 한(0.41) 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_083.wav",
+   "accepted": null,
+   "text": "자비스, 몇 시야?",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 폐쇄 수정 이 자비스 이어지 자비스 역제안 다섯 자주 수 시 자",
+    "reject jarvis: name inside running speech (after \"수정 이\") | 폐쇄(0.62) 수정(0.83) 이(0.60) 자비스(1.00) 이어지(0.40) 자비스(1.00) 역제안(1.00) 다섯(0.89) 자주(0.84) 수(0.51) 시(0.79) 자(1.00)"
+   ]
+  },
+  {
+   "file": "address_084.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 내일 비 와?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 레이 피 와",
+    "accept jarvis seed=\"레이 피 와\" | 자비스(1.00) 레이(1.00) 피(0.75) 와(1.00)"
+   ]
+  },
+  {
+   "file": "address_085.wav",
+   "accepted": null,
+   "text": "클로드",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 수 수준 수사를 로 들이 다섯",
+    "heard: 사안을",
+    "reject claude: free transcript did not hear the name | 수(1.00) 수준(1.00) 수사를(0.63) 로(1.00) 들이(0.63) 다섯(0.60) 사안을(0.68)"
+   ]
+  },
+  {
+   "file": "address_086.wav",
+   "accepted": "claude",
+   "text": "클로드, 이거 정리해줘",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 이다 이후 적 이 겠죠",
+    "accept claude seed=\"이다 이후 적 이 겠죠\" | 클로드(1.00) 이다(0.47) 이후(1.00) 적(0.81) 이(0.69) 겠죠(0.79)"
+   ]
+  },
+  {
+   "file": "address_087.wav",
+   "accepted": null,
+   "text": "헤이 클로드",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 수가 수 제 클로드 했다",
+    "heard: 자",
+    "reject claude: name inside running speech (after \"수 제\") | 수가(0.52) 수(1.00) 제(1.00) 클로드(1.00) 했다(0.35) 자(0.75)"
+   ]
+  },
+  {
+   "file": "address_088.wav",
+   "accepted": null,
+   "text": "지피티",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 지 디치"]
+  },
+  {
+   "file": "address_089.wav",
+   "accepted": null,
+   "text": "지피티, 오늘 날씨 어때?",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 변수 지시 드는 지 피 디치 의원은 할 시 형 내 활동을",
+    "reject gpt: free transcript did not hear the name | 변수(0.72) 지시(0.55) 드는(0.92) 지(1.00) 피(0.48) 디치(0.52) 의원은(0.68) 할(1.00) 시(1.00) 형(0.98) 내(0.98) 활동을(0.20)"
+   ]
+  },
+  {
+   "file": "address_090.wav",
+   "accepted": "meta",
+   "text": "메타",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? meta",
+    "heard: 메타",
+    "accept meta seed=\"\" | 메타(1.00)"
+   ]
+  },
+  {
+   "file": "address_091.wav",
+   "accepted": "meta",
+   "text": "메타, 안녕",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? meta",
+    "heard: 구속 수 수 메타 서 안 운영 는데",
+    "heard: 까지 자비스",
+    "accept meta seed=\"서 안 운영 는데 까지 자비스\" | 구속(0.56) 수(0.59) 수(0.92) 메타(1.00) 서(0.74) 안(0.98) 운영(0.86) 는데(0.23) 까지(0.54) 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "mention_092.wav",
+   "accepted": "claude",
+   "text": "클로드가 그러는데 이거 괜찮대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 사 그런 는데 에 이 서 때",
+    "accept claude seed=\"사 그런 는데 에 이 서 때\" | 클로드(1.00) 사(1.00) 그런(1.00) 는데(0.87) 에(0.37) 이(0.91) 서(0.91) 때(1.00)"
+   ]
+  },
+  {
+   "file": "mention_093.wav",
+   "accepted": "claude",
+   "text": "오늘 클로드 써봤는데 진짜 좋더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 후 는 클로드 서 반 는데 에 진 자주 다 다",
+    "accept claude seed=\"서 반 는데 에 진 자주 다 다\" | 후(0.51) 는(0.95) 클로드(1.00) 서(0.57) 반(0.57) 는데(1.00) 에(0.49) 진(0.74) 자주(1.00) 다(0.38) 다(0.98)"
+   ]
+  },
+  {
+   "file": "mention_094.wav",
+   "accepted": "meta",
+   "text": "메타버스 관련 뉴스 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? meta",
+    "heard: 메타 컸 을 관련 유지 바 서",
+    "accept meta seed=\"컸 을 관련 유지 바 서\" | 메타(1.00) 컸(0.73) 을(0.52) 관련(1.00) 유지(1.00) 바(1.00) 서(1.00)"
+   ]
+  },
+  {
+   "file": "mention_095.wav",
+   "accepted": null,
+   "text": "자비스는 아이언맨에 나오는 AI잖아",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 는 아이 원내대표 는 레이 아이 자",
+    "reject jarvis: name mentioned, not addressed (\"자비스 는\") | 자비스(1.00) 는(1.00) 아이(1.00) 원내대표(1.00) 는(1.00) 레이(1.00) 아이(1.00) 자(1.00)"
+   ]
+  },
+  {
+   "file": "mention_096.wav",
+   "accepted": "gpt",
+   "text": "지피티한테 물어봤더니 모르더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "heard: 지 피 티 한 셈이다 불어 바 시간이 오르 다",
+    "wake? gpt",
+    "accept gpt seed=\"한 셈이다 불어 바 시간이 오르 다\" | 지(1.00) 피(1.00) 티(0.40) 한(0.36) 셈이다(1.00) 불어(0.79) 바(0.60) 시간이(0.74) 오르(1.00) 다(1.00)"
+   ]
+  },
+  {
+   "file": "mention_097.wav",
+   "accepted": "meta",
+   "text": "어제 메타에서 새 모델 냈대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? meta",
+    "heard: 어째 메타 일 서 셈이다 내 에",
+    "accept meta seed=\"일 서 셈이다 내 에\" | 어째(1.00) 메타(1.00) 일(1.00) 서(1.00) 셈이다(1.00) 내(1.00) 에(0.73)"
+   ]
+  },
+  {
+   "file": "mention_098.wav",
+   "accepted": null,
+   "text": "그 클로드 모네 그림 봤어?",
+   "category": "mention",
+   "ok": true,
+   "events": ["heard: 그 실 로 들 못 본회의 들 인 바 서"]
+  },
+  {
+   "file": "mention_099.wav",
+   "accepted": null,
+   "text": "요즘 다들 지피티 쓰더라",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 매우 은 받아들일 지 피 티 더 다",
+    "reject gpt: name inside running speech (after \"은 받아들일\") | 매우(0.52) 은(1.00) 받아들일(1.00) 지(1.00) 피(1.00) 티(1.00) 더(0.56) 다(1.00)"
+   ]
+  },
+  {
+   "file": "address_100.wav",
+   "accepted": "jarvis",
+   "text": "자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스",
+    "accept jarvis seed=\"\" | 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_101.wav",
+   "accepted": null,
+   "text": "자비스야",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? jarvis",
+    "heard: 수 없이 상황에서 제시 자비스 이라는 수사를 구속 폐쇄 습니다",
+    "reject jarvis: name inside running speech (after \"상황에서 제시\") | 수(0.80) 없이(0.75) 상황에서(1.00) 제시(0.68) 자비스(1.00) 이라는(1.00) 수사를(1.00) 구속(0.36) 폐쇄(1.00) 습니다(0.57)"
+   ]
+  },
+  {
+   "file": "address_102.wav",
+   "accepted": "jarvis",
+   "text": "야 자비스",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 한 자비스",
+    "accept jarvis seed=\"\" | 한(0.45) 자비스(1.00)"
+   ]
+  },
+  {
+   "file": "address_103.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 몇 시야?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 여섯 시 자비스 이 여성 며",
+    "heard: 사 쌓아 셈이다",
+    "accept jarvis seed=\"이 여성 며 사 쌓아 셈이다\" | 여섯(0.19) 시(0.99) 자비스(1.00) 이(0.55) 여성(0.64) 며(0.53) 사(0.31) 쌓아(0.69) 셈이다(1.00)"
+   ]
+  },
+  {
+   "file": "address_104.wav",
+   "accepted": "jarvis",
+   "text": "자비스, 내일 비 와?",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 레이 피 와",
+    "accept jarvis seed=\"레이 피 와\" | 자비스(1.00) 레이(1.00) 피(0.65) 와(0.84)"
+   ]
+  },
+  {
+   "file": "address_105.wav",
+   "accepted": "claude",
+   "text": "클로드",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 구속 비산 클로드 이다 수사를",
+    "heard: 수준",
+    "accept claude seed=\"이다 수사를 수준\" | 구속(0.60) 비산(0.46) 클로드(1.00) 이다(0.83) 수사를(1.00) 수준(1.00)"
+   ]
+  },
+  {
+   "file": "address_106.wav",
+   "accepted": "claude",
+   "text": "클로드, 이거 정리해줘",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 이 서 적 이 겠죠",
+    "accept claude seed=\"이 서 적 이 겠죠\" | 클로드(1.00) 이(0.82) 서(0.82) 적(0.82) 이(0.71) 겠죠(0.61)"
+   ]
+  },
+  {
+   "file": "address_107.wav",
+   "accepted": "claude",
+   "text": "헤이 클로드",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? claude",
+    "heard: 비산 수사를 후 레이 클로드 있었고 ~ 폐쇄 셈이다",
+    "accept claude seed=\"있었고 ~ 폐쇄 셈이다\" | 비산(1.00) 수사를(1.00) 후(1.00) 레이(0.60) 클로드(0.99) 있었고(0.37) ~(0.57) 폐쇄(0.87) 셈이다(0.65)"
+   ]
+  },
+  {
+   "file": "address_108.wav",
+   "accepted": null,
+   "text": "지피티",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 지 피 지"]
+  },
+  {
+   "file": "address_109.wav",
+   "accepted": null,
+   "text": "지피티, 오늘 날씨 어때?",
+   "category": "address",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 자 수 지 피 티 일 비산 는 할지 어째",
+    "reject gpt: name inside running speech (after \"자 수\") | 자(0.85) 수(1.00) 지(1.00) 피(1.00) 티(1.00) 일(1.00) 비산(0.92) 는(0.38) 할지(0.89) 어째(0.55)"
+   ]
+  },
+  {
+   "file": "address_110.wav",
+   "accepted": "meta",
+   "text": "메타",
+   "category": "address",
+   "ok": true,
+   "events": [
+    "wake? meta",
+    "heard: 메타",
+    "accept meta seed=\"\" | 메타(1.00)"
+   ]
+  },
+  {
+   "file": "address_111.wav",
+   "accepted": null,
+   "text": "메타, 안녕",
+   "category": "address",
+   "ok": false,
+   "events": ["heard: 정신 선 의원은 이웃 까지 자신 시 들 하면서 하였습니다"]
+  },
+  {
+   "file": "mention_112.wav",
+   "accepted": "claude",
+   "text": "클로드가 그러는데 이거 괜찮대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 클로드 사 그런 는데 이후",
+    "heard: 때",
+    "accept claude seed=\"사 그런 는데 이후 때\" | 클로드(1.00) 사(1.00) 그런(1.00) 는데(1.00) 이후(1.00) 때(0.33)"
+   ]
+  },
+  {
+   "file": "mention_113.wav",
+   "accepted": "claude",
+   "text": "오늘 클로드 써봤는데 진짜 좋더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 의원의 클로드 서 반 는데 진 자 적 서 다",
+    "accept claude seed=\"서 반 는데 진 자 적 서 다\" | 의원의(1.00) 클로드(1.00) 서(1.00) 반(1.00) 는데(1.00) 진(1.00) 자(0.95) 적(0.78) 서(0.69) 다(0.83)"
+   ]
+  },
+  {
+   "file": "mention_114.wav",
+   "accepted": "meta",
+   "text": "메타버스 관련 뉴스 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? meta",
+    "heard: 메타 컸 을 관련 들로부터",
+    "accept meta seed=\"컸 을 관련 들로부터\" | 메타(0.68) 컸(0.96) 을(0.96) 관련(1.00) 들로부터(0.43)"
+   ]
+  },
+  {
+   "file": "mention_115.wav",
+   "accepted": null,
+   "text": "자비스는 아이언맨에 나오는 AI잖아",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 자비스 는 아이 원내대표 는 레이 아이 자 나",
+    "reject jarvis: name mentioned, not addressed (\"자비스 는\") | 자비스(1.00) 는(1.00) 아이(1.00) 원내대표(1.00) 는(0.63) 레이(1.00) 아이(1.00) 자(1.00) 나(0.82)"
+   ]
+  },
+  {
+   "file": "mention_116.wav",
+   "accepted": "gpt",
+   "text": "지피티한테 물어봤더니 모르더라",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? gpt",
+    "heard: 지 피 티 않다 외에 불어 낯선 이 모두 다",
+    "accept gpt seed=\"않다 외에 불어 낯선 이 모두 다\" | 지(1.00) 피(1.00) 티(1.00) 않다(1.00) 외에(1.00) 불어(1.00) 낯선(0.38) 이(0.68) 모두(1.00) 다(1.00)",
+    "heard: 자"
+   ]
+  },
+  {
+   "file": "mention_117.wav",
+   "accepted": "meta",
+   "text": "어제 메타에서 새 모델 냈대",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? meta",
+    "heard: 어째 메타 ~ 셈이다 내 에",
+    "accept meta seed=\"셈이다 내 에\" | 어째(0.56) 메타(1.00) ~(0.50) 셈이다(1.00) 내(1.00) 에(0.73)"
+   ]
+  },
+  {
+   "file": "mention_118.wav",
+   "accepted": "claude",
+   "text": "그 클로드 모네 그림 봤어?",
+   "category": "mention",
+   "ok": false,
+   "events": [
+    "wake? claude",
+    "heard: 그 클로드 문제에 들 인 바 서",
+    "accept claude seed=\"문제에 들 인 바 서\" | 그(1.00) 클로드(1.00) 문제에(1.00) 들(1.00) 인(1.00) 바(1.00) 서(1.00)"
+   ]
+  },
+  {
+   "file": "mention_119.wav",
+   "accepted": null,
+   "text": "요즘 다들 지피티 쓰더라",
+   "category": "mention",
+   "ok": true,
+   "events": [
+    "wake? gpt",
+    "heard: 매우 은 다시 지 피 티 더 다",
+    "reject gpt: name inside running speech (after \"은 다시\") | 매우(0.32) 은(1.00) 다시(1.00) 지(1.00) 피(1.00) 티(1.00) 더(0.83) 다(1.00)"
+   ]
+  },
+  {
+   "file": "noise_000.wav",
+   "accepted": null,
+   "text": "(zeroth test 0)",
+   "category": "noise",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 지닌 삼 월 진 전 장 관해 중년 의 장 중년 혹시 해 교수를 인 간 선 장 으로 빗장 되면서 실적 적인 공원과 제발 자비스 나갔다",
+    "reject jarvis: name inside running speech (after \"공원과 제발\") | 중년(1.00) 혹시(0.58) 해(0.54) 교수를(1.00) 인(1.00) 간(1.00) 선(0.56) 장(0.80) 으로(0.96) 빗장(1.00) 되면서(1.00) 실적(0.81) 적인(0.96) 공원과(0.73) 제발(1.00) 자비스(1.00) 나갔다(0.79)"
+   ]
+  },
+  {
+   "file": "noise_001.wav",
+   "accepted": null,
+   "text": "(zeroth test 1)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 그 관해 외에 다 예고 적 치렀 틀어진 며 한 참언 형 한 알았 백 것으로 회복 성추행 알았"]
+  },
+  {
+   "file": "noise_002.wav",
+   "accepted": null,
+   "text": "(zeroth test 2)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 현재 객 와 전 과 영웅 화가 드는 도시 해 여섯 사 있었다 생활 사 거미 사 것을 진행 상황에서 이천 시 관련 활동을 것으로 진행 되었습니다"]
+  },
+  {
+   "file": "noise_003.wav",
+   "accepted": null,
+   "text": "(zeroth test 3)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 수 한 수정 대통령 측은 아픔 로 경찰서 와 관련 의 수사를 올해 대한 입장을 분 아니다 경우에도 간 의 할 수준 상황 지도 수사를 하게 공개 한다는 십니다"]
+  },
+  {
+   "file": "noise_004.wav",
+   "accepted": null,
+   "text": "(zeroth test 4)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 비산 전 의 것이다 소리 자 에게 적 유지 기 에선 여섯 찰 외에 공원과 처가 한다"]
+  },
+  {
+   "file": "noise_005.wav",
+   "accepted": null,
+   "text": "(zeroth test 5)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 다른 지르는 그 도시 하며 우리 던 사 하더라도 후 유혈 아이 문제를 반영 하기가 어려운 서 십니다"]
+  },
+  {
+   "file": "noise_006.wav",
+   "accepted": null,
+   "text": "(zeroth test 6)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 언론 식민 자녀들 잘못 객 결론 내릴 거나 신규 뛰어 정신과 비슷한 실 수 를 자신 것을 때 자신들 정도 강화 하지는 아닌 사 연기 화가 줄 수 도 있습니다"]
+  },
+  {
+   "file": "noise_007.wav",
+   "accepted": null,
+   "text": "(zeroth test 7)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 만 였다 그녀 대통령 이 적 말 로 선 을 내 위한 안 천 수 대표는 국민 있다는 어떤 선 에선 할지"]
+  },
+  {
+   "file": "noise_008.wav",
+   "accepted": null,
+   "text": "(zeroth test 8)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 분 중견 는 지원 비산 가슴 형 중견 연구진 제 제공하는 국적자 거미 협상 아니 습니다 고 두명 선 에게 안에 서 거미 하기 나"]
+  },
+  {
+   "file": "noise_009.wav",
+   "accepted": null,
+   "text": "(zeroth test 9)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 서 서 는 의원이 닫혀 지 지 하는 기 도 인 기 인 현재 피고인 후 지난 반 지 자신 해 양당 뭔가 실 하여 쌓아 고 전 했다"]
+  },
+  {
+   "file": "noise_010.wav",
+   "accepted": null,
+   "text": "(zeroth test 10)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 중년 여기 강 한 기 식민 들은 받아들일 ~ 줄 진 과 흥분 한 정서를 서 적 사실을 받는다는 사이가 지 생각 인 지게 진 측은 이다"]
+  },
+  {
+   "file": "noise_011.wav",
+   "accepted": null,
+   "text": "(zeroth test 11)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 으로 는 가 라며 불법 제시 지닌 사실을 들은 에서 그 소리 라는 대 주 적으로 수 도 지시 하지는 지시 라칸 어려운 시 분 에 일 오르 구속 이다 바울 소통 은 자 ~ 들 어려운 것 의 글을 지원 하였습니다"]
+  },
+  {
+   "file": "noise_012.wav",
+   "accepted": null,
+   "text": "(zeroth test 12)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 육 사 년 인 검사는 심각한 김 정신 장애 실 년 후 인 지 사면 사 월 죽음 정도 부 장 거미 보다 간 으로 파괴 겠죠 같은 해 구 월 대고 수사를 장애 쌓아"]
+  },
+  {
+   "file": "noise_013.wav",
+   "accepted": null,
+   "text": "(zeroth test 13)",
+   "category": "noise",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 이웃 하지만 이 같은 실 수 는 경찰 기 식구 의 주 적으로 진행 되는 박새 하니까 아이 감염 를 들었다 있다는 적 에서 수가 들이 시간이 국적자",
+    "reject jarvis: free transcript did not hear the name | 같은(0.72) 실(1.00) 수(1.00) 는(1.00) 경찰(1.00) 기(0.70) 식구(0.91) 의(0.27) 주(0.95) 적으로(1.00) 진행(1.00) 되는(0.85) 박새(1.00) 하니까(0.80) 아이(0.48) 감염(0.93) 를(0.47) 들었다(0.90) 있다는(0.57) 적(1.00) 에서(0.57) 수가(1.00) 들이(1.00) 시간이(1.00) 국적자(1.00)"
+   ]
+  },
+  {
+   "file": "noise_014.wav",
+   "accepted": null,
+   "text": "(zeroth test 14)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 진행 서 코 판결 대표는 지난달 식민 선 간 다른 되고 실적 강화 를 위해 이천 신규 중년 한 만 면 이천 실 년 실 만 다섯 천 면 까지 레이 객 하고 공원과"]
+  },
+  {
+   "file": "noise_015.wav",
+   "accepted": null,
+   "text": "(zeroth test 15)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 경우에도 을 영웅 마흔 사람들은 셈이다 뛰어 경찰 예상 하고 사기 니코니코 습니다 후 레이 죽음 서 의 다 라는 두 이 를 거나 하였습니다"]
+  },
+  {
+   "file": "noise_016.wav",
+   "accepted": null,
+   "text": "(zeroth test 16)",
+   "category": "noise",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 장 년 사기 월 천 기 백 시 건지 까지 알았 정신 삼 로 한 유혈 최근 천 되고 실제로 구 % 하면서 로 지 면서 미국 인 작품 유 에 돈을 주 다",
+    "reject jarvis: free transcript did not hear the name | 정신(0.58) 삼(1.00) 로(1.00) 한(0.50) 유혈(0.67) 최근(1.00) 천(1.00) 되고(0.71) 실제로(1.00) 구(0.85) %(1.00) 하면서(0.84) 로(0.55) 지(0.92) 면서(1.00) 미국(1.00) 인(1.00) 작품(0.56) 유(1.00) 에(0.52) 돈을(1.00) 주(0.89) 다(0.81)"
+   ]
+  },
+  {
+   "file": "noise_017.wav",
+   "accepted": null,
+   "text": "(zeroth test 17)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 달리 청와대 년 최대 서 심각한 문제를 적 코 있다는 제시 질문에 이어지 가 학생 이란"]
+  },
+  {
+   "file": "noise_018.wav",
+   "accepted": null,
+   "text": "(zeroth test 18)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 지게 부당 강 경우에도 하며 오 것 현장에 진 장 인 알았 삼 들을 쌓아 씨는 사 오후 할지 마다 지 다"]
+  },
+  {
+   "file": "noise_019.wav",
+   "accepted": null,
+   "text": "(zeroth test 19)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 사 결론 사이에서 다섯 주 자 추정 삼 하는 박 하기도 아예 없다"]
+  },
+  {
+   "file": "noise_020.wav",
+   "accepted": null,
+   "text": "(zeroth test 20)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 이 중년 최대 천 위해 등 시 읽게 우리 자신 걸 은 거미 된 사 상황 흥분 까지 실 여섯 다"]
+  },
+  {
+   "file": "noise_021.wav",
+   "accepted": null,
+   "text": "(zeroth test 21)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 들이 정신 시 삼 측은 주 인 기 오 시 이 쌍방향 ~ 의원이 수준 측은 됐다 사 제 정신 진 으로 출격 선 있었고 제 단독 상황 으로 겠죠 간 은 내 수면 것"]
+  },
+  {
+   "file": "noise_022.wav",
+   "accepted": null,
+   "text": "(zeroth test 22)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 수정 구 보지 장 년 사 제발 수행 천 신규 전 식구 분 사이에서 업체들 추정 % 두 분 가 한 육 만 지나침 피 우리 줄 있었고 라며 안 사 가운데"]
+  },
+  {
+   "file": "noise_023.wav",
+   "accepted": null,
+   "text": "(zeroth test 23)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 사 씨는 지난 오후 적 모든 언론 과 장 시 간 정신 사실을 할 정신과 진 사기 지만 사드 아니다"]
+  },
+  {
+   "file": "noise_024.wav",
+   "accepted": null,
+   "text": "(zeroth test 24)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 선 가 상황에서 부당 출격 자 의 수정 예고 환경 수준 지 하고 사 올해 서 장애 돈을 지급 하게 하면서 년 진 게 주 지 하기도 사"]
+  },
+  {
+   "file": "noise_025.wav",
+   "accepted": null,
+   "text": "(zeroth test 25)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 정신 흥분 아들이 혹시 수준 팀이 구 를 선 치렀 에 가 장 앉아 하고 혹시 적인 경우 일 결정을 수 읽게 됐다"]
+  },
+  {
+   "file": "noise_026.wav",
+   "accepted": null,
+   "text": "(zeroth test 26)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 하여 수가 하기가 인 컸 인 것을 아이 흐를수록 라칸 장애 와 연애 를 추정 지만 수 간 하기 만 하고 헌재 포기 관해 상정 연기 지 않았다"]
+  },
+  {
+   "file": "noise_027.wav",
+   "accepted": null,
+   "text": "(zeroth test 27)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 신규 장 은 일본 높게 유혈 사 들의 유 월 적 지 주 처가 수준 지원 적 자원을 바울 이웃 시 로 예상 읽게 뒷돈 현재 한국무속 ~ 진행 되고 이다 경찰 수사를 적 주 한다는 개 기습"]
+  },
+  {
+   "file": "noise_028.wav",
+   "accepted": null,
+   "text": "(zeroth test 28)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 이웃 아들이 그런 단계 아니 나 이번 확보 은 인 들이 실적 하는 것 요"]
+  },
+  {
+   "file": "noise_029.wav",
+   "accepted": null,
+   "text": "(zeroth test 29)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 치렀 모두 적인 다섯 은 올해 헌재 재판부 아들이 대통령 판결 주 으로 마흔 구 지 는데 결정을 적인 객 한 것으로 알려졌다"]
+  },
+  {
+   "file": "noise_030.wav",
+   "accepted": null,
+   "text": "(zeroth test 30)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 예상 올해 인 영웅 자원을 여부와 아이 줄 본회의 질병 지 피 사실을 남쪽 것을 강 사드 에게 가 지 피 고 비슷한 보지 로 코스피 자녀들 했다"]
+  },
+  {
+   "file": "noise_031.wav",
+   "accepted": null,
+   "text": "(zeroth test 31)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 지금 박새 크게 회복 에게 지난 개성공단 실 정신 사람 들 모두 가 오 적인 두둑 을 한 오후 구속 적으로 분 게 아니 라는 사실을 대통령 개 서 알았 되면서 하였습니다"]
+  },
+  {
+   "file": "noise_032.wav",
+   "accepted": null,
+   "text": "(zeroth test 32)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 청와대 식구 년 오 월 식민 진 강 진 과 함께 삼 문제를 강 하는 코스피 한 후 언론 의 후 찾지 기습"]
+  },
+  {
+   "file": "noise_033.wav",
+   "accepted": null,
+   "text": "(zeroth test 33)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 는데 여전히 생활 후 혹시 시간이 대외 사는 미국 이 것을"]
+  },
+  {
+   "file": "noise_034.wav",
+   "accepted": null,
+   "text": "(zeroth test 34)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 들의 도 올해 있는 아이 이 기습 영웅 대 하게 닫혀 기 이다 쌓아 요"]
+  },
+  {
+   "file": "noise_035.wav",
+   "accepted": null,
+   "text": "(zeroth test 35)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 이후 중견 정도 ~ 우리나라 지 피 나 된 매우 를 을 것으로 기 대학"]
+  },
+  {
+   "file": "noise_036.wav",
+   "accepted": null,
+   "text": "(zeroth test 36)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 경우 하지 수정 중년 을 참언 요리 적 ~ 실 시 팔 대 구 기 연구진 해 실적 진 닫혀 부 현장에 후 벌이고 보인다"]
+  },
+  {
+   "file": "noise_037.wav",
+   "accepted": null,
+   "text": "(zeroth test 37)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 드는 미국 관련 들은 전 시 를 아프리카 한국무속 불안감 하게 나 질문에 유치 쌍방향 결혼 말을 사 과 로 주 실 했다고 기습 했다"]
+  },
+  {
+   "file": "noise_038.wav",
+   "accepted": null,
+   "text": "(zeroth test 38)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 못 조 하게 중견 는 오 사이가 시 의 확보 산업 인 우리 통해 하기 사 월 재의결 예정 인 수준 강화 관련 사 기 부유 기 명의 주장을 사이가 했다고 밝혔다"]
+  },
+  {
+   "file": "noise_039.wav",
+   "accepted": null,
+   "text": "(zeroth test 39)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 기 지 사 의 형 된 모든 것 지금 하면 의원의 말 식민 설명했다 분 것이다"]
+  },
+  {
+   "file": "noise_040.wav",
+   "accepted": null,
+   "text": "(zeroth test 40)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 재판부 는 기 선 피해자 조 등 피 실 을 적 할 로 치렀 사람 은 수컷 은 이라고 환자가"]
+  },
+  {
+   "file": "noise_041.wav",
+   "accepted": null,
+   "text": "(zeroth test 41)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 중견 제 주 명이 적 이어지 지 않았다 는 소리 게 사 천 자 들의 계약 일방적 거나 신규 포기 하기도 했다"]
+  },
+  {
+   "file": "noise_042.wav",
+   "accepted": null,
+   "text": "(zeroth test 42)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 하기 구속 구속 까지 진 주 의 있는 마흔 사이에서 서 그렇게 말 할 수 있습니다"]
+  },
+  {
+   "file": "noise_043.wav",
+   "accepted": null,
+   "text": "(zeroth test 43)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 그러나 지 밖의 유 식민 의원은 친박 을 질문에 박 대통령 의 투자를 다섯 것이다"]
+  },
+  {
+   "file": "noise_044.wav",
+   "accepted": null,
+   "text": "(zeroth test 44)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 그렇게 주 시 년 후 고 들은 정신과 비산 일 까지 고 국민 들이 게 새벽 이웃 대한 미국 을 어떻게 만 실 것이냐"]
+  },
+  {
+   "file": "noise_045.wav",
+   "accepted": null,
+   "text": "(zeroth test 45)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 박 정신과 구속 사람들은 지원 한 예정 것 요 이 제 생각 을 가 라는 시간이 진 은 부 의 나갔다"]
+  },
+  {
+   "file": "noise_046.wav",
+   "accepted": null,
+   "text": "(zeroth test 46)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 제 수가 어째 것 편안 당 지 한 바쁘 선 줄 대한 정신 구속 생각 사이가 서 한다는 지게 식민 시 고 있다"]
+  },
+  {
+   "file": "noise_047.wav",
+   "accepted": null,
+   "text": "(zeroth test 47)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 박새 씨는 위한 것 삼 측은 형 삼 국민 레이 실 에서 친구들 과 벌이고 알았 되고 정도 수사를 동해 한다 고 한다"]
+  },
+  {
+   "file": "noise_048.wav",
+   "accepted": null,
+   "text": "(zeroth test 48)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 지원 결론 은 읽게 의 교수를 제 하고 모두 불안감 에선"]
+  },
+  {
+   "file": "noise_049.wav",
+   "accepted": null,
+   "text": "(zeroth test 49)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 적인 연골 이웃 고 없이 자 와 삼 구속 참언 적인 하지 한다는 분 줄 있다 에게"]
+  },
+  {
+   "file": "noise_050.wav",
+   "accepted": null,
+   "text": "(zeroth test 50)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 산업 도 이나 도전 강 없이 삼 식구 겠죠 부 간 북미 읽게 사이에서 주 오후 적 올해 인 구속 지시 수사를 간 지 했다고 밝혔다"]
+  },
+  {
+   "file": "noise_051.wav",
+   "accepted": null,
+   "text": "(zeroth test 51)",
+   "category": "noise",
+   "ok": true,
+   "events": [
+    "wake? jarvis",
+    "heard: 남쪽 연구진 들은 아들이 서 질문에 가 본회의 자비스 진 지 하지는 자녀들 인 장애 인 지 실적 결정을 내릴 시",
+    "reject jarvis: name inside running speech (after \"가 본회의\") | 남쪽(0.51) 연구진(1.00) 들은(1.00) 아들이(0.51) 서(0.51) 질문에(1.00) 가(1.00) 본회의(1.00) 자비스(1.00) 진(1.00) 지(1.00) 하지는(1.00) 자녀들(1.00) 인(1.00) 장애(1.00) 인(1.00) 지(1.00) 실적(0.77) 결정을(1.00) 내릴(1.00) 시(1.00)",
+    "heard: 이웃 하고 십니다"
+   ]
+  },
+  {
+   "file": "noise_052.wav",
+   "accepted": null,
+   "text": "(zeroth test 52)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 이어지 여부와 걸 에선 전 형 공개 는 지도 % 로 확산시키 후 실적 자 의 피고인 사는 전 시간이 으로 개 강 것 시"]
+  },
+  {
+   "file": "noise_053.wav",
+   "accepted": null,
+   "text": "(zeroth test 53)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 제 정신 주 현안 줄 수 의원이 수준 진 법정 사안을 위해 진 대 중동호흡기증후군 정서를 생활 이웃 지원 비산 제시 해야하는 자고 삼 지도 부 의 죽음 했다"]
+  },
+  {
+   "file": "noise_054.wav",
+   "accepted": null,
+   "text": "(zeroth test 54)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 론을 시 오 식구 유지 성추행 이후 수 한 지도 실 의 것은 사실을 선 측은 사 % 수준 이었습니다"]
+  },
+  {
+   "file": "noise_055.wav",
+   "accepted": null,
+   "text": "(zeroth test 55)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 진 씨는 나 않는 경찰서 구 관련 수 없이 하니까 할 수 있는 게 흥분 분 고 셈이다 면서 그리구 피 는 것 밖의 할 수가 없다"]
+  },
+  {
+   "file": "noise_056.wav",
+   "accepted": null,
+   "text": "(zeroth test 56)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 구속 다른 정서를 제 위한 자 삼 상황 사안을 구속 진 지도 했다"]
+  },
+  {
+   "file": "noise_057.wav",
+   "accepted": null,
+   "text": "(zeroth test 57)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 대해 의 그렇게 생각 하고 읽게 지만 우리 자오웨이 의 사는 지 여부와 기 서 형 사 우리 개 에게 시 다른 걸 적 하여"]
+  },
+  {
+   "file": "noise_058.wav",
+   "accepted": null,
+   "text": "(zeroth test 58)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 김 이나 하기가 들을 부유 찰 에 한 거미 가슴 모두 지 를 수 있는 사람이 맞 지 한 습니다"]
+  },
+  {
+   "file": "noise_059.wav",
+   "accepted": null,
+   "text": "(zeroth test 59)",
+   "category": "noise",
+   "ok": true,
+   "events": ["heard: 구 청와대 또 우리 국민 면 명이 인터뷰 을 동해 과 기습 부당 불안감 제 있었고 정서를 공개 시 지 한 사실을 적 했습니다 하게 건지 연기 피 로 하지 인 적 사안을 사 하지 못 했다고 고 있다"]
+  }
+ ]
+}

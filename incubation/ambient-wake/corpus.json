@@ -1,0 +1,73 @@
+{
+ "note": "Frozen wake-benchmark corpus spec (CVF #1195, /iterate 2026-12-02). Audio is regenerated from this file by android/ambient-bench/make_corpus.py: edge-tts Korean voices, 16 kHz mono, faint room noise on every clip, half the address clips over Zeroth-Korean speech at -12 dB (TV in the room). Noise clips are Zeroth-Korean test utterances (no wake names).",
+ "voices": [
+  "ko-KR-InJoonNeural",
+  "ko-KR-SunHiNeural",
+  "ko-KR-HyunsuMultilingualNeural"
+ ],
+ "rates": [
+  "+0%",
+  "+15%"
+ ],
+ "address": [
+  [
+   "자비스",
+   "jarvis"
+  ],
+  [
+   "자비스야",
+   "jarvis"
+  ],
+  [
+   "야 자비스",
+   "jarvis"
+  ],
+  [
+   "자비스, 몇 시야?",
+   "jarvis"
+  ],
+  [
+   "자비스, 내일 비 와?",
+   "jarvis"
+  ],
+  [
+   "클로드",
+   "claude"
+  ],
+  [
+   "클로드, 이거 정리해줘",
+   "claude"
+  ],
+  [
+   "헤이 클로드",
+   "claude"
+  ],
+  [
+   "지피티",
+   "gpt"
+  ],
+  [
+   "지피티, 오늘 날씨 어때?",
+   "gpt"
+  ],
+  [
+   "메타",
+   "meta"
+  ],
+  [
+   "메타, 안녕",
+   "meta"
+  ]
+ ],
+ "mention": [
+  "클로드가 그러는데 이거 괜찮대",
+  "오늘 클로드 써봤는데 진짜 좋더라",
+  "메타버스 관련 뉴스 봤어?",
+  "자비스는 아이언맨에 나오는 AI잖아",
+  "지피티한테 물어봤더니 모르더라",
+  "어제 메타에서 새 모델 냈대",
+  "그 클로드 모네 그림 봤어?",
+  "요즘 다들 지피티 쓰더라"
+ ],
+ "noise_zeroth": 60
+}

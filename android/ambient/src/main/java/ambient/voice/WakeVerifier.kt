@@ -22,6 +22,8 @@ data class WakeWindow(
     val words: List<Word>,
     val selfSpeaking: Boolean = false,
     val voicedAfterSec: Double = 0.0,
+    /** Audio from the end of the name to the end of the window, for a one-off free transcription of what followed. */
+    val after: ShortArray = ShortArray(0),
 )
 
 sealed class Verdict {

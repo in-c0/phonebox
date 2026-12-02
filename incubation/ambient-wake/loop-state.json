@@ -1,0 +1,74 @@
+{
+  "version": 2,
+  "profile": "device-bench",
+  "bench": {
+    "file": "bench/bench.json",
+    "min": {
+      "address_accept": 0.9,
+      "mention_reject": 0.8
+    },
+    "max": {
+      "noise_wakes_per_hour": 1
+    }
+  },
+  "design": {
+    "candidate": "n/a (device-bench)",
+    "by": "gates.json"
+  },
+  "require": [],
+  "created": "2026-12-02T05:37:59.473Z",
+  "max": 10,
+  "iteration": 1,
+  "status": "running",
+  "open": null,
+  "gates_file": "/home/claude/phonebox/incubation/ambient-wake/gates.json",
+  "gates_hash": "c9ecd2685427fba0",
+  "calibration": {
+    "calibrated": false,
+    "auc": 0.529,
+    "source": "/home/claude/combinatory-venture-farming/ops/validate/backtest/result.json"
+  },
+  "best": 1.8021,
+  "stale": 0,
+  "last_failures": [
+    "bench:address_accept",
+    "bench:mention_reject"
+  ],
+  "history": [
+    {
+      "i": 1,
+      "why": [
+        "initial"
+      ],
+      "at": "2026-12-02T05:37:59.509Z",
+      "ended": "2026-12-02T05:46:17.513Z",
+      "gates": {
+        "slop_pass": false,
+        "critical": 0,
+        "bench": false,
+        "bench_score": 0.8021,
+        "bench_metrics": {
+          "address_accept": 0.5416666666666666,
+          "mention_reject": 0.3958333333333333,
+          "noise_wakes_per_hour": 0
+        }
+      },
+      "cold_open_capture": null,
+      "cold_open_url": null,
+      "design_check": null,
+      "failures": [
+        "bench:address_accept",
+        "bench:mention_reject"
+      ],
+      "removed": [],
+      "asset": "ambient-bench: phone wake loop (WakeStream+WakeVerifier) runnable on desktop over a frozen Korean corpus; grammar spotting (names + 600 model-vocab fillers)",
+      "score": 1.8021,
+      "reasons": [
+        "bench",
+        "slop-gate"
+      ],
+      "advisory": [],
+      "verdict": "CONTINUE"
+    }
+  ]
+}
