@@ -1,0 +1,275 @@
+package ambient.voice
+
+import ambient.Conversation
+import ambient.Delivery
+import ambient.Reconciled
+import ambient.SessionBook
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WakeVerifierTest {
+    private val names = listOf("자비스", "jarvis", "클로드", "claude", "메타", "meta")
+    private fun win(vararg w: Word, hit: Pair<Double, Double>, self: Boolean = false) =
+        WakeWindow("x", hit.first, hit.second, w.toList(), selfSpeaking = self)
+
+    @Test fun nameAloneIsAnAddress() {
+        val v = WakeVerifier.judge(win(Word("자비스", 3.0, 3.5), hit = 3.0 to 3.5), names)
+        assertEquals(Verdict.Accept(""), v)
+    }
+
+    @Test fun nameThenRequestSeedsTheDraft() {
+        val v = WakeVerifier.judge(win(Word("클로드", 1.0, 1.4), Word("내일", 1.8, 2.1), Word("비", 2.2, 2.3), Word("와", 2.35, 2.5), hit = 1.0 to 1.4), names)
+        assertEquals(Verdict.Accept("내일 비 와"), v)
+    }
+
+    @Test fun vocativeAndOpenerAccepted() {
+        assertTrue(WakeVerifier.judge(win(Word("자비스야", 1.0, 1.6), hit = 1.0 to 1.4), names) is Verdict.Accept)
+        assertTrue(WakeVerifier.judge(win(Word("hey", 0.7, 0.9), Word("jarvis", 0.95, 1.4), hit = 0.95 to 1.4), names) is Verdict.Accept)
+    }
+
+    @Test fun ownVoiceRejected() {
+        assertTrue(WakeVerifier.judge(win(Word("자비스", 1.0, 1.4), hit = 1.0 to 1.4, self = true), names) is Verdict.Reject)
+    }
+
+    @Test fun longerWordRejected() {
+        val v = WakeVerifier.judge(win(Word("메타버스", 1.0, 1.8), hit = 1.0 to 1.4), names)
+        assertTrue(v.toString(), v is Verdict.Reject)
+    }
+
+    @Test fun mentionRejected() {
+        assertTrue(WakeVerifier.judge(win(Word("클로드가", 1.0, 1.6), Word("그러는데", 1.7, 2.2), hit = 1.0 to 1.4), names) is Verdict.Reject)
+        assertTrue(WakeVerifier.judge(win(Word("클로드", 1.0, 1.4), Word("가", 1.45, 1.55), hit = 1.0 to 1.4), names) is Verdict.Reject)
+    }
+
+    @Test fun runningSpeechRejected() {
+        val v = WakeVerifier.judge(win(Word("오늘", 0.4, 0.8), Word("클로드", 0.9, 1.3), Word("써봤는데", 1.35, 1.9), hit = 0.9 to 1.3), names)
+        assertTrue(v.toString(), v is Verdict.Reject)
+    }
+
+    @Test fun pauseBeforeNameIsFine() {
+        val v = WakeVerifier.judge(win(Word("음악", 0.0, 0.4), Word("클로드", 1.2, 1.6), hit = 1.2 to 1.6), names)
+        assertTrue(v is Verdict.Accept)
+    }
+
+    @Test fun spelledOutNameIsGluedBack() {
+        val v = WakeVerifier.judge(win(Word("지", 1.0, 1.15), Word("피", 1.18, 1.3), Word("티", 1.32, 1.5), Word("안녕", 1.9, 2.3), hit = 1.0 to 1.5), listOf("지피티"))
+        assertEquals(Verdict.Accept("안녕"), v)
+        assertTrue(WakeVerifier.partialHit("어 지 피 티", Profiles.DEFAULTS)?.id == "gpt")
+        assertNull(WakeVerifier.partialHit("오늘 피자 먹자", Profiles.DEFAULTS))
+    }
+
+    @Test fun unheardOrLowConfidenceRejected() {
+        assertTrue(WakeVerifier.judge(win(Word("크로", 1.0, 1.4), hit = 1.0 to 1.4), names) is Verdict.Reject)
+        assertTrue(WakeVerifier.judge(win(Word("클로드", 1.0, 1.4, conf = 0.3), hit = 1.0 to 1.4), names) is Verdict.Reject)
+    }
+}
+
+class CommandsTest {
+    @Test fun sendWordMustEndTheUtterance() {
+        assertEquals(Cmd.Send(""), Commands.parse("메시지 전송"))
+        assertEquals(Cmd.Send("이거 정리해줘"), Commands.parse("이거 정리해줘 메시지 전송"))
+        assertEquals(Cmd.Send(""), Commands.parse("Trigger send."))
+        // quoted / talked about: not a send
+        assertTrue(Commands.parse("메시지 전송이라고 하면 보내져") is Cmd.Dictate)
+        assertTrue(Commands.parse("메시지 전송 기능 만들어줘") is Cmd.Dictate)
+    }
+
+    @Test fun settingsAreImmediateReflexes() {
+        assertEquals(Cmd.Setting(SettingChange.Language("en")), Commands.parse("Speak in English"))
+        assertEquals(Cmd.Setting(SettingChange.NextVoice), Commands.parse("목소리 바꿔"))
+        assertEquals(Cmd.Setting(SettingChange.PitchDown), Commands.parse("좀 더 낮게"))
+        assertEquals(Cmd.Setting(SettingChange.Slower), Commands.parse("천천히 말해"))
+    }
+
+    @Test fun confirmOnlyWhileConfirming() {
+        assertEquals(Cmd.Confirm, Commands.parse("좋아", confirming = true))
+        assertTrue(Commands.parse("좋아") is Cmd.Dictate)
+        assertEquals(Cmd.Revert, Commands.parse("원래대로", confirming = true))
+    }
+
+    @Test fun localQuestions() {
+        assertEquals(Cmd.Time, Commands.parse("지금 몇 시야"))
+        assertEquals(Cmd.Weather(1), Commands.parse("내일 비 와?"))
+        assertEquals(Cmd.Weather(0), Commands.parse("오늘 날씨 어때"))
+        assertTrue(Commands.parse("몇 시에 회의 잡으면 좋을지 일정 보고 정리해줘") is Cmd.Dictate)
+    }
+
+    @Test fun cancelAndSleep() {
+        assertEquals(Cmd.Cancel, Commands.parse("취소"))
+        assertEquals(Cmd.Sleep, Commands.parse("잘 자"))
+        assertTrue(Commands.parse("그만두고 싶은 이유를 정리해줘") is Cmd.Dictate)
+    }
+}
+
+class EtaTest {
+    @Test fun announcesOnlySlowRoutes() {
+        val e = Eta()
+        assertEquals(10, e.announceSec("brain:CLAUDE_MAC"))
+        assertNull(e.announceSec("weather"))
+        repeat(5) { e.record("brain:CLAUDE_MAC", 28_000) }
+        assertEquals(30, e.announceSec("brain:CLAUDE_MAC"))
+        repeat(20) { e.record("brain:CLAUDE_MAC", 2_000) }
+        assertNull(e.announceSec("brain:CLAUDE_MAC"))
+    }
+
+    @Test fun earconsAreDistinctAndClickFree() {
+        val wake = EarconSynth.pcm(Earcon.WAKE); val sleep = EarconSynth.pcm(Earcon.SLEEP)
+        assertTrue(wake.isNotEmpty() && sleep.isNotEmpty())
+        assertTrue(kotlin.math.abs(wake.first().toInt()) < 200 && kotlin.math.abs(wake.last().toInt()) < 200)
+    }
+}
+
+class ConductorTest {
+    private var now = 0L
+    private var avail = Availability.UP
+    private val book = SessionBook()
+    private val c = Conductor(Profiles.DEFAULTS, book, Eta(), { now }, { 14 to 5 }, { avail })
+
+    private fun awake(id: String = "jarvis", seed: String = ""): List<Fx> { c.wake(id); return c.verified(Verdict.Accept(seed)) }
+    private inline fun <reified T : Fx> List<Fx>.one(): T = filterIsInstance<T>().single()
+
+    @Test fun provisionalWakePlaysSoundThenFalseWakeSleeps() {
+        val fx = c.wake("claude")
+        assertEquals(Earcon.WAKE, fx.one<Fx.Play>().earcon)
+        val back = c.verified(Verdict.Reject("tv"))
+        assertTrue(Fx.DiscardWakeAudio in back)
+        assertEquals(Earcon.SLEEP, back.one<Fx.Play>().earcon)
+        assertEquals(Phase.SLEEPING, c.phase)
+        assertNull(book.active())
+    }
+
+    @Test fun nameAloneGetsSpokenAckInItsOwnVoice() {
+        val fx = awake("jarvis")
+        val say = fx.one<Fx.Say>()
+        assertEquals("네, Ji?", say.text)
+        assertEquals(Profiles.DEFAULTS.first { it.id == "jarvis" }.voice, say.voice)
+        assertEquals(Phase.LISTENING, c.phase)
+    }
+
+    @Test fun nothingLeavesWithoutTheSendWord() {
+        awake("claude")
+        assertTrue(c.utterance("이 코드 왜 안 돌아가는지 봐줘").none { it is Fx.Ask })
+        now += 25_000
+        assertTrue(c.tick().none { it is Fx.Ask })
+        val fx = c.utterance("메시지 전송")
+        val ask = fx.one<Fx.Ask>()
+        assertEquals("이 코드 왜 안 돌아가는지 봐줘", ask.text)
+        assertEquals(Conversation.New, ask.conversation)
+        assertEquals(Delivery.IN_FLIGHT, book.pending("claude")!!.state)
+        assertTrue(fx.any { it is Fx.ThinkLoop && it.on })
+        assertTrue("slow brain announces ETA first", fx.one<Fx.Say>().text.contains("예상"))
+    }
+
+    @Test fun echoNeverSends() {
+        awake("claude", seed = "안녕")
+        assertTrue(c.utterance("메시지 전송", echo = true).none { it is Fx.Ask })
+        assertEquals(null, book.pending("claude"))
+    }
+
+    @Test fun replyIsSpokenAndSameWakeContinuesTheConversation() {
+        awake("claude", seed = "첫 질문")
+        val id = c.utterance("메시지 전송").one<Fx.Ask>().submissionId
+        c.brainReceived(id)
+        val fx = c.brainReply(id, "답이에요", "conv-1")
+        assertEquals("답이에요", fx.one<Fx.Say>().text)
+        assertEquals(Phase.LISTENING, c.phase)
+        c.utterance("두 번째")
+        assertEquals(Conversation.Resume("conv-1"), c.utterance("메시지 전송").one<Fx.Ask>().conversation)
+    }
+
+    @Test fun newWakeStartsANewConversation() {
+        awake("claude", seed = "q")
+        val id = c.utterance("메시지 전송").one<Fx.Ask>().submissionId
+        c.brainReply(id, "a", "conv-1")
+        c.utterance("잘 자")
+        awake("claude", seed = "다른 얘기")
+        assertEquals(Conversation.New, c.utterance("메시지 전송").one<Fx.Ask>().conversation)
+    }
+
+    @Test fun voiceChangeAsksLikeThisThenSavesOnYes() {
+        awake("jarvis")
+        val fx = c.utterance("목소리 좀 낮게")
+        val say = fx.one<Fx.Say>()
+        assertEquals("이렇게요?", say.text)
+        assertTrue(say.voice.pitch < 0.85f)
+        assertEquals(Phase.CONFIRMING, c.phase)
+        val more = c.utterance("좀 더 낮게").one<Fx.Say>()
+        assertTrue(more.voice.pitch < say.voice.pitch)
+        val ok = c.utterance("좋아")
+        assertTrue(ok.any { it is Fx.SaveProfile })
+        assertEquals(Phase.LISTENING, c.phase)
+    }
+
+    @Test fun revertRestoresTheVoiceBeforeTheWholeRound() {
+        awake("jarvis")
+        val before = c.current!!.voice
+        c.utterance("빠르게"); c.utterance("더 빠르게")
+        val back = c.utterance("원래대로").one<Fx.Say>()
+        assertEquals(before, back.voice)
+        assertEquals(before, c.current!!.voice)
+    }
+
+    @Test fun speakInEnglishIsImmediate() {
+        awake("jarvis")
+        val fx = c.utterance("Speak in English")
+        assertEquals("Right away, Ji.", fx.one<Fx.Say>().text)
+        assertTrue(fx.any { it is Fx.SaveProfile })
+        assertEquals("en", c.current!!.voice.lang)
+    }
+
+    @Test fun timeAndWeatherAreLocalAndNeedNoSendWord() {
+        awake("gpt")
+        assertEquals("오후 2시 5분이에요.", c.utterance("몇 시야").one<Fx.Say>().text)
+        assertEquals(1, c.utterance("내일 비 와?").one<Fx.FetchWeather>().dayOffset)
+        assertTrue(c.weather(WeatherReport(1, "시드니", 15, 22, 60)).one<Fx.Say>().text.contains("60%"))
+        assertEquals(null, book.pending("gpt"))
+    }
+
+    @Test fun cancelDiscardsAndSleepsButSilenceKeepsDraft() {
+        awake("claude", seed = "초안")
+        now += 31_000
+        assertEquals(Earcon.SLEEP, c.tick().one<Fx.Play>().earcon)
+        awake("claude")
+        assertEquals("초안", book.draft("claude"))
+        c.utterance("취소")
+        assertEquals("", book.draft("claude"))
+        assertEquals(Phase.SLEEPING, c.phase)
+    }
+
+    @Test fun offlineOrUnwiredBrainFailsOutLoudAndKeepsDraft() {
+        awake("meta", seed = "hello")
+        avail = Availability.NOT_WIRED
+        assertEquals("메타 두뇌는 아직 연결 안 됐어요.", c.utterance("메시지 전송").one<Fx.Say>().text)
+        avail = Availability.OFFLINE
+        assertTrue(c.utterance("메시지 전송").one<Fx.Say>().text.contains("맥"))
+        assertEquals("hello", book.draft("meta"))
+        assertNull(book.pending("meta"))
+    }
+
+    @Test fun uncertainFailureReconcilesInsteadOfResending() {
+        awake("claude", seed = "q")
+        val id = c.utterance("메시지 전송").one<Fx.Ask>().submissionId
+        val fx = c.brainFailed(id, definitive = false, reason = "timeout")
+        assertNotNull(fx.filterIsInstance<Fx.Reconcile>().singleOrNull())
+        assertTrue("uncertain: no resend possible", c.utterance("메시지 전송").none { it is Fx.Ask })
+        c.reconciled(id, Reconciled.NOT_FOUND, null, null)
+        assertEquals(Delivery.AUTHORIZED, book.pending("claude")!!.state)
+        assertEquals(id, c.utterance("메시지 전송").one<Fx.Ask>().submissionId) // same id → bridge dedupes
+    }
+
+    @Test fun definitiveRefusalReturnsDraft() {
+        awake("claude", seed = "q")
+        val id = c.utterance("메시지 전송").one<Fx.Ask>().submissionId
+        c.brainFailed(id, definitive = true, reason = "400")
+        assertNull(book.pending("claude"))
+        assertEquals("q", book.draft("claude"))
+    }
+
+    @Test fun verificationTimeoutSleeps() {
+        c.wake("jarvis"); now += 5_000
+        assertTrue(Fx.DiscardWakeAudio in c.tick())
+    }
+}

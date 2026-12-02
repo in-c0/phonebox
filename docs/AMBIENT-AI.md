@@ -33,5 +33,31 @@ Contract for the agent side (not implemented yet, P2/P4): dedupe by submission i
 - Earlier `tools/ambient/*.kt` checks were never wired into any build; they are ported into the Gradle test source set and removed.
 - NOT RUN: `AndroidSessionStore` on a device/emulator (AndroidKeyStore, AtomicFile), Playwright, physical-device anything. No claim of device validation.
 
+## Stage 1 — voice loop (2026-12-02, debug builds only)
+Owner spec: CVF #1195 comments of 2026-12-02 (wake by name, ±3 s false-wake check, sounds for wake/sleep/thinking, ETA first for slow work, "이렇게요?" voice tweaks, "Speak in English" → "Right away, Ji", send only on "메시지 전송"/"Trigger Send"). Reflexes on the phone, brain on the always-on Mac.
+
+| Piece | Where | What |
+|---|---|---|
+| Wake | `debug/.../voice/android/Ears.kt` | One on-device Vosk recogniser (`vosk-model-small-ko-0.22`, downloaded once, ≈87 MB). A name in a *partial* result → provisional wake + wake sound at once. |
+| ±3 s check | `voice/WakeVerifier.kt` | Words from 3 s before to 3 s after: rejects own TTS, the name inside a longer word (메타버스), the name mentioned with a particle (클로드가…), the name inside running speech, unheard/low-confidence hits. Rejected → sleep sound, window dropped, nothing stored or sent. "지 피 티" is glued back (the model has no "지피티"). |
+| Reflexes | `voice/Commands.kt`, `voice/Conductor.kt` | Send word must *end* the utterance (quoting it doesn't send). Settings (pitch/speed/voice/language) act at once and ask "이렇게요?"; yes saves, "원래대로" reverts, moving on keeps. Language switches answer "Right away, Ji." Time and weather answered locally (Open-Meteo, no key). "취소" discards and sleeps; 30 s silence sleeps and keeps the draft. |
+| Sounds | `voice/Eta.kt` (`EarconSynth`) | Synthesised: rising = awake, falling = asleep, soft pulse loop = thinking, chime = sent. |
+| ETA | `voice/Eta.kt` | Median of the last 20 runs per route; routes over 4 s are announced first ("보낼게요. 예상 10초."). |
+| Dictation | `voice/android/Mouth.kt` | Phone recogniser (offline preferred) while awake; Vosk only for names. One mic owner at a time; paused while the assistant talks. |
+| Brain | `bridge/mac/ambient-bridge.mjs` | Node, no deps, on the Mac: Bonjour `_ambient._tcp`, one-shot pairing window (token stored hashed), write-ahead log, dedupe by submission id, `received` then `accepted` with the answer; `claude -p --output-format json` (Claude Code signed in with the owner's plan — not the API), `--resume` within one wake, new conversation on every new wake. GPT only if `AMBIENT_GPT_CMD` is set, otherwise refused out loud. |
+
+Profiles (stage 1 defaults): 자비스 → Claude brain, low calm voice; 클로드 → Claude; 지피티 → Mac GPT runner if configured; 메타 → not wired (says so).
+
+Install on the Mac: `curl -fsSL https://raw.githubusercontent.com/in-c0/phonebox/main/bridge/mac/install.sh | bash` (pairing window 10 min; `PAIR=1` re-opens it). Phone: debug APK → **Ambient** icon → 켜기.
+
+Stage-1 limits (stated, not hidden): no speaker verification (any voice near the phone counts as the owner after a valid wake + send word); echo detection = "our TTS was playing" + AcousticEchoCanceler; bridge traffic is plain HTTP + bearer token on the home network (AgentLink-style pinned TLS is next); a foreground mic service must be started from the screen, so after a reboot Ambient is opened once; S10-class CPU latency of Vosk not measured yet; the reflex layer is rules, not Gemma (the 50-command Gemma 4 E2B test decides whether to swap it in).
+
+### Stage 1 evidence (cloud Linux, JDK 21, SDK 35)
+- REPRODUCED: `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` — 82 JVM tests pass (32 new in `ambient.voice.*`), 0 lint errors. Mutations (send word anywhere in the utterance; own-voice check removed) each fail a test.
+- REPRODUCED: release APK manifest has no Ambient component or mic-FGS permission (aapt2 dump: 0 matches; debug: 3).
+- REPRODUCED: `node --test bridge/mac/test/bridge.test.mjs` — 6 pass (pairing one-shot, token hashed at rest, dedupe = engine runs once, resume id passed, verified not_found, restart never reruns).
+- MEASURED_UNREPRODUCED: `vosk-model-small-ko-0.22` on Zeroth-Korean test (120 utterances, 20.7 min): CER 0.177, RTF 0.21 on one cloud CPU core. Good enough to spot names, too weak for dictation → the phone recogniser does dictation.
+- NOT RUN: anything on a phone (mic service, Vosk on ARM, TTS voices, SpeechRecognizer on S10), the bridge on macOS with the real `claude` CLI and `dns-sd`.
+
 ## Gates
 P1: compare foreground service and VoiceInteractionService on physical Android, screen off, reboot, battery, mute. P2: existing-client new conversation/model selection/response retrieval feasibility. P3: draft editing, wake/command ambiguity, idempotent sends and privacy tests. P4: multi-assistant and device handoff. P5: real-world pilot. No claim of implementation or device validation until evidence exists.
