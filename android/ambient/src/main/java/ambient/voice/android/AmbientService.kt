@@ -1,5 +1,6 @@
 package ambient.voice.android
 
+import net.oxog.phonebox.ambient.R
 import ambient.AndroidSessionStore
 import ambient.SessionBook
 import ambient.voice.Conductor
@@ -68,7 +69,7 @@ class AmbientService : Service() {
         profilesStore = ProfileStore(prefs)
         bridge = BridgeClient(this, prefs) { l -> main.post { AmbientState.log(l) } }
         val book = try { SessionBook(AndroidSessionStore.create(this)) } catch (e: Exception) {
-            AmbientState.log("⚠ 암호화 저장소 실패 → 메모리만 사용: ${e.message}"); SessionBook()
+            Diag.event("store failed: ${e.message}"); AmbientState.log("초안 저장소를 못 열어서 이번엔 메모리에만 둬요"); SessionBook()
         }
         conductor = Conductor(profilesStore.load(Profiles.DEFAULTS), book, profilesStore.loadEta(), System::currentTimeMillis,
             { Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) to it.get(Calendar.MINUTE) } }, bridge::availability)
@@ -91,7 +92,7 @@ class AmbientService : Service() {
 
     private fun loadEars() {
         try {
-            val dir = VoskModels.ensure(this) { pct -> main.post { AmbientState.update { it.copy(model = "음성 모델 받는 중 $pct%") } } }
+            val dir = VoskModels.ensure(this) { pct -> main.post { AmbientState.update { it.copy(model = "처음 한 번, 이름 듣기 모델 받는 중 $pct%") } } }
             val grammar = ambient.voice.WakeGrammar.json(assets.open("wake-fillers.txt").bufferedReader().readLines())
             val e = Ears(dir, grammar, { conductor.profiles }, { mouth.isSpeaking },
                 onProvisional = { p -> main.post { Diag.event("wake? ${p.id}"); apply(conductor.wake(p.id)) } },
@@ -104,13 +105,13 @@ class AmbientService : Service() {
                     apply(conductor.verified(v))
                 } } },
                 heard = { t -> if (t.isNotBlank()) main.post { if (conductor.phase != Phase.SLEEPING) AmbientState.log("들은 것: $t") } })
-            main.post { ears = e; AmbientState.update { it.copy(model = "듣는 중 (기기 안에서만)") }; if (!listening) e.start() }
+            main.post { ears = e; AmbientState.update { it.copy(model = "") }; if (!listening) e.start() }
             // second stage (address vs mention); until it loads the spotter decides alone
-            whisper = Whisper.load(this) { pct -> main.post { AmbientState.update { it.copy(model = "확인 모델 받는 중 $pct%") } } }
+            whisper = Whisper.load(this) { pct -> main.post { AmbientState.update { it.copy(model = "정확도 모델 받는 중 $pct%") } } }
             Diag.event("confirmer=${whisper != null}")
-            main.post { AmbientState.update { it.copy(model = if (whisper != null) "듣는 중 (기기 안에서만)" else "듣는 중 · 확인 모델 없음") } }
+            main.post { AmbientState.update { it.copy(model = if (whisper != null) "" else "정확도 모델은 Wi-Fi에서 다시 받을게요") } }
         } catch (e: Exception) {
-            main.post { AmbientState.update { it.copy(model = "음성 모델 실패: ${e.message}") } }
+            Diag.event("vosk load failed: ${e.message}"); main.post { AmbientState.update { it.copy(model = "이름 듣기 모델을 못 받았어요 · 껐다 켜면 다시 시도해요") } }
         }
     }
 
@@ -202,8 +203,8 @@ class AmbientService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Ambient", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, AmbientActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Ambient 대기 중").setContentText("이름을 부르면 깨어나요 · 소리는 기기 안에서만 처리")
+        val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_ambient_glyph)
+            .setContentTitle("Ambient 대기 중").setContentText("이름을 부르면 깨어나요 · 이름 듣기는 폰 안에서만")
             .setContentIntent(open).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 30) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(ID, n)
     }

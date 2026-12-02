@@ -18,7 +18,7 @@
   "require": [],
   "created": "2026-12-02T05:37:59.473Z",
   "max": 10,
-  "iteration": 6,
+  "iteration": 7,
   "status": "running",
   "open": null,
   "gates_file": "/home/claude/phonebox/incubation/ambient-wake/gates.json",
@@ -28,12 +28,9 @@
     "auc": 0.529,
     "source": "/home/claude/combinatory-venture-farming/ops/validate/backtest/result.json"
   },
-  "best": 2.5450999999999997,
-  "stale": 1,
+  "best": 3.559,
+  "stale": 0,
   "last_failures": [
-    "slop:privacy-copy",
-    "slop:generic-assets",
-    "slop:debug-ui",
     "bench:address_accept"
   ],
   "history": [
@@ -245,6 +242,41 @@
         "bench",
         "slop-gate",
         "critical=3"
+      ],
+      "advisory": [],
+      "verdict": "CONTINUE"
+    },
+    {
+      "i": 7,
+      "why": [
+        "slop:privacy-copy",
+        "slop:generic-assets",
+        "slop:debug-ui"
+      ],
+      "at": "2026-12-02T09:02:36.430Z",
+      "ended": "2026-12-02T09:20:55.792Z",
+      "gates": {
+        "slop_pass": true,
+        "critical": 0,
+        "bench": false,
+        "bench_score": 1.559,
+        "bench_metrics": {
+          "address_accept": 0.8472222222222222,
+          "mention_reject": 0.9375,
+          "noise_wakes_per_hour": 0
+        }
+      },
+      "cold_open_capture": null,
+      "cold_open_url": null,
+      "design_check": null,
+      "failures": [
+        "bench:address_accept"
+      ],
+      "removed": [],
+      "asset": "own icon + glyph, subset UI font, honest privacy copy, diagnostics behind long-press",
+      "score": 3.559,
+      "reasons": [
+        "bench"
       ],
       "advisory": [],
       "verdict": "CONTINUE"
