@@ -1,5 +1,5 @@
 #!/bin/bash
-# Publishes a signed Ambient build as a GitHub release; installed phones pick it up within an hour and
+# Publishes a signed Ambient build to Ji Line (/ambient/latest, /ambient/apk); installed phones pick it up within an hour and
 # install it themselves. Run from a session that has a combinatory-venture-farming clone (for the gate):
 #   CVF=/path/to/combinatory-venture-farming bash android/ambient/release.sh
 # Bump versionCode in android/ambient/build.gradle.kts first.
@@ -19,7 +19,16 @@ CODE=$(grep -o 'versionCode = [0-9]*' ambient/build.gradle.kts | grep -o '[0-9]*
 NAME=$(grep -o 'versionName = "[^"]*"' ambient/build.gradle.kts | cut -d'"' -f2)
 APK="$KEYS/Ambient-$CODE.apk"; cp ambient/build/outputs/apk/release/ambient-release.apk "$APK"
 SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-REL=$(gh api repos/in-c0/phonebox/releases -f tag_name="ambient-v$NAME" -f target_commitish=main -f name="Ambient $NAME" \
-  -f body="Ambient $NAME ($CODE). Phones update themselves. sha256: $SHA" --jq .upload_url | sed 's/{.*//')
-gh api "$REL?name=Ambient-$CODE.apk" -X POST -H "Content-Type: application/vnd.android.package-archive" --input "$APK" --jq .browser_download_url
+# Publish to Ji Line KV (GitHub releases can't be created from cloud sessions).
+cat > "$KEYS/put.sh" <<PUT
+set -e
+api="https://api.cloudflare.com/client/v4/accounts/\$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+id=\$(curl -fsS -H "Authorization: Bearer \$CLOUDFLARE_API_TOKEN" "\$api?per_page=100" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{process.stdout.write(JSON.parse(s).result.find(x=>x.title==="ji-line-JL").id)})')
+curl -fsS -X PUT -H "Authorization: Bearer \$CLOUDFLARE_API_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$APK" "\$api/\$id/values/ambient:apk" >/dev/null
+printf '{"code":%s,"name":"%s","sha256":"%s","bytes":%s}' "$CODE" "$NAME" "$SHA" "\$(stat -c %s "$APK")" > "$KEYS/latest.json"
+curl -fsS -X PUT -H "Authorization: Bearer \$CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @"$KEYS/latest.json" "\$api/\$id/values/ambient:latest" >/dev/null
+echo published
+PUT
+(cd "$CVF" && node jiline/gate/secret.mjs run CLOUDFLARE_API_TOKEN,CLOUDFLARE_ACCOUNT_ID -- bash "$KEYS/put.sh")
+curl -fsS https://ji-line.wldud5192.workers.dev/ambient/latest; echo
 cp "$APK" "${OUT:-/tmp}/" 2>/dev/null || true
