@@ -22,6 +22,8 @@ sealed class Cmd {
     object Time : Cmd()
     data class Weather(val dayOffset: Int) : Cmd()
     data class Dictate(val text: String) : Cmd()
+    /** Hand the conversation to another assistant: a named one, or the next one when [toId] is null. */
+    data class Switch(val toId: String?) : Cmd()
 }
 
 /**
@@ -63,6 +65,11 @@ object Commands {
         if (confirming && n <= 3) {
             if (isAny(t, "아니", "아니야", "원래대로", "돌려놔", "되돌려", "no", "revert", "undo", "별로")) return Cmd.Revert
             if (isAny(t, "좋아", "응", "어", "그래", "됐어", "딱 좋아", "좋네", "ok", "okay", "good", "perfect", "yes", "yeah", "nice")) return Cmd.Confirm
+        }
+        if (n <= 6 && (has(t, "바꿔", "바꾸", "switch to", "change model", "불러줘") && has(t, "모델", "다른", "자비스", "클로드", "지피티", "메타", "gpt", "claude", "jarvis", "meta", "switch"))) {
+            val target = mapOf("자비스" to "jarvis", "jarvis" to "jarvis", "클로드" to "claude", "claude" to "claude",
+                "지피티" to "gpt", "gpt" to "gpt", "메타" to "meta", "meta" to "meta").entries.firstOrNull { t.contains(it.key) }?.value
+            return Cmd.Switch(target)
         }
         if (n <= 4 && (has(t, "몇 시", "몇시", "what time", "지금 시간"))) return Cmd.Time
         if (n <= 6 && has(t, "날씨", "비 와", "비와", "비 올", "우산", "weather", "rain")) {

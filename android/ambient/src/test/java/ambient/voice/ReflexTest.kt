@@ -285,6 +285,23 @@ class ConductorTest {
         assertEquals("gpt", book.active())
     }
 
+    @Test fun switchModelOnRequest() {
+        awake("claude")
+        assertEquals(Cmd.Switch(null), Commands.parse("다른 모델로 바꿔줘"))
+        assertEquals(Cmd.Switch("gpt"), Commands.parse("지피티로 바꿔줘"))
+        val fx = c.utterance("다른 모델로 바꿔줘")
+        assertEquals("지피티예요.", fx.one<Fx.Say>().text)
+        assertEquals("gpt", c.current!!.id); assertEquals("gpt", book.active())
+        assertEquals("jarvis", c.utterance("자비스로 바꿔").let { c.current!!.id })
+    }
+
+    @Test fun dictationAlwaysGetsASignOfLife() {
+        awake("claude")
+        avail = Availability.OFFLINE
+        assertTrue(c.utterance("오늘 회의 정리해줘").one<Fx.Say>().text.contains("맥"))
+        assertEquals(Earcon.NOTED, c.utterance("그리고 메일도").one<Fx.Play>().earcon)
+    }
+
     @Test fun verificationTimeoutSleeps() {
         c.wake("jarvis"); now += 10_000
         assertTrue(Fx.DiscardWakeAudio in c.tick())
