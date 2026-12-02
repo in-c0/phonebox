@@ -58,7 +58,7 @@ class WakeStream(
             val hit = merged.lastOrNull { w -> names.any { Text.norm(w.text).startsWith(it) } }
             val hitEnd = hit?.end ?: pd.at
             val window = WakeWindow(pd.profile.id, hit?.start ?: (pd.at - 1), hitEnd, words,
-                selfSpeaking = pd.speaking || selfSpeaking(), after = audioSince(hitEnd), around = audioSince((hit?.start ?: (pd.at - 1)) - 0.6))
+                selfSpeaking = pd.speaking || selfSpeaking(), after = audioSince(hitEnd), around = audioSince((hit?.start ?: (pd.at - 1)) - 0.6), wide = audioSince(audioSec - 6.0))
             pending = null; speakingSeen = false
             recent.clear() // the window is judged once; rejected audio leaves no trace
             onWindow(pd.profile, window)

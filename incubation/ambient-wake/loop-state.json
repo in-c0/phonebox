@@ -18,7 +18,7 @@
   "require": [],
   "created": "2026-12-02T05:37:59.473Z",
   "max": 10,
-  "iteration": 5,
+  "iteration": 6,
   "status": "running",
   "open": null,
   "gates_file": "/home/claude/phonebox/incubation/ambient-wake/gates.json",
@@ -29,8 +29,11 @@
     "source": "/home/claude/combinatory-venture-farming/ops/validate/backtest/result.json"
   },
   "best": 2.5450999999999997,
-  "stale": 0,
+  "stale": 1,
   "last_failures": [
+    "slop:privacy-copy",
+    "slop:generic-assets",
+    "slop:debug-ui",
     "bench:address_accept"
   ],
   "history": [
@@ -204,6 +207,44 @@
       "reasons": [
         "bench",
         "slop-gate"
+      ],
+      "advisory": [],
+      "verdict": "CONTINUE"
+    },
+    {
+      "i": 6,
+      "why": [
+        "bench:address_accept"
+      ],
+      "at": "2026-12-02T08:38:02.852Z",
+      "ended": "2026-12-02T09:02:11.446Z",
+      "gates": {
+        "slop_pass": false,
+        "critical": 3,
+        "bench": false,
+        "bench_score": 1.559,
+        "bench_metrics": {
+          "address_accept": 0.8472222222222222,
+          "mention_reject": 0.9375,
+          "noise_wakes_per_hour": 0
+        }
+      },
+      "cold_open_capture": null,
+      "cold_open_url": null,
+      "design_check": null,
+      "failures": [
+        "slop:privacy-copy",
+        "slop:generic-assets",
+        "slop:debug-ui",
+        "bench:address_accept"
+      ],
+      "removed": [],
+      "asset": "wide-window confirmer retry; slop-gate history for the app",
+      "score": 1.559,
+      "reasons": [
+        "bench",
+        "slop-gate",
+        "critical=3"
       ],
       "advisory": [],
       "verdict": "CONTINUE"
