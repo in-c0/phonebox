@@ -32,7 +32,8 @@ data class WakeWindow(
 
 sealed class Verdict {
     /** [seed] = what the owner already said after the name, to treat as the first utterance. */
-    data class Accept(val seed: String) : Verdict()
+    /** [profileId] = who was actually called, when the confirmer heard a different name than the spotter guessed. */
+    data class Accept(val seed: String, val profileId: String? = null) : Verdict()
     data class Reject(val reason: String) : Verdict()
 }
 
@@ -99,6 +100,11 @@ object WakeVerifier {
         val text = confirmer.transcribe(w.around) ?: return judge(w, profile, null)
         val v = TextVerifier.judge(text, profile.id)
         if (v is Verdict.Accept) return v
+        // the spotter often confuses names (TV, short calls); the transcript says who was really called
+        for (other in TextVerifier.variants.keys - profile.id) {
+            val o = TextVerifier.judge(text, other)
+            if (o is Verdict.Accept) return Verdict.Accept(o.seed, other)
+        }
         val reason = (v as Verdict.Reject).reason
         // The confirmer hears everything in the room: words before the name or a garbled/hallucinated transcript can be
         // the TV. Then the spotter's own evidence (timing, loudness: near voice vs far TV) decides. A heard particle or a

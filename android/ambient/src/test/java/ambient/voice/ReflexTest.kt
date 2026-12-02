@@ -278,6 +278,13 @@ class ConductorTest {
         assertEquals("q", book.draft("claude"))
     }
 
+    @Test fun confirmerCanCorrectWhoWasCalled() {
+        c.wake("claude")
+        c.verified(Verdict.Accept("오늘 날씨", "gpt"))
+        assertEquals("gpt", c.current!!.id)
+        assertEquals("gpt", book.active())
+    }
+
     @Test fun verificationTimeoutSleeps() {
         c.wake("jarvis"); now += 10_000
         assertTrue(Fx.DiscardWakeAudio in c.tick())
