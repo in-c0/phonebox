@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="ambient.voice.WakeVerifierTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-02T04:59:29" hostname="vm" time="0.024">
+<testsuite name="ambient.voice.WakeVerifierTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-02T05:09:53" hostname="vm" time="0.027">
   <properties/>
-  <testcase name="nameThenRequestSeedsTheDraft" classname="ambient.voice.WakeVerifierTest" time="0.013"/>
-  <testcase name="pauseBeforeNameIsFine" classname="ambient.voice.WakeVerifierTest" time="0.0"/>
+  <testcase name="nameThenRequestSeedsTheDraft" classname="ambient.voice.WakeVerifierTest" time="0.011"/>
+  <testcase name="pauseBeforeNameIsFine" classname="ambient.voice.WakeVerifierTest" time="0.001"/>
   <testcase name="unheardOrLowConfidenceRejected" classname="ambient.voice.WakeVerifierTest" time="0.001"/>
-  <testcase name="mentionRejected" classname="ambient.voice.WakeVerifierTest" time="0.007"/>
-  <testcase name="morphemeSplitNamesAndStrayTokensStillWake" classname="ambient.voice.WakeVerifierTest" time="0.0"/>
+  <testcase name="mentionRejected" classname="ambient.voice.WakeVerifierTest" time="0.002"/>
+  <testcase name="morphemeSplitNamesAndStrayTokensStillWake" classname="ambient.voice.WakeVerifierTest" time="0.001"/>
   <testcase name="spelledOutNameIsGluedBack" classname="ambient.voice.WakeVerifierTest" time="0.001"/>
   <testcase name="ownVoiceRejected" classname="ambient.voice.WakeVerifierTest" time="0.0"/>
-  <testcase name="longerWordRejected" classname="ambient.voice.WakeVerifierTest" time="0.0"/>
+  <testcase name="longerWordRejected" classname="ambient.voice.WakeVerifierTest" time="0.001"/>
   <testcase name="nameAloneIsAnAddress" classname="ambient.voice.WakeVerifierTest" time="0.0"/>
   <testcase name="runningSpeechRejected" classname="ambient.voice.WakeVerifierTest" time="0.001"/>
   <testcase name="vocativeAndOpenerAccepted" classname="ambient.voice.WakeVerifierTest" time="0.0"/>

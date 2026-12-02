@@ -13,7 +13,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/build.gradle.kts"
-            line="57"
+            line="58"
             column="20"/>
     </issue>
 
@@ -49,7 +49,7 @@
         errorLine2="                             ~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/AndroidManifest.xml"
-            line="18"
+            line="21"
             column="30"/>
     </issue>
 
@@ -65,7 +65,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="133"
+            line="147"
             column="25"/>
     </issue>
 
@@ -81,7 +81,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="134"
+            line="148"
             column="35"/>
     </issue>
 
@@ -97,7 +97,7 @@
         errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="135"
+            line="149"
             column="36"/>
     </issue>
 
@@ -113,7 +113,7 @@
         errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="136"
+            line="150"
             column="36"/>
     </issue>
 
@@ -129,7 +129,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="137"
+            line="151"
             column="37"/>
     </issue>
 
@@ -145,7 +145,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="138"
+            line="152"
             column="35"/>
     </issue>
 
@@ -161,7 +161,7 @@
         errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="141"
+            line="155"
             column="32"/>
     </issue>
 
@@ -177,7 +177,7 @@
         errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="141"
+            line="155"
             column="32"/>
     </issue>
 
@@ -193,7 +193,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="144"
+            line="158"
             column="28"/>
     </issue>
 
@@ -209,8 +209,24 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="144"
+            line="158"
             column="28"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        severity="Warning"
+        message="Unnecessary; SDK_INT is always >= 26"
+        category="Performance"
+        priority="6"
+        summary="Obsolete SDK_INT Version Check"
+        explanation="This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.&#xA;&#xA;Similarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+        errorLine1="            setOnClickListener { if (Build.VERSION.SDK_INT >= 26) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse(&quot;package:$packageName&quot;))) }"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
+            line="59"
+            column="38"/>
     </issue>
 
     <issue
@@ -225,7 +241,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="88"
+            line="102"
             column="13"/>
     </issue>
 
@@ -241,7 +257,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="98"
+            line="112"
             column="13"/>
     </issue>
 
@@ -358,6 +374,102 @@
     </issue>
 
     <issue
+        id="ObsoleteSdkInt"
+        severity="Warning"
+        message="Unnecessary; SDK_INT is always >= 26"
+        category="Performance"
+        priority="6"
+        summary="Obsolete SDK_INT Version Check"
+        explanation="This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.&#xA;&#xA;Similarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+        errorLine1="    fun canInstall(ctx: Context) = Build.VERSION.SDK_INT >= 26 &amp;&amp; ctx.packageManager.canRequestPackageInstalls()"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/Upkeep.kt"
+            line="91"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        severity="Warning"
+        message="Unnecessary; SDK_INT is always >= 26"
+        category="Performance"
+        priority="6"
+        summary="Obsolete SDK_INT Version Check"
+        explanation="This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.&#xA;&#xA;Similarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+        errorLine1="    @RequiresApi(26)"
+        errorLine2="    ~~~~~~~~~~~~~~~~">
+        <location
+            file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/Upkeep.kt"
+            line="94"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        severity="Warning"
+        message="Unnecessary; SDK_INT is always >= 26"
+        category="Performance"
+        priority="6"
+        summary="Obsolete SDK_INT Version Check"
+        explanation="This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.&#xA;&#xA;Similarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+        errorLine1="    @RequiresApi(26)"
+        errorLine2="    ~~~~~~~~~~~~~~~~">
+        <location
+            file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/Upkeep.kt"
+            line="140"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        severity="Warning"
+        message="Unnecessary; SDK_INT is always >= 26"
+        category="Performance"
+        priority="6"
+        summary="Obsolete SDK_INT Version Check"
+        explanation="This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.&#xA;&#xA;Similarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+        errorLine1="        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION &amp;&amp; Build.VERSION.SDK_INT >= 26) {"
+        errorLine2="                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/Upkeep.kt"
+            line="160"
+            column="70"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        severity="Warning"
+        message="Unnecessary; SDK_INT is never &lt; 26"
+        category="Performance"
+        priority="6"
+        summary="Obsolete SDK_INT Version Check"
+        explanation="This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.&#xA;&#xA;Similarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+        errorLine1="        if (Build.VERSION.SDK_INT &lt; 26) return"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/Upkeep.kt"
+            line="173"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        severity="Warning"
+        message="Unnecessary; SDK_INT is always >= 26"
+        category="Performance"
+        priority="6"
+        summary="Obsolete SDK_INT Version Check"
+        explanation="This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.&#xA;&#xA;Similarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+        errorLine1="    @RequiresApi(26)"
+        errorLine2="    ~~~~~~~~~~~~~~~~">
+        <location
+            file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/Upkeep.kt"
+            line="184"
+            column="5"/>
+    </issue>
+
+    <issue
         id="SetTextI18n"
         severity="Warning"
         message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
@@ -371,7 +483,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="/home/claude/phonebox/android/ambient/src/main/java/ambient/voice/android/AmbientActivity.kt"
-            line="79"
+            line="93"
             column="22"/>
     </issue>
 
