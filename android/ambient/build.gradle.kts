@@ -20,9 +20,14 @@ android {
         applicationId = "net.oxog.phonebox.ambient"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.2.5"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // phones only; keeps Vosk's native libs small
+        versionCode = 11
+        versionName = "0.2.6"
+        externalNativeBuild { cmake {
+            // -O3 instead of AGP's RelWithDebInfo (-O2), one shared libc++ for ggml's per-CPU libraries,
+            // 16 KB-page-aligned ELF (Android 15+ devices).
+            arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+        } }
+        ndk { abiFilters += listOf("arm64-v8a") } // 64-bit phones only (every Android phone since ~2017); halves the download
     }
 
     sourceSets["main"].java.srcDir("../app/src/main/java/ambient")
@@ -41,13 +46,19 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: shrinks and optimises the Kotlin/AndroidX bytecode (smaller dex, faster cold start).
+            // Our own classes, Vosk and JNA are kept whole: JNI and JNA look them up by name.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     buildFeatures { buildConfig = true }
     ndkVersion = "27.2.12479018"
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+    // ggml picks its CPU variant by scanning nativeLibraryDir, so the .so files must be extracted on install.
+    packaging { jniLibs { useLegacyPackaging = true } }
     lint { fatal += "NewApi" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

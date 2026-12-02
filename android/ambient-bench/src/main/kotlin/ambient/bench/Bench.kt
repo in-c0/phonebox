@@ -8,6 +8,7 @@ import ambient.voice.WakeVerifier
 import ambient.voice.WakeGrammar
 import ambient.voice.Confirmer
 import ambient.voice.TextVerifier
+import ambient.voice.WhisperRun
 import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.LibVosk
@@ -111,16 +112,24 @@ fun readWav(f: File): ShortArray {
 
 /** whisper.cpp CLI as the confirmer (desktop stand-in for the phone's JNI build of the same library and model). */
 class WhisperCli(private val cli: String, private val model: String) : Confirmer {
-    override fun toString() = "whisper.cpp " + File(model).name
+    /** WHISPER_FAST=0 runs the old full-30 s settings for an A/B. */
+    val fast = System.getenv("WHISPER_FAST") != "0"
+    var calls = 0; var nanos = 0L
+    override fun toString() = "whisper.cpp " + File(model).name + (if (fast) " fast" else " full") + " ${calls} calls ${if (calls > 0) nanos / calls / 1_000_000 else 0} ms/call"
     override fun transcribe(pcm: ShortArray): String? {
         if (pcm.isEmpty()) return null
         val f = File.createTempFile("win", ".wav")
         try {
             writeWav(f, pcm)
-            val p = ProcessBuilder(cli, "-m", model, "-l", "ko", "-nt", "-np", "-t", "4", "--prompt", TextVerifier.PROMPT, "-f", f.path)
+            val args = mutableListOf(cli, "-m", model, "-l", "ko", "-nt", "-np", "-t", "${WhisperRun.THREADS}", "--prompt", TextVerifier.PROMPT, "-f", f.path)
+            if (fast) args += listOf("-ac", "${WhisperRun.audioCtx(pcm.size)}", "-nf") // same settings as the phone's JNI call
+            val t0 = System.nanoTime()
+            val p = ProcessBuilder(args)
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start()
             val out = p.inputStream.bufferedReader().readText()
-            return if (p.waitFor() == 0) out.trim() else null
+            val ok = p.waitFor() == 0
+            calls++; nanos += System.nanoTime() - t0
+            return if (ok) out.trim() else null
         } finally { f.delete() }
     }
 }
