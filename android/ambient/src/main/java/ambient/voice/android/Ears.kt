@@ -71,6 +71,8 @@ object VoskModels {
 @RequiresApi(26)
 class Ears(
     modelDir: File,
+    /** WakeGrammar.json(assets/wake-fillers.txt): names + vocabulary fillers (see WakeGrammar). */
+    private val grammar: String,
     private val profiles: () -> List<Profile>,
     private val selfSpeaking: () -> Boolean,
     private val onProvisional: (Profile) -> Unit,
@@ -103,7 +105,7 @@ class Ears(
         val rec = AudioRecord(source, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate))
         val aec = if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true } else null
         val ns = if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true } else null
-        val vosk = Recognizer(model, rate.toFloat()).apply { setWords(true) }
+        val vosk = Recognizer(model, rate.toFloat(), grammar).apply { setWords(true) }
         val asr = object : Asr {
             override fun accept(buf: ShortArray, n: Int) = vosk.acceptWaveForm(buf, n)
             override fun result(): String = vosk.result

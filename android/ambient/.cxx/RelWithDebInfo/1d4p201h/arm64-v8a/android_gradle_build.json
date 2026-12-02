@@ -1,0 +1,75 @@
+{
+  "buildFiles": [
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-src/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-src/ggml/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-src/ggml/src/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-src/ggml/src/ggml-cpu/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-src/src/CMakeLists.txt",
+    "/home/claude/phonebox/android/ambient/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/home/claude/sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/home/claude/sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "ambientwhisper::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "ambientwhisper",
+      "output": "/home/claude/phonebox/android/ambient/build/intermediates/cxx/RelWithDebInfo/1d4p201h/obj/arm64-v8a/libambientwhisper.so",
+      "runtimeFiles": []
+    },
+    "ggml::@adb943a8c98c89f2306b": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "ggml",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-build/ggml/src/libggml.a"
+    },
+    "ggml-base::@adb943a8c98c89f2306b": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "ggml-base",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-build/ggml/src/libggml-base.a"
+    },
+    "ggml-cpu::@adb943a8c98c89f2306b": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "ggml-cpu",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-build/ggml/src/libggml-cpu.a"
+    },
+    "parakeet::@042bb418fb5bf6c59093": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "parakeet",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-build/src/libparakeet.a"
+    },
+    "whisper::@042bb418fb5bf6c59093": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "whisper",
+      "output": "/home/claude/phonebox/android/ambient/.cxx/RelWithDebInfo/1d4p201h/arm64-v8a/_deps/whisper-build/src/libwhisper.a"
+    }
+  },
+  "toolchains": {
+    "toolchain": {
+      "cCompilerExecutable": "/home/claude/sdk/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/clang.lld",
+      "cppCompilerExecutable": "/home/claude/sdk/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++.lld"
+    }
+  },
+  "cFileExtensions": [
+    "c"
+  ],
+  "cppFileExtensions": [
+    "cpp"
+  ]
+}

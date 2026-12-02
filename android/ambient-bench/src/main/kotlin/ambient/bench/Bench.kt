@@ -6,6 +6,8 @@ import ambient.voice.Verdict
 import ambient.voice.WakeStream
 import ambient.voice.WakeVerifier
 import ambient.voice.WakeGrammar
+import ambient.voice.Confirmer
+import ambient.voice.TextVerifier
 import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.LibVosk
@@ -30,6 +32,8 @@ fun main(args: Array<String>) {
     // same grammar the phone uses (android/ambient/src/main/assets/wake-fillers.txt); "free" = no grammar (baseline)
     val fillersPath = args.getOrNull(3) ?: "ambient/src/main/assets/wake-fillers.txt"
     val grammar = if (fillersPath == "free") null else WakeGrammar.json(File(fillersPath).readLines())
+    // optional second stage: env WHISPER_CLI + WHISPER_MODEL (same model file the phone downloads)
+    val confirmer: Confirmer? = System.getenv("WHISPER_CLI")?.let { cli -> WhisperCli(cli, System.getenv("WHISPER_MODEL")!!) }
     LibVosk.setLogLevel(LogLevel.WARNINGS)
     val model = Model(modelDir)
     val rows = File(corpusDir, "manifest.jsonl").readLines().filter { it.isNotBlank() }.map(::JSONObject)
@@ -50,7 +54,7 @@ fun main(args: Array<String>) {
         val stream = WakeStream(asr, { Profiles.DEFAULTS }, { false },
             onProvisional = { p -> provisional++; events += "wake? ${p.id}" },
             onWindow = { p, w ->
-                val v = WakeVerifier.judge(w, p.wakeWords)
+                val v = WakeVerifier.judge(w, p, confirmer)
                 events += (if (v is Verdict.Accept) "accept ${p.id} seed=\"${v.seed}\"" else "reject ${p.id}: ${(v as Verdict.Reject).reason}") +
                     " | " + w.words.joinToString(" ") { "${it.text}(${"%.2f".format(it.conf)} ${"%.2f".format(it.start)}-${"%.2f".format(it.end)} ${"%.0f".format(it.level)}dB)" }
                 if (v is Verdict.Accept && accepted == null) accepted = p.id
@@ -76,7 +80,7 @@ fun main(args: Array<String>) {
         .put("address_provisional", if (addrN > 0) addrProv.toDouble() / addrN else 0.0)
         .put("noise_provisional_per_hour", if (noiseSec > 0) noiseProv / (noiseSec / 3600) else 0.0)
     val corpus = digest.digest().joinToString("") { "%02x".format(it) }.take(16)
-    val o = JSONObject().put("at", Instant.now().toString()).put("corpus", corpus).put("model", File(modelDir).name).put("grammar", grammar != null)
+    val o = JSONObject().put("at", Instant.now().toString()).put("corpus", corpus).put("model", File(modelDir).name).put("grammar", grammar != null).put("confirmer", confirmer?.toString() ?: JSONObject.NULL)
         .put("counts", JSONObject().put("address", addrN).put("mention", menN).put("noise_min", noiseSec / 60))
         .put("metrics", metrics).put("results", results)
     File(out).apply { parentFile?.mkdirs() }.writeText(o.toString(1))
@@ -98,4 +102,29 @@ fun readWav(f: File): ShortArray {
         }
     }
     error("no data chunk in $f")
+}
+
+/** whisper.cpp CLI as the confirmer (desktop stand-in for the phone's JNI build of the same library and model). */
+class WhisperCli(private val cli: String, private val model: String) : Confirmer {
+    override fun toString() = "whisper.cpp " + File(model).name
+    override fun transcribe(pcm: ShortArray): String? {
+        if (pcm.isEmpty()) return null
+        val f = File.createTempFile("win", ".wav")
+        try {
+            writeWav(f, pcm)
+            val p = ProcessBuilder(cli, "-m", model, "-l", "ko", "-nt", "-np", "-t", "4", "--prompt", TextVerifier.PROMPT, "-f", f.path)
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val out = p.inputStream.bufferedReader().readText()
+            return if (p.waitFor() == 0) out.trim() else null
+        } finally { f.delete() }
+    }
+}
+
+fun writeWav(f: File, pcm: ShortArray) {
+    val data = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN).apply { pcm.forEach { putShort(it) } }.array()
+    val h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+    h.put("RIFF".toByteArray()); h.putInt(36 + data.size); h.put("WAVE".toByteArray()); h.put("fmt ".toByteArray())
+    h.putInt(16); h.putShort(1); h.putShort(1); h.putInt(16000); h.putInt(32000); h.putShort(2); h.putShort(16)
+    h.put("data".toByteArray()); h.putInt(data.size)
+    f.writeBytes(h.array() + data)
 }

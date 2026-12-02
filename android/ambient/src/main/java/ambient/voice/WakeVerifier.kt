@@ -26,6 +26,8 @@ data class WakeWindow(
     val voicedAfterSec: Double = 0.0,
     /** Audio from the end of the name to the end of the window, for a one-off free transcription of what followed. */
     val after: ShortArray = ShortArray(0),
+    /** Audio from 0.6 s before the name to the end of the window, for the second-stage [Confirmer]. */
+    val around: ShortArray = ShortArray(0),
 )
 
 sealed class Verdict {
@@ -84,6 +86,28 @@ object WakeVerifier {
     fun partialHit(partial: String, profiles: List<Profile>): Profile? {
         val squashed = Text.norm(partial).replace(" ", "")
         return profiles.firstOrNull { p -> p.wakeWords.any { squashed.contains(Text.norm(it).replace(" ", "")) } }
+    }
+
+    /**
+     * Two stages: the spotter's words must look like a call (own voice, confidence, timing), then — when a confirmer
+     * is available — an accurate transcript decides address vs mention and supplies what was said after the name.
+     */
+    fun judge(w: WakeWindow, profile: Profile, confirmer: Confirmer?): Verdict {
+        // The grammar spotter's words after the name are fillers, not what was said: never use them as the draft.
+        if (confirmer == null) return judge(w, profile.wakeWords).let { if (it is Verdict.Accept) Verdict.Accept("") else it }
+        if (w.selfSpeaking) return Verdict.Reject("own voice was playing")
+        val text = confirmer.transcribe(w.around) ?: return judge(w, profile, null)
+        val v = TextVerifier.judge(text, profile.id)
+        if (v is Verdict.Accept) return v
+        val reason = (v as Verdict.Reject).reason
+        // The confirmer hears everything in the room: words before the name or a garbled/hallucinated transcript can be
+        // the TV. Then the spotter's own evidence (timing, loudness: near voice vs far TV) decides. A heard particle or a
+        // longer word ("클로드가", "메타버스") stays decisive.
+        if (reason == TextVerifier.NOT_HEARD || reason.startsWith(TextVerifier.INSIDE)) {
+            val s = judge(w, profile.wakeWords)
+            if (s is Verdict.Accept) return Verdict.Accept("")
+        }
+        return Verdict.Reject("$reason — heard \"${text.take(80)}\"")
     }
 
     fun judge(w: WakeWindow, wakeWords: List<String>): Verdict {

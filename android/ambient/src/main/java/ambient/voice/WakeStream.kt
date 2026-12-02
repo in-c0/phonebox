@@ -58,7 +58,7 @@ class WakeStream(
             val hit = merged.lastOrNull { w -> names.any { Text.norm(w.text).startsWith(it) } }
             val hitEnd = hit?.end ?: pd.at
             val window = WakeWindow(pd.profile.id, hit?.start ?: (pd.at - 1), hitEnd, words,
-                selfSpeaking = pd.speaking || selfSpeaking(), after = audioSince(hitEnd))
+                selfSpeaking = pd.speaking || selfSpeaking(), after = audioSince(hitEnd), around = audioSince((hit?.start ?: (pd.at - 1)) - 0.6))
             pending = null; speakingSeen = false
             recent.clear() // the window is judged once; rejected audio leaves no trace
             onWindow(pd.profile, window)
@@ -78,7 +78,7 @@ class WakeStream(
     }
 
     private fun audioSince(sec: Double): ShortArray {
-        val want = ((audioSec - sec).coerceIn(0.0, ring.size / rate.toDouble() - 0.1) * rate).toInt()
+        val want = minOf(((audioSec - sec).coerceIn(0.0, ring.size / rate.toDouble() - 0.1) * rate).toLong(), ringPos).toInt()
         return ShortArray(want) { i -> ring[((ringPos - want + i) % ring.size).toInt()] }
     }
 
