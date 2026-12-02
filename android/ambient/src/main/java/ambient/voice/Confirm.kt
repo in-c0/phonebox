@@ -24,7 +24,7 @@ object TextVerifier {
     const val NOT_HEARD = "confirmer did not hear the name"
     const val INSIDE = "name inside a sentence"
 
-    private val vocative = setOf("", "야", "아", "씨", "님", "요")
+    private val vocative = setOf("", "야", "아", "씨", "님", "요", "라") // "자비스라" = how Whisper often writes "자비스야"
     private val mention = setOf("가", "는", "은", "를", "을", "의", "한테", "에게", "랑", "이랑", "하고", "도", "만", "처럼", "보다",
         "로", "으로", "이", "이가", "이는", "에서", "께", "s", "'s", "가요", "는요")
     private val openers = setOf("야", "헤이", "헤", "하이", "hey", "hi", "ok", "okay", "오케이", "저기", "음", "어", "아")
@@ -40,7 +40,7 @@ object TextVerifier {
         }
     }
 
-    private fun edit(a: String, b: String): Int {
+    fun edit(a: String, b: String): Int {
         val d = IntArray(b.length + 1) { it }
         for (i in 1..a.length) {
             var prev = d[0]; d[0] = i
@@ -49,16 +49,26 @@ object TextVerifier {
         return d[b.length]
     }
 
-    /** Length of the name-like prefix of [tok] (exact, or within 2 jamo edits for Hangul names), or -1. */
+    /** Length of the name-like prefix of [tok] (exact, or the closest within 2 jamo edits for Hangul names), or -1. */
     private fun nameLen(tok: String, names: List<String>): Int {
         names.filter { tok.startsWith(it) }.maxByOrNull { it.length }?.let { return it.length }
+        var best = -1; var bestD = 3
         for (n in names.filter { it.first() in '\uAC00'..'\uD7A3' }) {
             for (k in n.length - 1..n.length + 1) {
                 if (k < 2 || k > tok.length) continue
-                if (edit(jamo(tok.take(k)), jamo(n)) <= 2) return k
+                val d = edit(jamo(tok.take(k)), jamo(n))
+                if (d < bestD || (d == bestD && k > best)) { bestD = d; best = k }
             }
         }
-        return -1
+        return if (bestD <= 2) best else -1
+    }
+
+    /** Hangul name within one jamo edit somewhere in [squashed] (spotter partials: "지피지" ≈ "지피티"). */
+    fun fuzzyContains(squashed: String, name: String): Boolean {
+        if (name.isEmpty() || name.first() !in '\uAC00'..'\uD7A3' || name.length < 3) return false
+        val jn = jamo(name)
+        for (i in 0..squashed.length - name.length) if (edit(jamo(squashed.substring(i, i + name.length)), jn) <= 1) return true
+        return false
     }
 
     private fun stripOpener(tok: String): String =

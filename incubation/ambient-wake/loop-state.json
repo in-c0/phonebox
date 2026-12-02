@@ -18,7 +18,7 @@
   "require": [],
   "created": "2026-12-02T05:37:59.473Z",
   "max": 10,
-  "iteration": 4,
+  "iteration": 5,
   "status": "running",
   "open": null,
   "gates_file": "/home/claude/phonebox/incubation/ambient-wake/gates.json",
@@ -28,7 +28,7 @@
     "auc": 0.529,
     "source": "/home/claude/combinatory-venture-farming/ops/validate/backtest/result.json"
   },
-  "best": 2.5174000000000003,
+  "best": 2.5450999999999997,
   "stale": 0,
   "last_failures": [
     "bench:address_accept"
@@ -167,6 +167,40 @@
       "removed": [],
       "asset": "confirmer decides who was called; filler count tuned (250) on the bench",
       "score": 2.5174000000000003,
+      "reasons": [
+        "bench",
+        "slop-gate"
+      ],
+      "advisory": [],
+      "verdict": "CONTINUE"
+    },
+    {
+      "i": 5,
+      "why": [
+        "bench:address_accept"
+      ],
+      "at": "2026-12-02T08:28:11.767Z",
+      "ended": "2026-12-02T08:37:54.946Z",
+      "gates": {
+        "slop_pass": false,
+        "critical": 0,
+        "bench": false,
+        "bench_score": 1.5451,
+        "bench_metrics": {
+          "address_accept": 0.8194444444444444,
+          "mention_reject": 0.9375,
+          "noise_wakes_per_hour": 0
+        }
+      },
+      "cold_open_capture": null,
+      "cold_open_url": null,
+      "design_check": null,
+      "failures": [
+        "bench:address_accept"
+      ],
+      "removed": [],
+      "asset": "jamo-fuzzy spotting for 3-syllable names; closest-match confirmer prefix",
+      "score": 2.5450999999999997,
       "reasons": [
         "bench",
         "slop-gate"
