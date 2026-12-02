@@ -18,7 +18,7 @@
   "require": [],
   "created": "2026-12-02T05:37:59.473Z",
   "max": 10,
-  "iteration": 3,
+  "iteration": 4,
   "status": "running",
   "open": null,
   "gates_file": "/home/claude/phonebox/incubation/ambient-wake/gates.json",
@@ -28,7 +28,7 @@
     "auc": 0.529,
     "source": "/home/claude/combinatory-venture-farming/ops/validate/backtest/result.json"
   },
-  "best": 2.4792,
+  "best": 2.5174000000000003,
   "stale": 0,
   "last_failures": [
     "bench:address_accept"
@@ -133,6 +133,40 @@
       "removed": [],
       "asset": "two-stage wake: Vosk grammar spotter + whisper.cpp confirmer (JNI on phone, CLI in bench) with jamo-fuzzy TextVerifier",
       "score": 2.4792,
+      "reasons": [
+        "bench",
+        "slop-gate"
+      ],
+      "advisory": [],
+      "verdict": "CONTINUE"
+    },
+    {
+      "i": 4,
+      "why": [
+        "bench:address_accept"
+      ],
+      "at": "2026-12-02T07:56:49.688Z",
+      "ended": "2026-12-02T08:27:57.389Z",
+      "gates": {
+        "slop_pass": false,
+        "critical": 0,
+        "bench": false,
+        "bench_score": 1.5174,
+        "bench_metrics": {
+          "address_accept": 0.7638888888888888,
+          "mention_reject": 0.9375,
+          "noise_wakes_per_hour": 0
+        }
+      },
+      "cold_open_capture": null,
+      "cold_open_url": null,
+      "design_check": null,
+      "failures": [
+        "bench:address_accept"
+      ],
+      "removed": [],
+      "asset": "confirmer decides who was called; filler count tuned (250) on the bench",
+      "score": 2.5174000000000003,
       "reasons": [
         "bench",
         "slop-gate"

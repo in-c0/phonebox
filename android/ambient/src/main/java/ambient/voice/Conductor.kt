@@ -70,6 +70,9 @@ class Conductor(
         return when (v) {
             is Verdict.Reject -> toSleep(Fx.DiscardWakeAudio, Fx.Log("false wake → sleep: ${v.reason}"))
             is Verdict.Accept -> {
+                val called = v.profileId?.let { id -> profiles.firstOrNull { it.id == id } }
+                if (called != null && called.id != p.id) current = called
+                val p = current!!
                 if (!book.wake(p.id, verified = true, resume = false)) return toSleep(Fx.Log("session store unavailable"))
                 phase = Phase.LISTENING; lastActivity = clock()
                 val fx = mutableListOf<Fx>(Fx.Listen(true), Fx.Log("awake: ${p.display}"))

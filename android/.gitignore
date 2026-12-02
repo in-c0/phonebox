@@ -2,3 +2,4 @@
 # module build outputs
 ambient/build/
 ambient-bench/build/
+ambient/.cxx/
