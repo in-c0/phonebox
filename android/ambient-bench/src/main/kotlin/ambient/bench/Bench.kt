@@ -51,7 +51,7 @@ fun main(args: Array<String>) {
             override fun flush(): String = rec.finalResult
         }
         val events = ArrayList<String>(); var accepted: String? = null; var provisional = 0
-        val stream = WakeStream(asr, { Profiles.DEFAULTS }, { false },
+        val stream = WakeStream(asr, { Profiles.DEFAULTS }, { false }, rate = 16000,
             onProvisional = { p -> provisional++; events += "wake? ${p.id}" },
             onWindow = { p, w ->
                 val v = WakeVerifier.judge(w, p, confirmer)
@@ -59,7 +59,12 @@ fun main(args: Array<String>) {
                     " | " + w.words.joinToString(" ") { "${it.text}(${"%.2f".format(it.conf)} ${"%.2f".format(it.start)}-${"%.2f".format(it.end)} ${"%.0f".format(it.level)}dB)" }
                 if (v is Verdict.Accept && accepted == null) accepted = v.profileId ?: p.id
             },
-            heard = { t -> if (t.isNotBlank()) events += "heard: $t" })
+            heard = { t -> if (t.isNotBlank()) events += "heard: $t" },
+            onQuiet = if (confirmer == null) null else { w ->
+                val v = WakeVerifier.judgeQuiet(w, confirmer)
+                events += if (v is Verdict.Accept) "onset accept ${v.profileId} seed=\"${v.seed}\"" else "onset ${(v as Verdict.Reject).reason}"
+                if (v is Verdict.Accept && accepted == null) accepted = v.profileId
+            })
         val buf = ShortArray(1600); var i = 0
         while (i < pcm.size) { val n = minOf(1600, pcm.size - i); System.arraycopy(pcm, i, buf, 0, n); stream.feed(buf, n); i += n }
         val tail = ShortArray(1600); repeat(40) { stream.feed(tail, tail.size) } // 4 s of silence so every pending window closes

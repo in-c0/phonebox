@@ -64,6 +64,13 @@ class Conductor(
         return listOf(Fx.Play(Earcon.WAKE), Fx.Log("provisional wake: ${p.display}"))
     }
 
+    /** Woken by the confirmer alone (loudness onset, no spotter hit): sound and accept in one step. */
+    fun wakeConfirmed(v: Verdict.Accept): List<Fx> {
+        val id = v.profileId ?: return emptyList()
+        if (phase != Phase.SLEEPING) return emptyList()
+        return wake(id) + verified(v)
+    }
+
     fun verified(v: Verdict): List<Fx> {
         if (phase != Phase.VERIFYING) return emptyList()
         val p = current!!

@@ -104,7 +104,11 @@ class AmbientService : Service() {
                     if (v is ambient.voice.Verdict.Reject) AmbientState.log("창: " + w.words.joinToString(" ") { "${it.text}(${"%.1f".format(it.conf)})" }.ifBlank { "(빈 결과)" })
                     apply(conductor.verified(v))
                 } } },
-                heard = { t -> if (t.isNotBlank()) main.post { if (conductor.phase != Phase.SLEEPING) AmbientState.log("들은 것: $t") } })
+                heard = { t -> if (t.isNotBlank()) main.post { if (conductor.phase != Phase.SLEEPING) AmbientState.log("들은 것: $t") } },
+                onQuiet = { w -> confirmIo.execute {
+                    val v = WakeVerifier.judgeQuiet(w, whisper)
+                    if (v is ambient.voice.Verdict.Accept) main.post { Diag.event("onset wake ${v.profileId}"); apply(conductor.wakeConfirmed(v)) }
+                } })
             main.post { ears = e; AmbientState.update { it.copy(model = "") }; if (!listening) e.start() }
             // second stage (address vs mention); until it loads the spotter decides alone
             whisper = Whisper.load(this) { pct -> main.post { AmbientState.update { it.copy(model = "정확도 모델 받는 중 $pct%") } } }
