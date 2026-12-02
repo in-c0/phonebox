@@ -2,6 +2,21 @@
 <incidents format="6" by="lint 8.7.3" type="conditional_incidents">
 
     <incident
+        id="NotificationPermission"
+        severity="error"
+        message="When targeting Android 13 or higher, posting a permission requires holding the `POST_NOTIFICATIONS` permission">
+        <fix-data missing="android.permission.POST_NOTIFICATIONS"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+            line="188"
+            column="9"
+            startOffset="9669"
+            endLine="189"
+            endColumn="108"
+            endOffset="9884"/>
+    </incident>
+
+    <incident
         id="ObsoleteSdkInt"
         severity="warning"
         message="Unnecessary; SDK_INT is always >= 26">
@@ -126,6 +141,84 @@
             endLine="24"
             endColumn="17"
             endOffset="807"/>
+        <map>
+            <condition minGE="fffffffffe000000"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+                startOffset="4138"
+                endOffset="4154"/>
+        </fix-replace>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+            line="94"
+            column="5"
+            startOffset="4138"
+            endLine="94"
+            endColumn="21"
+            endOffset="4154"/>
+        <map>
+            <condition minGE="fffffffffe000000"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+                startOffset="6614"
+                endOffset="6630"/>
+        </fix-replace>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+            line="140"
+            column="5"
+            startOffset="6614"
+            endLine="140"
+            endColumn="21"
+            endOffset="6630"/>
+        <map>
+            <condition minGE="fffffffffe000000"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+                startOffset="9360"
+                endOffset="9376"/>
+        </fix-replace>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+            line="184"
+            column="5"
+            startOffset="9360"
+            endLine="184"
+            endColumn="21"
+            endOffset="9376"/>
         <map>
             <condition minGE="fffffffffe000000"/>
         </map>

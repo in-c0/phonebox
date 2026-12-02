@@ -13,12 +13,12 @@
             priority="0"/>
         <location
             file="${:ambient*projectDir}/build.gradle.kts"
-            line="57"
+            line="58"
             column="20"
-            startOffset="2210"
-            endLine="57"
+            startOffset="2251"
+            endLine="58"
             endColumn="58"
-            endOffset="2248"/>
+            endOffset="2289"/>
     </incident>
 
     <incident
@@ -41,12 +41,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="133"
+            line="147"
             column="25"
-            startOffset="7376"
-            endLine="133"
+            startOffset="8368"
+            endLine="147"
             endColumn="63"
-            endOffset="7414"/>
+            endOffset="8406"/>
     </incident>
 
     <incident
@@ -55,12 +55,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="134"
+            line="148"
             column="35"
-            startOffset="7449"
-            endLine="134"
+            startOffset="8441"
+            endLine="148"
             endColumn="90"
-            endOffset="7504"/>
+            endOffset="8496"/>
     </incident>
 
     <incident
@@ -69,12 +69,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="135"
+            line="149"
             column="36"
-            startOffset="7540"
-            endLine="135"
+            startOffset="8532"
+            endLine="149"
             endColumn="115"
-            endOffset="7619"/>
+            endOffset="8611"/>
     </incident>
 
     <incident
@@ -83,12 +83,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="136"
+            line="150"
             column="36"
-            startOffset="7655"
-            endLine="136"
+            startOffset="8647"
+            endLine="150"
             endColumn="89"
-            endOffset="7708"/>
+            endOffset="8700"/>
     </incident>
 
     <incident
@@ -97,12 +97,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="137"
+            line="151"
             column="37"
-            startOffset="7745"
-            endLine="137"
+            startOffset="8737"
+            endLine="151"
             endColumn="115"
-            endOffset="7823"/>
+            endOffset="8815"/>
     </incident>
 
     <incident
@@ -111,12 +111,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="138"
+            line="152"
             column="35"
-            startOffset="7858"
-            endLine="138"
+            startOffset="8850"
+            endLine="152"
             endColumn="74"
-            endOffset="7897"/>
+            endOffset="8889"/>
     </incident>
 
     <incident
@@ -125,12 +125,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="141"
+            line="155"
             column="32"
-            startOffset="7971"
-            endLine="141"
+            startOffset="8963"
+            endLine="155"
             endColumn="147"
-            endOffset="8086"/>
+            endOffset="9078"/>
     </incident>
 
     <incident
@@ -139,12 +139,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="141"
+            line="155"
             column="32"
-            startOffset="7971"
-            endLine="141"
+            startOffset="8963"
+            endLine="155"
             endColumn="147"
-            endOffset="8086"/>
+            endOffset="9078"/>
     </incident>
 
     <incident
@@ -153,12 +153,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="144"
+            line="158"
             column="28"
-            startOffset="8182"
-            endLine="144"
+            startOffset="9174"
+            endLine="158"
             endColumn="133"
-            endOffset="8287"/>
+            endOffset="9279"/>
     </incident>
 
     <incident
@@ -167,27 +167,12 @@
         message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="144"
+            line="158"
             column="28"
-            startOffset="8182"
-            endLine="144"
+            startOffset="9174"
+            endLine="158"
             endColumn="133"
-            endOffset="8287"/>
-    </incident>
-
-    <incident
-        id="ObsoleteSdkInt"
-        severity="warning"
-        message="Unnecessary; SDK_INT is never &lt; 26">
-        <fix-data conditional="false"/>
-        <location
-            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="88"
-            column="13"
-            startOffset="4595"
-            endLine="88"
-            endColumn="39"
-            endOffset="4621"/>
+            endOffset="9279"/>
     </incident>
 
     <incident
@@ -197,12 +182,42 @@
         <fix-data conditional="true"/>
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="98"
+            line="59"
+            column="38"
+            startOffset="2879"
+            endLine="59"
+            endColumn="65"
+            endOffset="2906"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is never &lt; 26">
+        <fix-data conditional="false"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="102"
             column="13"
-            startOffset="5284"
-            endLine="98"
+            startOffset="5587"
+            endLine="102"
+            endColumn="39"
+            endOffset="5613"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-data conditional="true"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="112"
+            column="13"
+            startOffset="6276"
+            endLine="112"
             endColumn="40"
-            endOffset="5311"/>
+            endOffset="6303"/>
     </incident>
 
     <incident
@@ -236,17 +251,62 @@
     </incident>
 
     <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-data conditional="true"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+            line="91"
+            column="36"
+            startOffset="3970"
+            endLine="91"
+            endColumn="63"
+            endOffset="3997"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-data conditional="true"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+            line="160"
+            column="70"
+            startOffset="7952"
+            endLine="160"
+            endColumn="97"
+            endOffset="7979"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is never &lt; 26">
+        <fix-data conditional="false"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Upkeep.kt"
+            line="173"
+            column="13"
+            startOffset="8741"
+            endLine="173"
+            endColumn="39"
+            endOffset="8767"/>
+    </incident>
+
+    <incident
         id="SetTextI18n"
         severity="warning"
         message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
         <location
             file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
-            line="79"
+            line="93"
             column="22"
-            startOffset="4160"
-            endLine="79"
+            startOffset="5152"
+            endLine="93"
             endColumn="55"
-            endOffset="4193"/>
+            endOffset="5185"/>
     </incident>
 
 </incidents>

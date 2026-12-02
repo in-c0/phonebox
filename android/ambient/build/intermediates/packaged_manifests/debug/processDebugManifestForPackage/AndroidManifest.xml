@@ -2,8 +2,8 @@
 <!-- Ambient (CVF #1195): always-on wake listening on the phone, brain on the owner's Mac. Nothing else. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="net.oxog.phonebox.ambient"
-    android:versionCode="1"
-    android:versionName="0.1.0" >
+    android:versionCode="3"
+    android:versionName="0.1.2" >
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- self-update from GitHub releases (Android 12+ installs its own updates without a prompt) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <intent>
@@ -49,6 +52,18 @@
             android:name="ambient.voice.android.AmbientService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <receiver
+            android:name="ambient.voice.android.UpdateStatus"
+            android:exported="false" />
+        <receiver
+            android:name="ambient.voice.android.Revive"
+            android:exported="false" >
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

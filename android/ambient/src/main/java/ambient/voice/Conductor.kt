@@ -82,7 +82,7 @@ class Conductor(
     /** A final STT result. [echo] = captured while our own TTS was audible: ignored entirely. */
     fun utterance(text: String, echo: Boolean = false): List<Fx> {
         val p = current ?: return emptyList()
-        if (echo) return listOf(Fx.Log("ignored (own voice): $text"))
+        if (echo) return listOf(Fx.Log("ignored own voice (${text.length} chars)"))
         if (phase !in setOf(Phase.LISTENING, Phase.CONFIRMING, Phase.THINKING)) return emptyList()
         lastActivity = clock()
         val cmd = Commands.parse(text, confirming = phase == Phase.CONFIRMING)

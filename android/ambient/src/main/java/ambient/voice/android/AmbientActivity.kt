@@ -36,10 +36,12 @@ class AmbientActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var toggle: TextView
     private lateinit var log: TextView
+    private lateinit var allow: TextView
     private val listener: (AmbientState.Snapshot) -> Unit = { s -> runOnUiThread { render(s) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Diag.installCrashHandler()
         window.statusBarColor = BG; window.navigationBarColor = BG
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG); setPadding(dp(24), dp(36), dp(24), dp(24)); gravity = Gravity.CENTER_HORIZONTAL }
         status = text(12f, MUTED).apply { setOnLongClickListener { askMacAddress(); true } }
@@ -51,6 +53,11 @@ class AmbientActivity : Activity() {
             gravity = Gravity.CENTER; setPadding(dp(28), dp(14), dp(28), dp(14))
             setOnClickListener { if (AmbientState.now.running) stopService(Intent(context, AmbientService::class.java)) else startAmbient() }
         }
+        // One-time Android switch so updates install themselves; hidden once it is on.
+        allow = text(14f, Color.BLACK, bold = true).apply {
+            text = "업데이트 자동 설치 허용 (한 번만)"; gravity = Gravity.CENTER; setPadding(dp(20), dp(12), dp(20), dp(12)); setBackgroundColor(0xFFFFB547.toInt())
+            setOnClickListener { if (Build.VERSION.SDK_INT >= 26) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))) }
+        }
         log = text(11f, 0xFF5C6370.toInt()).apply { maxLines = 6; setOnClickListener { maxLines = if (maxLines == 6) 40 else 6 } }
         root.addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(orb, LinearLayout.LayoutParams(dp(240), dp(240)).apply { topMargin = dp(24) })
@@ -58,12 +65,19 @@ class AmbientActivity : Activity() {
         root.addView(heard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         root.addView(draft, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(18) })
         root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        root.addView(allow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
         root.addView(toggle, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         root.addView(log, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
         setContentView(root)
     }
 
     override fun onStart() { super.onStart(); AmbientState.listen(listener) }
+
+    override fun onResume() {
+        super.onResume()
+        allow.visibility = if (Updater.canInstall(this)) View.GONE else View.VISIBLE
+        if (intent?.getBooleanExtra("autostart", false) == true && !AmbientState.now.running) { intent.removeExtra("autostart"); startAmbient() }
+    }
     override fun onStop() { AmbientState.unlisten(listener); super.onStop() }
 
     private fun render(s: AmbientState.Snapshot) {
