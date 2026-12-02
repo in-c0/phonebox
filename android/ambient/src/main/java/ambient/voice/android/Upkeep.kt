@@ -149,6 +149,8 @@ class UpdateStatus : BroadcastReceiver() {
         Diag.event("update status $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""}")
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && Build.VERSION.SDK_INT >= 26) {
             @Suppress("DEPRECATION") val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+            // Android asks once (until Ambient is the installer of record). If the screen is open, ask right there.
+            if (AmbientActivity.visible) { runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onSuccess { return } }
             Notices.show(ctx, 2, "Ambient 업데이트", "탭하면 설치돼요",
                 PendingIntent.getActivity(ctx, 8, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
