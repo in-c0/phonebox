@@ -8,7 +8,9 @@ object Text {
 }
 
 /** One recognised word with timing in seconds (recogniser clock) and confidence 0..1. */
-data class Word(val text: String, val start: Double, val end: Double, val conf: Double = 1.0)
+data class Word(val text: String, val start: Double, val end: Double, val conf: Double = 1.0,
+    /** RMS level of the word's audio in dBFS (0 = unknown). Lets the verifier tell a near voice from a far TV. */
+    val level: Double = 0.0)
 
 /**
  * Everything known about a provisional wake: the keyword spotter's hit, a free (ungrammared)
@@ -43,13 +45,15 @@ object WakeVerifier {
     private const val MIN_CONF = 0.35
     private const val RUNNING_SPEECH_GAP = 0.35
     private const val MATCH_SLACK = 0.6
+    private const val FAR_DB = 6.0
+    private const val RUNNING_SPEECH_SEC = 0.25
 
     /** Vocative endings that still mean "I'm talking to you". */
     private val vocative = listOf("", "야", "아", "씨", "님", "요")
     /** Particles that mean the name is being talked *about*. */
     private val mention = listOf("가", "는", "은", "를", "을", "의", "한테", "에게", "랑", "이랑", "하고", "도", "만", "처럼", "보다", "로", "으로", "이", "이가", "이는", "s", "'s")
     /** Interjections allowed right before the name ("야 클로드", "hey jarvis"). */
-    private val openers = setOf("야", "헤이", "hey", "ok", "okay", "오케이", "저기", "음", "어")
+    private val openers = setOf("야", "헤이", "헤", "hey", "ok", "okay", "오케이", "저기", "음", "어")
 
     /**
      * The Korean small Vosk model splits words into morphemes and has no "지피티" in its vocabulary:
@@ -101,14 +105,15 @@ object WakeVerifier {
         if (suffix in mention && suffix !in vocative) return Verdict.Reject("name mentioned, not addressed (\"$token\")")
         if (suffix !in vocative) return Verdict.Reject("name is part of a longer word (\"$token\")")
 
-        // Running speech = at least two confident words flowing straight into the name. A single stray
-        // token (the small model often turns a breath or a click into "어"/"그") is not enough.
+        // Running speech = the caller was already talking right before the name: at least RUNNING_SPEECH_SEC of
+        // near (within FAR_DB of the name), reasonably confident speech in the second before it. A short "야"/"헤이" or
+        // a stray token is not enough; far, quieter words (a TV) don't count.
+        fun near(x: Word) = hit.level == 0.0 || x.level == 0.0 || x.level >= hit.level - FAR_DB
+        val lead = inWindow.take(idx).filter { it.end > hit.start - 1.0 && it.conf >= 0.4 && near(it) && Text.norm(it.text) !in openers }
+        val leadSec = lead.sumOf { (minOf(it.end, hit.start) - maxOf(it.start, hit.start - 1.0)).coerceAtLeast(0.0) }
         val before = inWindow.getOrNull(idx - 1)
-        val before2 = inWindow.getOrNull(idx - 2)
-        if (before != null && before2 != null && hit.start - before.end < RUNNING_SPEECH_GAP &&
-            before.start - before2.end < RUNNING_SPEECH_GAP && before.conf >= 0.6 && before2.conf >= 0.6 &&
-            Text.norm(before.text) !in openers) {
-            return Verdict.Reject("name inside running speech (after \"${before2.text} ${before.text}\")")
+        if (leadSec >= RUNNING_SPEECH_SEC && before != null && hit.start - before.end < RUNNING_SPEECH_GAP) {
+            return Verdict.Reject("name inside running speech (after \"${lead.joinToString(" ") { it.text }}\")")
         }
 
         val after = inWindow.drop(idx + 1).filter { it.start <= hit.end + WINDOW_SEC }

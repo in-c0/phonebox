@@ -52,7 +52,7 @@ fun main(args: Array<String>) {
             onWindow = { p, w ->
                 val v = WakeVerifier.judge(w, p.wakeWords)
                 events += (if (v is Verdict.Accept) "accept ${p.id} seed=\"${v.seed}\"" else "reject ${p.id}: ${(v as Verdict.Reject).reason}") +
-                    " | " + w.words.joinToString(" ") { "${it.text}(${"%.2f".format(it.conf)})" }
+                    " | " + w.words.joinToString(" ") { "${it.text}(${"%.2f".format(it.conf)} ${"%.2f".format(it.start)}-${"%.2f".format(it.end)} ${"%.0f".format(it.level)}dB)" }
                 if (v is Verdict.Accept && accepted == null) accepted = p.id
             },
             heard = { t -> if (t.isNotBlank()) events += "heard: $t" })
