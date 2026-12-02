@@ -1,5 +1,6 @@
 package ambient.voice.android
 
+import net.oxog.phonebox.ambient.R
 import ambient.voice.Profiles
 import ambient.voice.Text
 import android.app.Notification
@@ -174,7 +175,7 @@ object Notices {
     fun show(ctx: Context, id: Int, title: String, text: String, tap: PendingIntent) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("ambient-notice", "Ambient 알림", NotificationManager.IMPORTANCE_LOW))
-        nm.notify(id, Notification.Builder(ctx, "ambient-notice").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        nm.notify(id, Notification.Builder(ctx, "ambient-notice").setSmallIcon(R.drawable.ic_ambient_glyph)
             .setContentTitle(title).setContentText(text).setContentIntent(tap).setAutoCancel(true).build())
     }
 }

@@ -40,3 +40,42 @@ M7. Code: the orb animator runs at full frame rate continuously (also when stopp
 
 ### Not done (needed before a real pass)
 - Real-device walk on the S10 and screenshots; 5-reference comparison with other always-on voice assistants; usage check of what the owner actually sees in the log; /synthetic-panel Quick.
+
+## 2026-12-02 (re-check after /iterate #7)
+
+Judge: independent, code-only (no device, no preview, no usage data, no 5-reference run). Verdict is provisional until an S10 walk. Result: slop_pass = true, 0 Critical, 6 major/minor.
+
+### Previous Critical findings
+
+C1 Privacy claim stronger than the code - FIXED. Root mechanism was a label that generalised from the wake stage (on-device Vosk) to the whole pipeline. AmbientService notification now reads "이름 듣기는 폰 안에서만", which is true (wake spotting only). Dictation still uses SpeechRecognizer with PREFER_OFFLINE (on-device recogniser when API 31+ and installed, else system recogniser), and the UI no longer claims otherwise. Residual (minor, R1 below).
+
+C2 Generic assets - PARTLY FIXED, no longer Critical.
+- Icon: FIXED. Own adaptive icon (ic_launcher_fg orb + two arcs with radial gradient, themed monochrome layer) and own monochrome notification glyph (ic_ambient_glyph), both matching the in-app orb. Stock ic_btn_speak_now is gone from the manifest and from Notices/AmbientService.
+- Font: CHANGED, not removed. Gowun Dodum (OFL, subset to fixed UI words, licence file shipped) replaces Roboto for the fixed words only. It is a deliberate choice but an off-the-shelf Google font (see M-A).
+- Voices: unchanged by design. Every Profile has voiceIndex = -1, so the four assistants are the engine default voice shifted by pitch/rate (0.85, 1.0, 1.15, 0.95). Not Critical for this owner: she summons by name, the orb label and screen name the assistant, the cloning stage is declared, and lines are short. It is the weakest part of the "no generic assets" rule and the first thing to replace (M-B).
+
+C3 Debug output on the only screen - FIXED. Root mechanism was that the diagnostics view was the product view. Now: log TextView is GONE by default and toggled only by long-press on the orb; the screen shows the assistant name, a state word under the orb ("이름을 부르면 깨어나요", "부른 건지 확인 중", "듣는 중", "이렇게요?", "생각 중", "꺼져 있어요"), what was heard, the draft, one switch. Class doc no longer says "Debug launcher". Status lines now say what to do ("맥에서 설치 명령을 다시 실행하면 연결돼요"; "맥 연결 전 · 시간·날씨·설정은 지금도 돼요"). The updater card has a reason and an action. Mic denial is a human line ("마이크를 허용해야 이름을 들을 수 있어요").
+
+### Previous minors re-checked
+M1 color-only orb states and 8 Hz flicker: FIXED (state in words; VERIFYING is a 1 Hz pulse).
+M2 repeated "메시지 전송 하면 보냄" under every draft: FIXED (draft card is the draft only).
+M3 location requested with the mic: FIXED (startAmbient asks mic and notifications only; weather falls back to Sydney). Manifest still declares ACCESS_COARSE_LOCATION, so the permission can only be granted from system settings; harmless but unused UI path (minor).
+M4 unexplained amber updater card: FIXED (text states the reason and action; now muted CARD colour, not amber).
+M5 sine earcons: NOT FIXED (see M-C).
+M6 "Ji" spoken by Korean TTS: NOT FIXED / untested (minor R2).
+M7 always-running orb animator: NOT FIXED (SLEEPING draws at full frame rate for a 2 percent scale wobble).
+
+### New findings
+M-A (major, borderline for the owner rule) Font is stock. Gowun Dodum is a popular Google Font; applied only to fixed words while the most-read text (draft, what was heard, status, log) uses the system face, so the screen mixes two faces with no rule the user can see. Mechanism: asset picked from a free library to clear the "no Roboto" finding, not designed for this product. Fix: either one face for everything, or an owner-approved choice and say why.
+M-B (major) TTS identity is pitch/rate on the default voice (voiceIndex never set). Even before cloning, `voices.sortedBy{name}[voiceIndex % size]` is order-dependent if someone later sets an index. Fix direction: pin by voice name with fallback when the cloning stage lands; until then label this as a known stage gap rather than a pass.
+M-C (major) Earcons are bare sine two-note chimes at fixed pitches (660/990, 880/520, 784/1175/1568, 440 pulse). Synthesised, click-free, direction-coded (good), but timbre is the default synth voice. The THINK pulse repeats every 900 ms with no cap while a slow GPT route runs (up to minutes). Mechanism: smallest correct implementation of "distinct sounds". Fix: give them a timbre (harmonics, decay, a motif tied to the orb) and cap or fade the think loop.
+R1 (minor) Privacy copy gap: nothing tells her dictation after wake may use the system recogniser (cloud on a phone without the on-device model), and Diag telemetry to the Ji Line Worker is never mentioned on screen. Diag.mask only masks Hangul, so Latin words in wake-window text or error strings are sent unmasked. Not a false claim now, but an always-on mic app should state what leaves the phone in one line, or mask Latin too.
+R2 (minor) Mixed-script spoken lines: "네, Ji?" / "알겠어요, Ji." go to a Korean voice; pronunciation of Latin "Ji" unchecked on the S10. English profile lines still untested on device.
+R3 (minor) Manifest label "Ambient" and notification title "Ambient 대기 중" are English product name next to Korean copy; fine as a brand, just inconsistent with the Korean-first surface.
+R4 (minor) Orb animator never pauses while running; battery cost on an always-on app.
+
+### Passes kept
+Single screen, one switch, controls never change by themselves; orb gets the screen centre; spoken lines are short and concrete; send only on "메시지 전송"; diagnostics hidden but still reachable; own icon and glyph.
+
+### Not done (before this counts as a real pass)
+S10 walk with screenshots; 5-reference comparison with always-on voice assistants; check whether the owner ever opens the long-press log; /synthetic-panel Quick.

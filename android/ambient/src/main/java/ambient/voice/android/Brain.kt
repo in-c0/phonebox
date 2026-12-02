@@ -41,10 +41,9 @@ class BridgeClient(ctx: Context, private val prefs: SharedPreferences, private v
     @Volatile var lastError: String? = null; private set
 
     fun status(): String = when {
-        base == null -> "Mac 찾는 중…"
-        health == null -> "Mac 연결 안 됨 ($base)"
-        prefs.getString("bridge.token", null) == null -> "Mac 페어링 대기"
-        else -> "Mac 연결됨"
+        base == null || health == null -> "맥 연결 전 · 시간·날씨·설정은 지금도 돼요"
+        prefs.getString("bridge.token", null) == null -> "맥에서 설치 명령을 다시 실행하면 연결돼요"
+        else -> "맥 연결됨"
     }
 
     fun availability(b: Brain): Availability {
