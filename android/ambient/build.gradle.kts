@@ -1,0 +1,62 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Ambient ships as its own small app, separate from PhoneBox: PhoneBox declares a notification
+// listener and contacts access, which Play Protect's enhanced fraud protection blocks for sideloaded
+// installs. Ambient only needs the microphone, notifications, coarse location and the network.
+// The delivery state machine and encrypted store are shared with PhoneBox's sources, not copied.
+// Release signing: AMBIENT_STORE_FILE / AMBIENT_STORE_PASSWORD / AMBIENT_KEY_ALIAS / AMBIENT_KEY_PASSWORD from
+// gradle properties or the environment. The key lives in the private R2 bucket in-c0-signing-keys under
+// ambient/android/ (Project-harness INFRA.md). Without it, release falls back to the debug key.
+fun signingValue(name: String): String? = (project.findProperty(name) as String?) ?: System.getenv(name)
+
+android {
+    namespace = "net.oxog.phonebox.ambient"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "net.oxog.phonebox.ambient"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // phones only; keeps Vosk's native libs small
+    }
+
+    sourceSets["main"].java.srcDir("../app/src/main/java/ambient")
+
+    signingConfigs {
+        val storeFile = signingValue("AMBIENT_STORE_FILE")
+        if (storeFile != null && file(storeFile).exists()) {
+            create("release") {
+                this.storeFile = file(storeFile)
+                storePassword = signingValue("AMBIENT_STORE_PASSWORD")
+                keyAlias = signingValue("AMBIENT_KEY_ALIAS")
+                keyPassword = signingValue("AMBIENT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+    lint { fatal += "NewApi" }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation("androidx.annotation:annotation:1.9.1")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}

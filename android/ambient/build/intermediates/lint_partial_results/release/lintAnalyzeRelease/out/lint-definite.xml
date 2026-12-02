@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 8.7.3" type="incidents">
+
+    <incident
+        id="GradleDependency"
+        severity="warning"
+        message="A newer version of androidx.annotation:annotation than 1.9.1 is available: 1.11.0">
+        <fix-replace
+            description="Change to 1.11.0"
+            family="Update versions"
+            oldString="1.9.1"
+            replacement="1.11.0"
+            priority="0"/>
+        <location
+            file="${:ambient*projectDir}/build.gradle.kts"
+            line="40"
+            column="20"
+            startOffset="1298"
+            endLine="40"
+            endColumn="58"
+            endOffset="1336"/>
+    </incident>
+
+    <incident
+        id="ChromeOsAbiSupport"
+        severity="warning"
+        message="Missing x86_64 ABI support for ChromeOS">
+        <location
+            file="${:ambient*projectDir}/build.gradle.kts"
+            line="20"
+            column="29"
+            startOffset="750"
+            endLine="20"
+            endColumn="63"
+            endOffset="784"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="133"
+            column="25"
+            startOffset="7376"
+            endLine="133"
+            endColumn="63"
+            endOffset="7414"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="134"
+            column="35"
+            startOffset="7449"
+            endLine="134"
+            endColumn="90"
+            endOffset="7504"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="135"
+            column="36"
+            startOffset="7540"
+            endLine="135"
+            endColumn="115"
+            endOffset="7619"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="136"
+            column="36"
+            startOffset="7655"
+            endLine="136"
+            endColumn="89"
+            endOffset="7708"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="137"
+            column="37"
+            startOffset="7745"
+            endLine="137"
+            endColumn="115"
+            endOffset="7823"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="138"
+            column="35"
+            startOffset="7858"
+            endLine="138"
+            endColumn="74"
+            endOffset="7897"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="141"
+            column="32"
+            startOffset="7971"
+            endLine="141"
+            endColumn="147"
+            endOffset="8086"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="141"
+            column="32"
+            startOffset="7971"
+            endLine="141"
+            endColumn="147"
+            endOffset="8086"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="144"
+            column="28"
+            startOffset="8182"
+            endLine="144"
+            endColumn="133"
+            endOffset="8287"/>
+    </incident>
+
+    <incident
+        id="DrawAllocation"
+        severity="warning"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="144"
+            column="28"
+            startOffset="8182"
+            endLine="144"
+            endColumn="133"
+            endOffset="8287"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is never &lt; 26">
+        <fix-data conditional="false"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="88"
+            column="13"
+            startOffset="4595"
+            endLine="88"
+            endColumn="39"
+            endOffset="4621"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-data conditional="true"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="98"
+            column="13"
+            startOffset="5284"
+            endLine="98"
+            endColumn="40"
+            endOffset="5311"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-data conditional="true"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*1}/AndroidSessionStore.kt"
+            line="29"
+            column="34"
+            startOffset="1063"
+            endLine="29"
+            endColumn="66"
+            endOffset="1095"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is never &lt; 26">
+        <fix-data conditional="false"/>
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*1}/AndroidSessionStore.kt"
+            line="32"
+            column="13"
+            startOffset="1158"
+            endLine="32"
+            endColumn="58"
+            endOffset="1203"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:ambient*release*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientActivity.kt"
+            line="79"
+            column="22"
+            startOffset="4160"
+            endLine="79"
+            endColumn="55"
+            endOffset="4193"/>
+    </incident>
+
+</incidents>

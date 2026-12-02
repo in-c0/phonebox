@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ambient.voice.ConductorTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-02T04:41:29" hostname="vm" time="0.09">
+  <properties/>
+  <testcase name="newWakeStartsANewConversation" classname="ambient.voice.ConductorTest" time="0.038"/>
+  <testcase name="definitiveRefusalReturnsDraft" classname="ambient.voice.ConductorTest" time="0.003"/>
+  <testcase name="revertRestoresTheVoiceBeforeTheWholeRound" classname="ambient.voice.ConductorTest" time="0.002"/>
+  <testcase name="uncertainFailureReconcilesInsteadOfResending" classname="ambient.voice.ConductorTest" time="0.001"/>
+  <testcase name="speakInEnglishIsImmediate" classname="ambient.voice.ConductorTest" time="0.003"/>
+  <testcase name="replyIsSpokenAndSameWakeContinuesTheConversation" classname="ambient.voice.ConductorTest" time="0.001"/>
+  <testcase name="provisionalWakePlaysSoundThenFalseWakeSleeps" classname="ambient.voice.ConductorTest" time="0.001"/>
+  <testcase name="nothingLeavesWithoutTheSendWord" classname="ambient.voice.ConductorTest" time="0.003"/>
+  <testcase name="cancelDiscardsAndSleepsButSilenceKeepsDraft" classname="ambient.voice.ConductorTest" time="0.001"/>
+  <testcase name="timeAndWeatherAreLocalAndNeedNoSendWord" classname="ambient.voice.ConductorTest" time="0.019"/>
+  <testcase name="nameAloneGetsSpokenAckInItsOwnVoice" classname="ambient.voice.ConductorTest" time="0.001"/>
+  <testcase name="offlineOrUnwiredBrainFailsOutLoudAndKeepsDraft" classname="ambient.voice.ConductorTest" time="0.002"/>
+  <testcase name="verificationTimeoutSleeps" classname="ambient.voice.ConductorTest" time="0.001"/>
+  <testcase name="voiceChangeAsksLikeThisThenSavesOnYes" classname="ambient.voice.ConductorTest" time="0.002"/>
+  <testcase name="echoNeverSends" classname="ambient.voice.ConductorTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

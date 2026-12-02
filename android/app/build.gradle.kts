@@ -61,9 +61,6 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
-    // Ambient (debug builds only, CVF #1195): on-device keyword spotting for wake names
-    debugImplementation("com.alphacephei:vosk-android:0.3.75@aar")
-    debugImplementation("net.java.dev.jna:jna:5.13.0@aar")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
