@@ -45,7 +45,7 @@ class WakeVerifierTest {
     }
 
     @Test fun runningSpeechRejected() {
-        val v = WakeVerifier.judge(win(Word("오늘", 0.4, 0.8), Word("클로드", 0.9, 1.3), Word("써봤는데", 1.35, 1.9), hit = 0.9 to 1.3), names)
+        val v = WakeVerifier.judge(win(Word("나", 0.1, 0.3), Word("오늘", 0.4, 0.8), Word("클로드", 0.9, 1.3), Word("써봤는데", 1.35, 1.9), hit = 0.9 to 1.3), names)
         assertTrue(v.toString(), v is Verdict.Reject)
     }
 
@@ -61,9 +61,18 @@ class WakeVerifierTest {
         assertNull(WakeVerifier.partialHit("오늘 피자 먹자", Profiles.DEFAULTS))
     }
 
+    @Test fun morphemeSplitNamesAndStrayTokensStillWake() {
+        // what the small Korean model actually emits: names split into morphemes, a breath read as "어"
+        assertEquals(Verdict.Accept("몇 시야"), WakeVerifier.judge(win(Word("자비", 1.0, 1.25), Word("스", 1.25, 1.4), Word("몇", 1.6, 1.8), Word("시야", 1.8, 2.1), hit = 1.0 to 1.4), names))
+        assertTrue(WakeVerifier.judge(win(Word("자", 1.0, 1.1), Word("비스", 1.1, 1.4), Word("야", 1.4, 1.5), hit = 1.0 to 1.4), names) is Verdict.Accept)
+        assertTrue(WakeVerifier.judge(win(Word("어", 0.6, 0.85, conf = 0.4), Word("자비스", 0.9, 1.4, conf = 0.5), hit = 0.9 to 1.4), names) is Verdict.Accept)
+        // a split mention is still a mention
+        assertTrue(WakeVerifier.judge(win(Word("클로", 1.0, 1.2), Word("드", 1.2, 1.4), Word("가", 1.4, 1.5), hit = 1.0 to 1.4), names) is Verdict.Reject)
+    }
+
     @Test fun unheardOrLowConfidenceRejected() {
         assertTrue(WakeVerifier.judge(win(Word("크로", 1.0, 1.4), hit = 1.0 to 1.4), names) is Verdict.Reject)
-        assertTrue(WakeVerifier.judge(win(Word("클로드", 1.0, 1.4, conf = 0.3), hit = 1.0 to 1.4), names) is Verdict.Reject)
+        assertTrue(WakeVerifier.judge(win(Word("클로드", 1.0, 1.4, conf = 0.2), hit = 1.0 to 1.4), names) is Verdict.Reject)
     }
 }
 

@@ -76,6 +76,8 @@ class Ears(
     private val selfSpeaking: () -> Boolean,
     private val onProvisional: (Profile) -> Unit,
     private val onWindow: (Profile, WakeWindow) -> Unit,
+    /** Debug: what the local recogniser heard, shown in the on-screen log so false rejects can be read. */
+    private val heard: (String) -> Unit = {},
 ) {
     private val model = Model(modelDir.absolutePath)
     @Volatile private var running = false
@@ -145,11 +147,15 @@ class Ears(
 
     private fun addWords(into: ArrayDeque<Word>, json: String, nowSec: Double) {
         val arr = JSONObject(json).optJSONArray("result") ?: return
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            into.addLast(Word(o.getString("word"), o.getDouble("start"), o.getDouble("end"), o.optDouble("conf", 1.0)))
-        }
-        // Vosk times are relative to the recogniser start, which matches audioSec as long as it is never reset.
-        if (into.isNotEmpty() && into.last().end > nowSec + 1) into.clear()
+        val got = (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o -> Word(o.getString("word"), o.getDouble("start"), o.getDouble("end"), o.optDouble("conf", 1.0)) } }
+        align(got, nowSec).forEach { into.addLast(it) }
+        heard(got.joinToString(" ") { it.text })
+    }
+
+    /** Vosk word times may restart after a flush; re-anchor each result so its last word ends at [nowSec]. */
+    private fun align(words: List<Word>, nowSec: Double): List<Word> {
+        val last = words.maxOfOrNull { it.end } ?: return words
+        val shift = nowSec - last
+        return if (shift > 1.5 || shift < -0.5) words.map { it.copy(start = it.start + shift, end = it.end + shift) } else words
     }
 }
