@@ -67,6 +67,16 @@ class WakeStream(
         if (pending == null && !selfSpeaking()) speakingSeen = false
     }
 
+    /** dBFS of [from, to] seconds if still in the ring, else 0 (unknown). */
+    private fun levelOf(from: Double, to: Double): Double {
+        val a = (from * rate).toLong(); val b = (to * rate).toLong()
+        if (b <= a || a < ringPos - ring.size || b > ringPos) return 0.0
+        var sum = 0.0
+        for (i in a until b) { val v = ring[(i % ring.size).toInt()] / 32768.0; sum += v * v }
+        val rms = Math.sqrt(sum / (b - a))
+        return if (rms <= 1e-6) -120.0 else 20 * Math.log10(rms)
+    }
+
     private fun audioSince(sec: Double): ShortArray {
         val want = ((audioSec - sec).coerceIn(0.0, ring.size / rate.toDouble() - 0.1) * rate).toInt()
         return ShortArray(want) { i -> ring[((ringPos - want + i) % ring.size).toInt()] }
@@ -75,7 +85,7 @@ class WakeStream(
     private fun addWords(json: String) {
         val arr = JSONObject(json).optJSONArray("result") ?: return
         val got = (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o -> Word(o.getString("word"), o.getDouble("start"), o.getDouble("end"), o.optDouble("conf", 1.0)) } }
-        align(got, audioSec).forEach { recent.addLast(it) }
+        align(got, audioSec).forEach { recent.addLast(it.copy(level = levelOf(it.start, it.end))) }
         heard(got.joinToString(" ") { it.text })
     }
 
