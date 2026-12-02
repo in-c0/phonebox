@@ -7,6 +7,20 @@ interface Confirmer {
 }
 
 /**
+ * How Whisper is run, shared by the phone (JNI) and the benchmark (whisper-cli) so both measure the same thing.
+ * Whisper's encoder always works on a 30 s frame (1500 positions); our windows are 2–8 s, so most of that work is
+ * on padding. [audioCtx] cuts the encoder to the clip (50 positions per second plus a margin) — the biggest
+ * single speed-up. No temperature fallback: a failed decode is retried on the wider window instead.
+ */
+object WhisperRun {
+    const val THREADS = 4
+    fun audioCtx(samples: Int): Int {
+        val pos = (samples * 50L + 15_999) / 16_000 + 64
+        return (((pos + 63) / 64) * 64).toInt().coerceIn(256, 1500)
+    }
+}
+
+/**
  * Decides address vs mention on an accurate transcript of the ~1.5 s before the name to 3 s after it. The cheap
  * spotter (Vosk grammar) only finds candidates; it can't hear particles ("클로드가") or write short names reliably.
  * Benchmark 2026-12-02: Whisper base writes "클로드가 그러는데", "오늘 클로드 써봤는데" verbatim.

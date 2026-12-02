@@ -91,6 +91,17 @@ class AmbientService : Service() {
     }
 
     private fun loadEars() {
+        // Whisper loads in parallel with Vosk, on the thread that runs every transcription, so the first wake or
+        // dictated line can never reach it half-loaded (0.2.4 lost the first dictation that way, ~17 s after start).
+        confirmIo.execute {
+            val t0 = System.nanoTime()
+            whisper = Whisper.load(this) { pct -> main.post { AmbientState.update { it.copy(model = "정확도 모델 받는 중 $pct%") } } }
+            Diag.event("confirmer=${whisper != null} load=${(System.nanoTime() - t0) / 1_000_000}ms cpu=${Whisper.cpu.trim()}")
+            main.post { when {
+                whisper == null -> AmbientState.update { it.copy(model = "정확도 모델은 Wi-Fi에서 다시 받을게요") }
+                ears != null -> AmbientState.update { it.copy(model = "") }
+            } }
+        }
         try {
             val dir = VoskModels.ensure(this) { pct -> main.post { AmbientState.update { it.copy(model = "처음 한 번, 이름 듣기 모델 받는 중 $pct%") } } }
             val grammar = ambient.voice.WakeGrammar.json(assets.open("wake-fillers.txt").bufferedReader().readLines())
@@ -109,11 +120,7 @@ class AmbientService : Service() {
                     val v = WakeVerifier.judgeQuiet(w, whisper)
                     if (v is ambient.voice.Verdict.Accept) main.post { Diag.event("onset wake ${v.profileId}"); apply(conductor.wakeConfirmed(v)) }
                 } })
-            main.post { ears = e; AmbientState.update { it.copy(model = "") }; if (!listening) e.start() }
-            // second stage (address vs mention); until it loads the spotter decides alone
-            whisper = Whisper.load(this) { pct -> main.post { AmbientState.update { it.copy(model = "정확도 모델 받는 중 $pct%") } } }
-            Diag.event("confirmer=${whisper != null}")
-            main.post { AmbientState.update { it.copy(model = if (whisper != null) "" else "정확도 모델은 Wi-Fi에서 다시 받을게요") } }
+            main.post { ears = e; if (whisper != null) AmbientState.update { it.copy(model = "") }; if (!listening) e.start() }
         } catch (e: Exception) {
             Diag.event("vosk load failed: ${e.message}"); main.post { AmbientState.update { it.copy(model = "이름 듣기 모델을 못 받았어요 · 껐다 켜면 다시 시도해요") } }
         }
@@ -193,7 +200,7 @@ class AmbientService : Service() {
                     val t = w.transcribe(seg)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
                     if (t.isNotEmpty() && !t.all { it == '?' || it == '.' || it == ' ' }) main.post {
                         AmbientState.update { it.copy(heard = t) }
-                        Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper)") // Ji agreed 2026-12-02: awake transcripts verbatim
+                        Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper ${w.lastMs}ms/${"%.1f".format(w.lastSec)}s)") // Ji agreed 2026-12-02: awake transcripts verbatim
                         apply(conductor.utterance(t, echo = false))
                     }
                 }

@@ -2,6 +2,7 @@ package ambient.voice.android
 
 import ambient.voice.Confirmer
 import ambient.voice.TextVerifier
+import ambient.voice.WhisperRun
 import android.content.Context
 import java.io.File
 import java.net.HttpURLConnection
@@ -17,8 +18,15 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
     override fun transcribe(pcm: ShortArray): String? {
         if (pcm.isEmpty()) return null
         val f = FloatArray(pcm.size) { pcm[it] / 32768f }
-        return synchronized(this) { nTranscribe(ctx, f, "ko", TextVerifier.PROMPT, 4) }?.trim()
+        val t0 = System.nanoTime()
+        val out = synchronized(this) { nTranscribe(ctx, f, "ko", TextVerifier.PROMPT, WhisperRun.THREADS, WhisperRun.audioCtx(pcm.size)) }?.trim()
+        lastMs = (System.nanoTime() - t0) / 1_000_000; lastSec = pcm.size / 16_000.0
+        return out
     }
+
+    /** Wall time of the last transcription and the audio length it covered, for diagnostics (speed on the real phone). */
+    @Volatile var lastMs = 0L; private set
+    @Volatile var lastSec = 0.0; private set
 
     fun close() = nFree(ctx)
 
@@ -27,16 +35,23 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
         const val SHA256 = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
 
         init { System.loadLibrary("ambientwhisper") }
+        /** CPU features of the ggml variant picked for this phone, after [load]. */
+        var cpu: String = ""; private set
+        @JvmStatic private external fun nBackends(dir: String): String
         @JvmStatic private external fun nInit(path: String): Long
         @JvmStatic private external fun nFree(ctx: Long)
-        @JvmStatic private external fun nTranscribe(ctx: Long, pcm: FloatArray, lang: String, prompt: String, threads: Int): String?
+        @JvmStatic private external fun nTranscribe(ctx: Long, pcm: FloatArray, lang: String, prompt: String, threads: Int, audioCtx: Int): String?
 
         fun file(c: Context) = File(c.noBackupFilesDir, "whisper/ggml-base-q5_1.bin")
 
         /** Blocking. Downloads (once) and loads the model; null if anything fails. */
         fun load(c: Context, progress: (Int) -> Unit): Whisper? = runCatching {
             val f = file(c)
-            if (!f.exists() || sha(f) != SHA256) {
+            // Hashing 60 MB took most of the start-up on the phone; hash once, then trust a size+mtime stamp.
+            val stamp = File(f.parentFile, "verified")
+            val mark = "${f.length()}:${f.lastModified()}"
+            val verified = f.exists() && runCatching { stamp.readText() }.getOrNull() == mark
+            if (!verified && (!f.exists() || sha(f) != SHA256)) {
                 f.parentFile!!.mkdirs()
                 val tmp = File(f.parentFile, "dl.tmp")
                 var u = URL(URL_MODEL)
@@ -55,6 +70,8 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
                 check(sha(tmp) == SHA256) { "model hash mismatch" }
                 tmp.renameTo(f)
             }
+            if (!verified) runCatching { stamp.writeText("${f.length()}:${f.lastModified()}") }
+            cpu = nBackends(c.applicationInfo.nativeLibraryDir)
             val h = nInit(f.absolutePath)
             if (h == 0L) null else Whisper(h)
         }.getOrNull()
