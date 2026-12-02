@@ -87,6 +87,8 @@ object WakeVerifier {
     fun partialHit(partial: String, profiles: List<Profile>): Profile? {
         val squashed = Text.norm(partial).replace(" ", "")
         return profiles.firstOrNull { p -> p.wakeWords.any { squashed.contains(Text.norm(it).replace(" ", "")) } }
+            // one jamo off for 3-syllable names ("지피지", "자비수"): the confirmer decides, so recall matters more here
+            ?: profiles.firstOrNull { p -> p.wakeWords.any { TextVerifier.fuzzyContains(squashed, Text.norm(it)) } }
     }
 
     /**
