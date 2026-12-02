@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "net.oxog.phonebox.ambient-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/root/.gradle/caches/8.11.1/transforms/3063926b730ae7d76c0d856b24047e50/transformed/jna-5.13.0/res/values/values.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "60",
+                        "endOffsets": "111"
+                    }
+                }
+            ]
+        }
+    ]
+}

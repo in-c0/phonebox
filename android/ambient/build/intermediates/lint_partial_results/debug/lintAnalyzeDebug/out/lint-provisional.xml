@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 8.7.3" type="conditional_incidents">
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientService.kt"
+                startOffset="1806"
+                endOffset="1822"/>
+        </fix-replace>
+        <location
+            file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/AmbientService.kt"
+            line="45"
+            column="1"
+            startOffset="1806"
+            endLine="45"
+            endColumn="17"
+            endOffset="1822"/>
+        <map>
+            <condition minGE="fffffffffe000000"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 23">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*1}/AndroidSessionStore.kt"
+                startOffset="1430"
+                endOffset="1485"/>
+        </fix-replace>
+        <location
+            file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*1}/AndroidSessionStore.kt"
+            line="37"
+            column="5"
+            startOffset="1430"
+            endLine="37"
+            endColumn="60"
+            endOffset="1485"/>
+        <map>
+            <condition minGE="ffffffffffc00000"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 23">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*1}/AndroidSessionStore.kt"
+                startOffset="1714"
+                endOffset="1769"/>
+        </fix-replace>
+        <location
+            file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*1}/AndroidSessionStore.kt"
+            line="44"
+            column="5"
+            startOffset="1714"
+            endLine="44"
+            endColumn="60"
+            endOffset="1769"/>
+        <map>
+            <condition minGE="ffffffffffc00000"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Ears.kt"
+                startOffset="3024"
+                endOffset="3040"/>
+        </fix-replace>
+        <location
+            file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Ears.kt"
+            line="72"
+            column="1"
+            startOffset="3024"
+            endLine="72"
+            endColumn="17"
+            endOffset="3040"/>
+        <map>
+            <condition minGE="fffffffffe000000"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 26">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Mouth.kt"
+                startOffset="791"
+                endOffset="807"/>
+        </fix-replace>
+        <location
+            file="${:ambient*debug*MAIN*sourceProvider*0*javaDir*0}/ambient/voice/android/Mouth.kt"
+            line="24"
+            column="1"
+            startOffset="791"
+            endLine="24"
+            endColumn="17"
+            endOffset="807"/>
+        <map>
+            <condition minGE="fffffffffe000000"/>
+        </map>
+    </incident>
+
+</incidents>

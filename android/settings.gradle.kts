@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "DeskPanel"
 include(":app")
+include(":ambient") // standalone Ambient voice app (CVF #1195)
