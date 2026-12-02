@@ -79,13 +79,13 @@ object Diag {
 }
 
 /**
- * Self-update from GitHub releases of in-c0/phonebox (tag `ambient-v*`, asset `Ambient-<versionCode>.apk`,
- * `sha256: <hex>` in the release notes). Downloads in the background, verifies the hash and installs
- * without a prompt (Android 12+ lets an app update itself). The one thing Android asks once is the
- * "allow installing from this app" switch; until it is on, the app shows a single card for it.
+ * Self-update from Ji Line (`/ambient/latest` → {code, name, sha256, bytes}; `/ambient/apk`), written by
+ * android/ambient/release.sh. Downloads in the background, verifies the sha256 and installs without a
+ * prompt (Android 12+ lets an app update itself). The one thing Android asks once is the "allow
+ * installing from this app" switch; until it is on, the app shows a single card for it.
  */
 object Updater {
-    private const val RELEASES = "https://api.github.com/repos/in-c0/phonebox/releases?per_page=15"
+    private const val BASE = "https://ji-line.wldud5192.workers.dev/ambient"
     const val ACTION_STATUS = "net.oxog.phonebox.ambient.UPDATE_STATUS"
 
     fun canInstall(ctx: Context) = Build.VERSION.SDK_INT >= 26 && ctx.packageManager.canRequestPackageInstalls()
@@ -93,27 +93,16 @@ object Updater {
     /** Blocking. Returns a human line for the log, or null when nothing changed. */
     @RequiresApi(26)
     fun check(ctx: Context): String? {
-        val c = URL(RELEASES).openConnection() as HttpURLConnection
-        c.setRequestProperty("Accept", "application/vnd.github+json"); c.connectTimeout = 10_000; c.readTimeout = 20_000
-        val arr = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
-        var best: Triple<Int, String, String>? = null // code, url, sha
-        for (i in 0 until arr.length()) {
-            val r = arr.getJSONObject(i)
-            if (r.optBoolean("draft") || !r.optString("tag_name").startsWith("ambient-v")) continue
-            val sha = Regex("sha256:\\s*([0-9a-fA-F]{64})").find(r.optString("body"))?.groupValues?.get(1) ?: continue
-            val assets = r.optJSONArray("assets") ?: continue
-            for (j in 0 until assets.length()) {
-                val a = assets.getJSONObject(j)
-                val code = Regex("^Ambient-(\\d+)\\.apk$").find(a.optString("name"))?.groupValues?.get(1)?.toIntOrNull() ?: continue
-                if (best == null || code > best.first) best = Triple(code, a.getString("browser_download_url"), sha.lowercase())
-            }
-        }
-        val (code, url, sha) = best ?: return null
-        if (code <= BuildConfig.VERSION_CODE) return null
+        val c = URL("$BASE/latest").openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000; c.readTimeout = 20_000
+        val m = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        val code = m.optInt("code", 0)
+        val sha = m.optString("sha256").lowercase()
+        if (code <= BuildConfig.VERSION_CODE || sha.length != 64) return null
         if (!canInstall(ctx)) return "업데이트($code) 있음 — 자동 설치 허용이 꺼져 있어요"
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val apk = File(dir, "Ambient-$code.apk")
-        if (!apk.exists() || sha256(apk) != sha) download(url, apk)
+        if (!apk.exists() || sha256(apk) != sha) download("$BASE/apk", apk)
         if (sha256(apk) != sha) { apk.delete(); return "업데이트($code) 해시 불일치 — 설치 안 함" }
         install(ctx, apk)
         return "업데이트($code) 설치 시작"
