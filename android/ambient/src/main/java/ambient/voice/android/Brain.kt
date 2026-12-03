@@ -3,6 +3,7 @@ package ambient.voice.android
 import ambient.Conversation
 import ambient.Reconciled
 import ambient.voice.Availability
+import ambient.voice.HandoffPrompt
 import ambient.voice.Brain
 import ambient.voice.Eta
 import ambient.voice.Profile
@@ -97,9 +98,10 @@ class BridgeClient(ctx: Context, private val prefs: SharedPreferences, private v
     }
 
     /** Blocking. [onReceived] fires once the bridge has logged the id. */
-    fun ask(p: Profile, id: String, text: String, conv: Conversation, onReceived: () -> Unit): BrainResult {
+    fun ask(p: Profile, id: String, text: String, conv: Conversation, handoff: String = "", onReceived: () -> Unit): BrainResult {
         val b = base ?: return BrainResult.Rejected("no bridge")
-        val body = JSONObject().put("id", id).put("assistant", p.display).put("persona", p.persona).put("text", text)
+        val combined = HandoffPrompt.compose(text, handoff)
+        val body = JSONObject().put("id", id).put("assistant", p.display).put("persona", p.persona).put("text", combined)
             .put("engine", if (p.brain == Brain.GPT_MAC) "gpt" else "claude")
             .put("conversation", when (conv) { is Conversation.Resume -> JSONObject().put("type", "resume").put("id", conv.id); else -> JSONObject().put("type", "new") })
         val first = try { http("POST", "$b/v1/ask", body) } catch (e: IOException) { return BrainResult.Uncertain("send: ${e.message}") }

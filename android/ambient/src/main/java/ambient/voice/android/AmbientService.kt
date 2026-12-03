@@ -167,7 +167,7 @@ class AmbientService : Service() {
                 net.execute { val r = Weather.fetch(this, f.dayOffset, korean); main.post { apply(conductor.weather(r)) } }
             }
             is Fx.Ask -> net.execute {
-                val r = bridge.ask(f.profile, f.submissionId, f.text, f.conversation) { main.post { apply(conductor.brainReceived(f.submissionId)) } }
+                val r = bridge.ask(f.profile, f.submissionId, f.text, f.conversation, f.handoff) { main.post { apply(conductor.brainReceived(f.submissionId)) } }
                 main.post {
                     apply(when (r) {
                         is BrainResult.Accepted -> conductor.brainReply(f.submissionId, r.text, r.conversationId)

@@ -86,3 +86,10 @@ Evidence grade: SYNTHETIC (TTS voices, mixed noise) and REPRODUCED in-session; n
 
 ## Gates
 P1: compare foreground service and VoiceInteractionService on physical Android, screen off, reboot, battery, mute. P2: existing-client new conversation/model selection/response retrieval feasibility. P3: draft editing, wake/command ambiguity, idempotent sends and privacy tests. P4: multi-assistant and device handoff. P5: real-world pilot. No claim of implementation or device validation until evidence exists.
+
+
+### Same-wake conversation handoff (development branch)
+
+A spoken switch between configured Mac bridge profiles does not transmit anything by itself. After a switch announces that recent chat will be included, the next explicit send starts a fresh provider chat with up to three completed user/assistant exchanges as quoted text. Follow-ups use the new provider's conversation ID. Unsent drafts stay with their original profile. Older turns, prior wakes, raw audio and unwired/future local models are not forwarded. No summary generation or new device/tool permissions are added. Once explicitly sent, a pending handoff uses the existing sealed submission store so verified retries preserve the original content and ID. The destination provider and Mac bridge receive the attached text just like the rest of a sent message.
+
+Device check: tell configured Claude “회의는 11시야. 아니, 12시로 바뀌었어. 아직 예약하지 마. 메시지 전송.” After the answer, say “지피티로 바꿔줘,” then “그래서 몇 시였지? 메시지 전송.” Verify GPT actually answers 12 and no calendar action occurs. Repeat across a new wake and check the old correction is not supplied. This check requires a physical phone with both bridge engines configured.

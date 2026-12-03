@@ -57,6 +57,19 @@ class SessionBookTest {
     private fun SessionBook.say(target: String, text: String) { assertTrue(wake(target, true)); assertTrue(append(target, text)) }
     private fun SessionBook.send(target: String) = authorize(target, explicit = true, trustedSpeaker = true, echo = false)
 
+    @Test fun handoffPersistsWithSubmissionButNeverBecomesAnEditableDraft() {
+        val book = SessionBook(store)
+        book.say("gpt", "current")
+        val ask = book.authorize("gpt", explicit = true, trustedSpeaker = true, echo = false, handoff = "prior text")!!
+        book.beginDispatch("gpt", ask.id)
+        val recovered = SessionBook(store)
+        assertEquals("prior text", recovered.pending("gpt")!!.handoff)
+        assertFalse(disk.read()!!.toString(Charsets.UTF_8).contains("prior text"))
+        assertTrue(recovered.rejected("gpt", ask.id))
+        assertEquals("current", recovered.draft("gpt"))
+        assertNull(recovered.pending("gpt"))
+    }
+
     @Test fun wakeAndAuthorizeGates() {
         val b = SessionBook()
         assertFalse(b.wake("GPT", false)); assertFalse(b.wake(" ", true)); assertFalse(b.wake("x".repeat(129), true))

@@ -41,6 +41,7 @@ class SessionBook(private val store: SessionStore? = null) {
         val text: String,
         val conversation: Conversation,
         val state: Delivery,
+        val handoff: String = "",
     )
 
     private data class Session(
@@ -106,7 +107,7 @@ class SessionBook(private val store: SessionStore? = null) {
      * Explicit, isolated send command from the trusted owner, not echoed AI/TV audio.
      * Also re-authorizes a recovered AUTHORIZED submission (same id, so the agent can dedupe).
      */
-    @Synchronized fun authorize(target: String, explicit: Boolean, trustedSpeaker: Boolean, echo: Boolean): Submission? {
+    @Synchronized fun authorize(target: String, explicit: Boolean, trustedSpeaker: Boolean, echo: Boolean, handoff: String = ""): Submission? {
         val s = sessions[target] ?: return null
         if (failed || active != target || !explicit || !trustedSpeaker || echo) return null
         val p = s.pending
@@ -114,8 +115,10 @@ class SessionBook(private val store: SessionStore? = null) {
             if (p.state != Delivery.AUTHORIZED) return null
             liveAuthorized += p.id; return p
         }
-        if (s.draft.isBlank()) return null
-        val sub = Submission(UUID.randomUUID().toString(), target, s.draft, s.conversation, Delivery.AUTHORIZED)
+        if (s.draft.isBlank() || handoff.length > MAX_HANDOFF) return null
+        // A handoff is a fresh provider conversation, even if the target kept an older draft.
+        val conversation = if (handoff.isNotEmpty()) Conversation.New else s.conversation
+        val sub = Submission(UUID.randomUUID().toString(), target, s.draft, conversation, Delivery.AUTHORIZED, handoff)
         put(target, s.copy(pending = sub))
         liveAuthorized += sub.id
         return sub
@@ -194,7 +197,8 @@ class SessionBook(private val store: SessionStore? = null) {
         const val MAX_SESSIONS = 64
         const val MAX_DRAFT = 20_000 // chars; 3 bytes each worst case stays under writeUTF's 65535
         const val MAX_ID = 128
-        private const val VERSION = 2
+        const val MAX_HANDOFF = 3_000
+        private const val VERSION = 3
 
         fun validTarget(t: String) = t.isNotBlank() && t.length <= MAX_ID
 
@@ -210,7 +214,7 @@ class SessionBook(private val store: SessionStore? = null) {
                     val p = s.pending
                     out.writeBoolean(p != null)
                     if (p != null) {
-                        out.writeUTF(p.id); out.writeUTF(p.text); writeConversation(out, p.conversation); out.writeByte(p.state.ordinal)
+                        out.writeUTF(p.id); out.writeUTF(p.text); writeConversation(out, p.conversation); out.writeByte(p.state.ordinal); out.writeUTF(p.handoff)
                     }
                 }
             }
@@ -226,10 +230,10 @@ class SessionBook(private val store: SessionStore? = null) {
             if (input.readBoolean()) Conversation.Resume(input.readUTF().also { require(validTarget(it)) }) else Conversation.New
 
         private fun decode(bytes: ByteArray): Map<String, Session> {
-            require(bytes.size <= 8_000_000)
+            require(bytes.size <= 9_000_000)
             return DataInputStream(ByteArrayInputStream(bytes)).use { input ->
                 val version = input.readInt()
-                require(version == 1 || version == VERSION) { "unknown snapshot version $version" }
+                require(version in 1..VERSION) { "unknown snapshot version $version" }
                 val count = input.readInt(); require(count in 0..256)
                 val result = LinkedHashMap<String, Session>()
                 repeat(count) {
@@ -252,7 +256,9 @@ class SessionBook(private val store: SessionStore? = null) {
                             val st = input.readUnsignedByte(); require(st < Delivery.values().size)
                             val state = Delivery.values()[st]
                             require(state != Delivery.ACCEPTED && state != Delivery.REJECTED) // terminal states are never stored
-                            Submission(id, target, text, conv, state)
+                            val handoff = if (version >= 3) input.readUTF() else ""
+                            require(handoff.length <= MAX_HANDOFF && (handoff.isEmpty() || conv == Conversation.New))
+                            Submission(id, target, text, conv, state, handoff)
                         } else null
                         Session(draft, conversation, last, pending)
                     }

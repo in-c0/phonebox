@@ -16,7 +16,7 @@ sealed class Fx {
     data class Listen(val on: Boolean) : Fx()
     /** Throw away buffered wake audio: rejected wakes are never stored or sent. */
     object DiscardWakeAudio : Fx()
-    data class Ask(val profile: Profile, val submissionId: String, val text: String, val conversation: Conversation) : Fx()
+    data class Ask(val profile: Profile, val submissionId: String, val text: String, val conversation: Conversation, val handoff: String = "") : Fx()
     data class Reconcile(val profile: Profile, val submissionId: String) : Fx()
     data class FetchWeather(val dayOffset: Int) : Fx()
     data class SaveProfile(val profile: Profile) : Fx()
@@ -49,6 +49,8 @@ class Conductor(
     private var awaiting: Pair<String, Long>? = null // submission id → ask start
     private var weatherAt = 0L
     private val heldWhileThinking = ArrayList<String>()
+    private val completed = ArrayDeque<Pair<String, String>>()
+    private var recentHistoryTarget: String? = null
     private var hinted = false // the send-word hint is spoken once per wake
 
     fun draft(): String? = current?.let { book.draft(it.id) }
@@ -82,6 +84,7 @@ class Conductor(
                 if (called != null && called.id != p.id) current = called
                 val p = current!!
                 if (!book.wake(p.id, verified = true, resume = false)) return toSleep(Fx.Log("session store unavailable"))
+                clearHandoff()
                 phase = Phase.LISTENING; lastActivity = clock(); hinted = false
                 val fx = mutableListOf<Fx>(Fx.Listen(true), Fx.Log("awake: ${p.display}"))
                 if (v.seed.isBlank()) fx += Fx.Say(Phrases.wakeAck(p), p.voice) else fx += utterance(v.seed)
@@ -149,8 +152,16 @@ class Conductor(
 
     fun brainReply(id: String, text: String, conversationId: String?): List<Fx> {
         val p = ownerOf(id) ?: return listOf(Fx.Log("reply for unknown submission $id"))
+        val submission = book.pending(p.id) ?: return emptyList()
         if (!book.accepted(p.id, id, conversationId)) return listOf(Fx.Log("reply not accepted by book ($id)"))
-        awaiting?.let { (_, at) -> eta.record("brain:${p.brain}", clock() - at) }
+        val activeAsk = awaiting?.takeIf { it.first == id }
+        if (activeAsk == null) return if (phase == Phase.SLEEPING) listOf(Fx.Say(text, p.voice)) else emptyList()
+        eta.record("brain:${p.brain}", clock() - activeAsk.second)
+        if (phase == Phase.THINKING && current?.id == p.id) {
+            completed.addLast(submission.text.take(MAX_USER_CHARS) to text.take(MAX_ASSISTANT_CHARS))
+            while (completed.size > MAX_EXCHANGES) completed.removeFirst()
+            if (submission.handoff.isNotEmpty()) recentHistoryTarget = null
+        }
         return afterAnswer(p, listOf(Fx.ThinkLoop(false), Fx.Say(text, p.voice)))
     }
 
@@ -204,7 +215,8 @@ class Conductor(
             Availability.OFFLINE -> return listOf(Fx.Say(Phrases.brainOffline(p.voice), p.voice))
             Availability.UP -> Unit
         }
-        val sub = book.authorize(p.id, explicit = true, trustedSpeaker = true, echo = false)
+        val history = if (recentHistoryTarget == p.id) renderHistory() else ""
+        val sub = book.authorize(p.id, explicit = true, trustedSpeaker = true, echo = false, handoff = history)
             ?: return listOf(Fx.Say(Phrases.nothingToSend(p.voice), p.voice))
         val inFlight = book.beginDispatch(p.id, sub.id) ?: return listOf(Fx.Log("dispatch refused for ${sub.id}"))
         phase = Phase.THINKING; awaiting = inFlight.id to clock()
@@ -212,7 +224,7 @@ class Conductor(
         val secs = eta.announceSec("brain:${p.brain}")
         fx += Fx.Say(if (secs != null) Phrases.sent(p.voice) + " " + Phrases.eta(p.voice, secs) else Phrases.sent(p.voice), p.voice)
         fx += Fx.ThinkLoop(true)
-        fx += Fx.Ask(p, inFlight.id, inFlight.text, inFlight.conversation)
+        fx += Fx.Ask(p, inFlight.id, inFlight.text, inFlight.conversation, inFlight.handoff)
         return fx
     }
 
@@ -226,7 +238,38 @@ class Conductor(
         current = next; hinted = false
         if (!book.wake(next.id, verified = true, resume = false)) return listOf(Fx.Log("session store unavailable"))
         if (phase == Phase.CONFIRMING) phase = Phase.LISTENING
-        return listOf(Fx.Play(Earcon.WAKE), Fx.Say(Phrases.switched(next), next.voice), Fx.Log("switched ${from.id} → ${next.id}"))
+        // Only existing, wired bridge profiles can share bridge-bound history. Never generalize
+        // this to a future phone-local brain without a separate local-to-remote privacy policy.
+        recentHistoryTarget = next.id.takeIf { completed.isNotEmpty() && from.brain in BRIDGE_BRAINS &&
+            next.brain in BRIDGE_BRAINS && brain(next.brain) == Availability.UP && book.pending(next.id) == null }
+        val ack = if (recentHistoryTarget == next.id) Phrases.switchedWithHistory(next) else Phrases.switched(next)
+        return listOf(Fx.Play(Earcon.WAKE), Fx.Say(ack, next.voice), Fx.Log("switched ${from.id} → ${next.id}"))
+    }
+
+    private fun clearHandoff() {
+        completed.clear()
+        recentHistoryTarget = null
+    }
+
+    private fun renderHistory(): String {
+        fun quote(s: String) = buildString {
+            append(34.toChar())
+            for (ch in s) when (ch.code) {
+                34, 92 -> { append(92.toChar()); append(ch) }
+                10, 13 -> { append(92.toChar()); append(if (ch.code == 10) 'n' else 'r') }
+                else -> append(ch)
+            }
+            append(34.toChar())
+        }
+        val selected = ArrayDeque<String>()
+        var length = 0
+        for ((user, assistant) in completed.reversed()) {
+            val pair = "User: " + quote(user) + "\nAssistant: " + quote(assistant)
+            if (length + pair.length + 1 > SessionBook.MAX_HANDOFF) break
+            selected.addFirst(pair)
+            length += pair.length + 1
+        }
+        return selected.joinToString("\n")
     }
 
     private fun setting(p: Profile, c: SettingChange): List<Fx> {
@@ -276,11 +319,17 @@ class Conductor(
     private fun toSleep(vararg extra: Fx): List<Fx> {
         val wasAwake = phase != Phase.SLEEPING
         book.sleep(); phase = Phase.SLEEPING // an in-flight answer is still spoken when it lands
+        clearHandoff()
+        heldWhileThinking.clear()
         confirmFrom = null
         return (if (wasAwake) listOf(Fx.Play(Earcon.SLEEP), Fx.Listen(false)) else emptyList()) + extra
     }
 
     companion object {
+        private val BRIDGE_BRAINS = setOf(Brain.CLAUDE_MAC, Brain.GPT_MAC)
+        private const val MAX_EXCHANGES = 3
+        private const val MAX_USER_CHARS = 600
+        private const val MAX_ASSISTANT_CHARS = 300
         const val VERIFY_TIMEOUT_MS = 9_000L // 3 s window + on-device confirmer (~2–4 s on an S10-class phone)
         const val CONFIRM_TIMEOUT_MS = 6_000L
         const val IDLE_SLEEP_MS = 30_000L

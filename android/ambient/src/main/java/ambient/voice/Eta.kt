@@ -53,6 +53,8 @@ object Phrases {
     fun sent(v: Voice) = if (en(v)) "Sending." else "보낼게요."
     fun eta(v: Voice, s: Int) = if (en(v)) "About $s seconds." else "예상 ${s}초."
     fun switched(p: Profile) = if (en(p.voice)) "${p.display} here." else "${p.display}예요."
+    fun switchedWithHistory(p: Profile) = if (en(p.voice)) "${p.display} here. Your next send includes recent chat."
+        else "${p.display}예요. 다음 메시지를 전송하면 최근 대화도 함께 보내요."
     fun noted(v: Voice, brainUp: Boolean) = if (en(v)) (if (brainUp) "Noted. Say the send word to send it." else "Noted. The Mac isn't connected yet, so I can't answer.")
         else (if (brainUp) "적었어요. 보내려면 메시지 전송이라고 해주세요." else "적었어요. 맥이 아직 연결 안 돼서 대답은 못 해요.")
     fun nothingToSend(v: Voice) = if (en(v)) "There's nothing to send yet." else "보낼 내용이 아직 없어요."
