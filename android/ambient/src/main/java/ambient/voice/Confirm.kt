@@ -14,9 +14,54 @@ interface Confirmer {
  */
 object WhisperRun {
     const val THREADS = 4
+    /**
+     * Floor 512 (≈10 s): at 256 Whisper looped on short commands ("메시지 잔송. 메시지 잔송.") and wrote the name
+     * prompt into noise ("플레스, 클로드, 지피티, 메타."); 512–1024 were clean on the same clips (2026-12-03).
+     */
     fun audioCtx(samples: Int): Int {
         val pos = (samples * 50L + 15_999) / 16_000 + 64
-        return (((pos + 63) / 64) * 64).toInt().coerceIn(256, 1500)
+        return (((pos + 63) / 64) * 64).toInt().coerceIn(512, 1500)
+    }
+    /** Upper bound on decoded tokens: Korean speech stays well under 12 tokens/s; a loop hits the cap and stops. */
+    fun maxTokens(samples: Int): Int = (samples * 12L / 16_000 + 24).toInt().coerceAtMost(224)
+
+    private val names = "(?:자비스|재비스|클로드|지피티|쥐피티|메타)"
+    private val promptLeak = Regex("$names(?:\\s*,\\s*$names){2,}[.,]?")
+    private val bracketed = Regex("[\\[(（【♪][^\\])）】♪]*[\\])）】♪]")
+    private val strayBracket = Regex("[\\[\\]()（）【】♪]")
+    private val edgePunct = Regex("^[\\s.,?!·…]+|[\\s,·…]+$")
+
+    /**
+     * What Whisper writes when nobody is talking or when it loops (Ji's phone, 0.2.7): "[두근]", "(댄스)", the prompt
+     * itself repeated, "알았어, 이제 그만. 알았어, 이제 그만.". Strips those so only spoken words remain.
+     */
+    fun clean(raw: String): String {
+        if (promptLeak.containsMatchIn(raw)) return "" // the prompt echoed back: nothing in this window is trustworthy
+        var t = raw.replace(bracketed, " ").replace(strayBracket, " ")
+        t = t.replace(Regex("\\s+"), " ").trim()
+        t = collapseRepeats(t)
+        return t.replace(edgePunct, "").trim()
+    }
+
+    /** "A. A. A" → "A"; "x, y, y, y" → "x, y". Compares words without punctuation. */
+    fun collapseRepeats(t: String): String {
+        val words = t.split(' ').filter { it.isNotEmpty() }
+        if (words.size < 2) return t
+        val key = words.map { it.trim('.', ',', '?', '!', '…').lowercase() }
+        for (period in 1..words.size / 2) {
+            var periodic = true
+            for (i in period until key.size) if (key[i] != key[i % period]) { periodic = false; break }
+            if (periodic) return words.take(period).joinToString(" ")
+        }
+        // a run of one word repeated 3+ times inside a longer line
+        val out = ArrayList<String>()
+        for (i in words.indices) {
+            val n = out.size
+            if (n >= 2 && key[i] == out[n - 1].trim('.', ',', '?', '!', '…').lowercase() &&
+                key[i] == out[n - 2].trim('.', ',', '?', '!', '…').lowercase()) continue
+            out += words[i]
+        }
+        return out.joinToString(" ")
     }
 }
 

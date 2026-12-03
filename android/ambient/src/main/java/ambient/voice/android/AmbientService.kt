@@ -200,9 +200,9 @@ class AmbientService : Service() {
                     val t = w.transcribe(seg)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
                     if (t.isNotEmpty() && !t.all { it == '?' || it == '.' || it == ' ' }) main.post {
                         AmbientState.update { it.copy(heard = t) }
-                        Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper ${w.lastMs}ms/${"%.1f".format(w.lastSec)}s)") // Ji agreed 2026-12-02: awake transcripts verbatim
+                        Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper ${w.lastMs}ms/${"%.1f".format(w.lastSec)}s)" + (if (w.lastRaw.trim() != t) " raw=\"${w.lastRaw.take(160)}\"" else "")) // Ji agreed 2026-12-02: awake transcripts verbatim
                         apply(conductor.utterance(t, echo = false))
-                    }
+                    } else if (w.lastRaw.isNotBlank()) main.post { Diag.event("dropped (noise/loop) raw=\"${w.lastRaw.take(160)}\"") }
                 }
             } else null
             if (!on) e.start()

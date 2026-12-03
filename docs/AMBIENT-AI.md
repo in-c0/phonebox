@@ -81,6 +81,7 @@ Bench (`android/ambient-bench`, corpus `incubation/ambient-wake/corpus.json`: 3 
 | 8 | 0.86 | 0.94 | 0 | loudness-onset trigger |
 | 9 | 0.90 | 0.94 | 0 | onset pause fix, misheard openers, dotted acronyms |
 | 10 | 0.93 | 0.96 | 0 | binary-level speed (0.2.6): encoder sized to the clip, no temperature fallback; 2.4× faster per call (5250 → 2213 ms, desktop whisper-cli, same corpus; control = old settings, `bench-full30s-control.json`). On the phone: ggml built per CPU generation (dotprod/fp16/i8mm/SVE2/SME) with the best picked at start, -O3, R8, arm64 only — APK 24.9 → 7.6 MB. Phone timings arrive in diagnostics (`whisper Nms/Ns`). |
+| 11 | 0.90 | 0.94 | 0 | dictation fixes from Ji's phone (0.2.8): audio_ctx floor 512 (256 looped and echoed the name prompt on short commands/noise), non-speech tokens suppressed, token cap, prompt-leak/loop cleaner; 1505 ms/call desktop. Phone (Z Flip7, 0.2.7): 844 ms for a 4.7 s utterance, ggml picked SVE/i8mm/dotprod. |
 
 Evidence grade: SYNTHETIC (TTS voices, mixed noise) and REPRODUCED in-session; not Ji's voice, not the S10's microphone or CPU. Whisper latency on an S10 is unmeasured (desktop ~1.3 s per call with 4 threads). Real lane: Ji Line `/ambient/report` diagnostics once Ji runs 0.2.x.
 

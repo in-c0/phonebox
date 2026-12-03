@@ -29,7 +29,7 @@ JNIEXPORT void JNICALL Java_ambient_voice_android_Whisper_nFree(JNIEnv *env, jcl
 }
 
 JNIEXPORT jstring JNICALL Java_ambient_voice_android_Whisper_nTranscribe(JNIEnv *env, jclass cls, jlong ctx, jfloatArray pcm,
-                                                                        jstring lang, jstring prompt, jint threads, jint audioCtx) {
+                                                                        jstring lang, jstring prompt, jint threads, jint audioCtx, jint maxTokens) {
     if (!ctx) return NULL;
     jsize n = (*env)->GetArrayLength(env, pcm);
     jfloat *a = (*env)->GetFloatArrayElements(env, pcm, NULL);
@@ -41,6 +41,8 @@ JNIEXPORT jstring JNICALL Java_ambient_voice_android_Whisper_nTranscribe(JNIEnv 
     p.initial_prompt = pr;
     p.audio_ctx = audioCtx;       // encoder sized to the clip instead of a padded 30 s (WhisperRun.audioCtx)
     p.temperature_inc = 0.0f;     // no re-decoding at higher temperatures; the caller retries on a wider window
+    p.max_tokens = maxTokens;     // a repetition loop stops at the cap (WhisperRun.maxTokens)
+    p.suppress_nst = true;        // no "[두근]" / "(댄스)" non-speech tokens
     int rc = whisper_full((struct whisper_context *) ctx, p, a, n);
     (*env)->ReleaseFloatArrayElements(env, pcm, a, JNI_ABORT);
     char out[2048]; out[0] = 0;
