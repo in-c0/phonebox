@@ -19,7 +19,9 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
         if (pcm.isEmpty()) return null
         val f = FloatArray(pcm.size) { pcm[it] / 32768f }
         val t0 = System.nanoTime()
-        val out = synchronized(this) { nTranscribe(ctx, f, "ko", TextVerifier.PROMPT, WhisperRun.THREADS, WhisperRun.audioCtx(pcm.size)) }?.trim()
+        val raw = synchronized(this) { nTranscribe(ctx, f, "ko", TextVerifier.PROMPT, WhisperRun.THREADS, WhisperRun.audioCtx(pcm.size), WhisperRun.maxTokens(pcm.size)) }?.trim()
+        lastRaw = raw.orEmpty()
+        val out = raw?.let { WhisperRun.clean(it) }
         lastMs = (System.nanoTime() - t0) / 1_000_000; lastSec = pcm.size / 16_000.0
         return out
     }
@@ -27,6 +29,8 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
     /** Wall time of the last transcription and the audio length it covered, for diagnostics (speed on the real phone). */
     @Volatile var lastMs = 0L; private set
     @Volatile var lastSec = 0.0; private set
+    /** Whisper's text before [WhisperRun.clean], for diagnostics when the two differ. */
+    @Volatile var lastRaw = ""; private set
 
     fun close() = nFree(ctx)
 
@@ -40,7 +44,7 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
         @JvmStatic private external fun nBackends(dir: String): String
         @JvmStatic private external fun nInit(path: String): Long
         @JvmStatic private external fun nFree(ctx: Long)
-        @JvmStatic private external fun nTranscribe(ctx: Long, pcm: FloatArray, lang: String, prompt: String, threads: Int, audioCtx: Int): String?
+        @JvmStatic private external fun nTranscribe(ctx: Long, pcm: FloatArray, lang: String, prompt: String, threads: Int, audioCtx: Int, maxTokens: Int): String?
 
         fun file(c: Context) = File(c.noBackupFilesDir, "whisper/ggml-base-q5_1.bin")
 

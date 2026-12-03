@@ -122,14 +122,14 @@ class WhisperCli(private val cli: String, private val model: String) : Confirmer
         try {
             writeWav(f, pcm)
             val args = mutableListOf(cli, "-m", model, "-l", "ko", "-nt", "-np", "-t", "${WhisperRun.THREADS}", "--prompt", TextVerifier.PROMPT, "-f", f.path)
-            if (fast) args += listOf("-ac", "${WhisperRun.audioCtx(pcm.size)}", "-nf") // same settings as the phone's JNI call
+            if (fast) args += listOf("-ac", "${WhisperRun.audioCtx(pcm.size)}", "-nf", "-sns") // same settings as the phone's JNI call
             val t0 = System.nanoTime()
             val p = ProcessBuilder(args)
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start()
             val out = p.inputStream.bufferedReader().readText()
             val ok = p.waitFor() == 0
             calls++; nanos += System.nanoTime() - t0
-            return if (ok) out.trim() else null
+            return if (ok) (if (fast) WhisperRun.clean(out.trim()) else out.trim()) else null
         } finally { f.delete() }
     }
 }

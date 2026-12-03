@@ -297,6 +297,23 @@ class ConductorTest {
         assertEquals("지피티예요.", fx.one<Fx.Say>().text)
         assertEquals("gpt", c.current!!.id); assertEquals("gpt", book.active())
         assertEquals("jarvis", c.utterance("자비스로 바꿔").let { c.current!!.id })
+        assertEquals(Cmd.Switch("gpt"), Commands.parse("지피트로 바꿔줘")) // how Whisper writes it in a male voice
+    }
+
+    /** Verbatim from Ji's phone, 0.2.7 (2026-12-03). */
+    @Test fun whisperNoiseAndLoopsAreCleaned() {
+        assertEquals("", WhisperRun.clean("[두근]"))
+        assertEquals("", WhisperRun.clean("(댄스)"))
+        assertEquals("", WhisperRun.clean("[댄스, 클로드, 지피티, 메타. [댄스, 클로드, 지피티, 메타. [댄스, 클로드, 지피"))
+        assertEquals("", WhisperRun.clean("아비스, 지피티, 지피티, 지피티, 지피티, 지피티, 지피티, 지피"))
+        assertEquals("", WhisperRun.clean("플레스, 클로드, 지피티, 메타."))
+        assertEquals("알았어, 이제 그만.", WhisperRun.clean("알았어, 이제 그만. 알았어, 이제 그만."))
+        assertEquals("메시지 전송", WhisperRun.clean("메시지 전송 메시지 전송"))
+        assertEquals("회의 11시에서 12시로 바뀌었어. 예약은 하지마.", WhisperRun.clean("회의 11시에서 12시로 바뀌었어. 예약은 하지마."))
+        assertEquals("뭐야?", WhisperRun.clean("뭐야?"))
+        assertEquals("클로드한테 물어봐", WhisperRun.clean("클로드한테 물어봐"))
+        assertEquals(Cmd.Sleep, Commands.parse("알았어, 이제 그만."))
+        assertTrue(WhisperRun.audioCtx(16_000) >= 512)
     }
 
     @Test fun explicitSwitchCarriesCompletedCorrectionsButNotTheOldDraft() {

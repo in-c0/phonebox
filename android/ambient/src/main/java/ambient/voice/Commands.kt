@@ -57,7 +57,7 @@ object Commands {
         val n = Text.words(t).size
 
         if (n <= 3 && (isAny(t, "취소", "그만", "cancel", "never mind", "nevermind", "취소해", "취소해줘", "다 지워") || t.startsWith("취소 "))) return Cmd.Cancel
-        if (n <= 4 && (has(t, "잘 자", "잘자", "들어가", "go to sleep", "goodbye") || isAny(t, "bye", "꺼져", "쉬어"))) return Cmd.Sleep
+        if (n <= 4 && (has(t, "잘 자", "잘자", "들어가", "go to sleep", "goodbye", "이제 그만", "그만해", "그만 들어") || isAny(t, "bye", "꺼져", "쉬어"))) return Cmd.Sleep
 
         if (n <= 5) {
             if (has(t, "speak in english", "english please", "영어로")) return Cmd.Setting(SettingChange.Language("en"))
@@ -72,9 +72,9 @@ object Commands {
             if (isAny(t, "아니", "아니야", "원래대로", "돌려놔", "되돌려", "no", "revert", "undo", "별로")) return Cmd.Revert
             if (isAny(t, "좋아", "응", "어", "그래", "됐어", "딱 좋아", "좋네", "ok", "okay", "good", "perfect", "yes", "yeah", "nice")) return Cmd.Confirm
         }
-        if (n <= 6 && (has(t, "바꿔", "바꾸", "switch to", "change model", "불러줘") && has(t, "모델", "다른", "자비스", "클로드", "지피티", "메타", "gpt", "claude", "jarvis", "meta", "switch"))) {
+        if (n <= 6 && (has(t, "바꿔", "바꾸", "switch to", "change model", "불러줘") && has(t, "모델", "다른", "자비스", "클로드", "지피티", "지피트", "쥐피티", "메타", "gpt", "claude", "jarvis", "meta", "switch"))) {
             val target = mapOf("자비스" to "jarvis", "jarvis" to "jarvis", "클로드" to "claude", "claude" to "claude",
-                "지피티" to "gpt", "gpt" to "gpt", "메타" to "meta", "meta" to "meta").entries.firstOrNull { t.contains(it.key) }?.value
+                "지피티" to "gpt", "지피트" to "gpt", "쥐피티" to "gpt", "gpt" to "gpt", "메타" to "meta", "meta" to "meta").entries.firstOrNull { t.contains(it.key) }?.value
             return Cmd.Switch(target)
         }
         if (currentTimeQuestion.matches(t)) return Cmd.Time
