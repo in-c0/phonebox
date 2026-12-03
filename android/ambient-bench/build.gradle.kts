@@ -24,7 +24,8 @@ tasks.register<JavaExec>("journey") {
     group = "verification"; description = "Replays user journeys through the app's own pipeline (see journey/README.md)"
     classpath = sourceSets["main"].runtimeClasspath; mainClass.set("ambient.bench.JourneyKt")
     jvmArgs("-Djna.encoding=UTF-8", "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8"); workingDir = rootProject.projectDir
-    args("ambient-bench/journey/journey.json", "ambient-bench/journey/clips", (project.findProperty("record") as String?) ?: "ambient-bench/build/journey-record.json")
+    args("ambient-bench/journey/journey.json", "ambient-bench/journey/clips", (project.findProperty("record") as String?) ?: "ambient-bench/build/journey-record.json",
+        "ambient/src/main/assets/wake-fillers.txt", (project.findProperty("tape") as String?) ?: "")
 }
 
 application {

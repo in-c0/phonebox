@@ -407,6 +407,37 @@ class TextVerifierTest {
     }
 }
 
+class TestTapeTest {
+    private fun frame(v: Int) = ShortArray(1600) { v.toShort() }
+
+    @Test fun offMeansNothingIsKept() {
+        val tapes = ArrayList<TestTape.Tape>(); val t = TestTape({ false }) { tapes += it }
+        repeat(1000) { t.feed(frame(5), 1600, awake = false, nowMs = 0) }; t.wake(0); t.close()
+        assertTrue(tapes.isEmpty())
+    }
+
+    @Test fun firstNinetySecondsThenAWakeWithPreRollUntilAsleep() {
+        val tapes = ArrayList<TestTape.Tape>(); val t = TestTape({ true }) { tapes += it }
+        repeat(900) { t.feed(frame(1), 1600, awake = false, nowMs = 1_000) }          // 90 s after start
+        assertEquals(listOf("start"), tapes.map { it.reason }); assertEquals(90 * 16000, tapes[0].pcm.size)
+        repeat(200) { t.feed(frame(2), 1600, awake = false, nowMs = 2_000) }          // 20 s asleep: nothing kept
+        assertEquals(1, tapes.size)
+        t.wake(100_000)
+        repeat(100) { t.feed(frame(3), 1600, awake = true, nowMs = 3_000) }           // 10 s awake
+        repeat(30) { t.feed(frame(4), 1600, awake = false, nowMs = 4_000) }           // asleep again: 3 s tail
+        assertEquals(2, tapes.size); assertEquals("wake", tapes[1].reason)
+        assertEquals((8 + 10 + 3) * 16000, tapes[1].pcm.size)                         // 8 s before the name is on the tape
+        assertEquals(2.toShort(), tapes[1].pcm[0]); assertEquals(92_000L, tapes[1].startedAtMs)
+    }
+
+    @Test fun aStartTapeThatIsAwakeRunsOnAndEveryTapeIsCapped() {
+        val tapes = ArrayList<TestTape.Tape>(); val t = TestTape({ true }) { tapes += it }
+        repeat(100) { t.feed(frame(1), 1600, awake = false, nowMs = 0) }; t.wake(0)
+        repeat(3000) { t.feed(frame(1), 1600, awake = true, nowMs = 0) }              // stays awake for 5 min
+        assertEquals("start+wake", tapes[0].reason); assertEquals(180 * 16000, tapes[0].pcm.size)
+    }
+}
+
 class MicWatchTest {
     private fun frame(amp: Int) = ShortArray(1600) { if (it % 2 == 0) amp.toShort() else (-amp).toShort() }
 

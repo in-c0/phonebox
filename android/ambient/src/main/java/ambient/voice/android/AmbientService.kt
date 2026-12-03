@@ -112,8 +112,13 @@ class AmbientService : Service() {
         try {
             val dir = VoskModels.ensure(this) { pct -> main.post { AmbientState.update { it.copy(model = "처음 한 번, 이름 듣기 모델 받는 중 $pct%") } } }
             val grammar = ambient.voice.WakeGrammar.json(assets.open("wake-fillers.txt").bufferedReader().readLines())
+            val prefs = getSharedPreferences("ambient-voice", MODE_PRIVATE)
+            val tape = ambient.voice.TestTape({ prefs.getBoolean("tape", false) }) { t -> net.execute {
+                val ok = Diag.postAudio(t.reason, t.startedAtMs, t.pcm)
+                Diag.event("tape ${t.reason} ${t.pcm.size / 16_000}s " + if (ok) "uploaded" else "upload failed")
+            } }
             val e = Ears(dir, grammar, { conductor.profiles }, { mouth.isSpeaking },
-                onProvisional = { p -> main.post { Diag.event("wake? ${p.id}"); apply(conductor.wake(p.id)) } },
+                onProvisional = { p -> tape.wake(); main.post { Diag.event("wake? ${p.id}"); apply(conductor.wake(p.id)) } },
                 onWindow = { p, w -> confirmIo.execute { val v = WakeVerifier.judge(w, p, whisper); main.post {
                     Diag.event((if (v is ambient.voice.Verdict.Reject) "reject: ${Diag.mask(v.reason)}" else "accept") +
                         " · " + w.words.joinToString(" ") { "${Diag.mask(it.text)}(${"%.2f".format(it.conf)}@${"%.1f".format(it.start)})" } +
@@ -125,8 +130,9 @@ class AmbientService : Service() {
                 heard = { t -> if (t.isNotBlank()) main.post { if (conductor.phase != Phase.SLEEPING) AmbientState.log("들은 것: $t") } },
                 onQuiet = { w -> confirmIo.execute {
                     val v = WakeVerifier.judgeQuiet(w, whisper)
-                    if (v is ambient.voice.Verdict.Accept) main.post { Diag.event("onset wake ${v.profileId}"); apply(conductor.wakeConfirmed(v)) }
+                    if (v is ambient.voice.Verdict.Accept) { tape.wake(); main.post { Diag.event("onset wake ${v.profileId}"); apply(conductor.wakeConfirmed(v)) } }
                 } },
+                tape = tape,
                 note = { l -> Diag.event(l) },
                 onDeaf = { why -> main.post { AmbientState.update { it.copy(model = when (why) {
                     ambient.voice.MicWatch.Reason.SILENCED_BY_SYSTEM -> "다른 앱이 마이크를 쓰는 중이라 지금은 못 들어요"

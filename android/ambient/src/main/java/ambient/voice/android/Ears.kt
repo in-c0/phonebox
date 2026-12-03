@@ -84,6 +84,8 @@ class Ears(
     private val note: (String) -> Unit = {},
     /** Why the microphone isn't reaching us right now; null when it is. */
     private val onDeaf: (ambient.voice.MicWatch.Reason?) -> Unit = {},
+    /** Test recording, when the owner switched it on (see TestTape). */
+    private val tape: ambient.voice.TestTape? = null,
 ) {
     private val model = Model(modelDir.absolutePath)
     @Volatile private var running = false
@@ -133,10 +135,11 @@ class Ears(
                 watch.feed(buf, n, silenced)
                 if (n <= 0) { Thread.sleep(100); continue }
                 val d = dictation
+                tape?.feed(buf, n, awake = d != null)
                 if (d != null) d.feed(buf, n) else stream.feed(buf, n)
             }
         } finally {
-            runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release(); vosk.close()
+            tape?.close(); runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release(); vosk.close()
         }
     }
 }

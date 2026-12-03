@@ -28,6 +28,7 @@ import java.security.MessageDigest
  */
 object Diag {
     private const val URL_REPORT = "https://ji-line.wldud5192.workers.dev/ambient/report"
+    private const val URL_AUDIO = "https://ji-line.wldud5192.workers.dev/ambient/audio"
     private val buf = ArrayList<String>()
     @Volatile private var lastFlush = 0L
 
@@ -66,6 +67,20 @@ object Diag {
             c.responseCode
         }
     }
+
+    /**
+     * Test recording upload (only when the owner switched it on): raw 16 kHz mono samples, little-endian, to a
+     * write-only route. Off the main thread. Returns whether the server took it.
+     */
+    fun postAudio(reason: String, startedAtMs: Long, pcm: ShortArray): Boolean = runCatching {
+        val q = "kind=${java.net.URLEncoder.encode(reason, "UTF-8")}&v=${BuildConfig.VERSION_NAME}&t=$startedAtMs&sec=${pcm.size / 16_000}"
+        val c = URL("$URL_AUDIO?$q").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 8_000; c.readTimeout = 60_000
+        c.setRequestProperty("Content-Type", "application/octet-stream"); c.setFixedLengthStreamingMode(pcm.size * 2)
+        val bytes = java.nio.ByteBuffer.allocate(pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply { asShortBuffer().put(pcm) }.array()
+        c.outputStream.use { it.write(bytes) }
+        c.responseCode == 200
+    }.getOrDefault(false)
 
     /** Crashes are reported before the normal crash handling runs. */
     fun installCrashHandler() {
