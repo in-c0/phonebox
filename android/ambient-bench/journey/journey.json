@@ -1,0 +1,277 @@
+{
+ "id": "ambient-android-first-utterance",
+ "goal": "Start Ambient hands-free and put a short note on screen without sending it.",
+ "levels": "Speech and room levels are the ones Ji's phone reported on 2026-12-03 (0.2.10): cuts at rms -29 to -39 dBFS, room -42 to -57 dBFS.",
+ "cases": [
+  {
+   "id": "wake-in-quiet",
+   "task": "Quiet room held near zero by the noise suppressor, then the name once.",
+   "length": 14,
+   "room": {
+    "noise_db": -55,
+    "gated_first_sec": 3
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "wake_within_sec": 4.5,
+    "awake_at_end": true
+   }
+  },
+  {
+   "id": "wake-quiet-voice",
+   "task": "The name once, said quietly from across the room (speech -36 dB over a -46 dB room).",
+   "length": 14,
+   "room": {
+    "noise_db": -46
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_m.wav",
+     "db": -36
+    }
+   ],
+   "name_ends_at": 5.5,
+   "expect": {
+    "woke": true,
+    "wake_within_sec": 4.5
+   }
+  },
+  {
+   "id": "sentence-after-answer",
+   "task": "Name, wait for the app's answer to finish, then one short sentence.",
+   "length": 18,
+   "room": {
+    "noise_db": -52
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    },
+    {
+     "at": 11.0,
+     "clip": "meeting_f.wav",
+     "db": -28
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     "회의는 열두 시야",
+     "회의는 12시야"
+    ]
+   },
+   "known": "2026-12-03 (0.2.11): short sentence after the app's answer comes out as \"왜 이는 12시야?\"; the wake-name prompt in dictation. Passes with an empty prompt, which breaks music-alone."
+  },
+  {
+   "id": "sentence-in-one-breath",
+   "task": "Name and sentence in one breath: '클로드, 회의는 열두 시야.'",
+   "length": 16,
+   "room": {
+    "noise_db": -52
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_then_f.wav",
+     "db": -27
+    }
+   ],
+   "name_ends_at": 5.6,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     "회의는 열두 시야",
+     "회의는 12시야"
+    ]
+   }
+  },
+  {
+   "id": "sentence-while-app-answers",
+   "task": "Name, then the sentence as soon as the app reacts, while it is still saying '네?'.",
+   "length": 18,
+   "room": {
+    "noise_db": -52
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    },
+    {
+     "at": 8.9,
+     "clip": "meeting_f.wav",
+     "db": -28
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     "회의는 열두 시야",
+     "회의는 12시야"
+    ]
+   },
+   "known": "2026-12-03 (0.2.11): speech that starts while the app says \"네?\" is cut off (\"도새냐?\"); audio during our own voice is dropped by design."
+  },
+  {
+   "id": "short-speech-over-music",
+   "task": "Awake, non-vocal music at background level, one short sentence over it.",
+   "length": 22,
+   "room": {
+    "noise_db": -52
+   },
+   "music": {
+    "from": 10.0,
+    "to": 21.0,
+    "db": -40
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    },
+    {
+     "at": 13.5,
+     "clip": "meeting_f.wav",
+     "db": -28
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     "회의는 열두 시야",
+     "회의는 12시야"
+    ]
+   }
+  },
+  {
+   "id": "music-alone",
+   "task": "Awake, the same music for 16 s, nobody speaks.",
+   "length": 28,
+   "room": {
+    "noise_db": -52
+   },
+   "music": {
+    "from": 10.0,
+    "to": 26.0,
+    "db": -35
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     ""
+    ]
+   }
+  },
+  {
+   "id": "room-noise-after-gate",
+   "task": "0.2.9 on Ji's phone: silence gated near zero, ordinary room noise comes back, then a sentence.",
+   "length": 24,
+   "room": {
+    "noise_db": -48,
+    "gated_first_sec": 9.5
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    },
+    {
+     "at": 15.0,
+     "clip": "why_f.wav",
+     "db": -30
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     "이거 왜 이렇게 안 돼"
+    ],
+    "awake_at_end": true
+   }
+  },
+  {
+   "id": "quiet-voice-sentence",
+   "task": "Awake, a sentence said quietly (speech -36 dB over a -46 dB room).",
+   "length": 18,
+   "room": {
+    "noise_db": -46
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    },
+    {
+     "at": 11.0,
+     "clip": "meeting_m.wav",
+     "db": -36
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     "회의는 열두 시야",
+     "회의는 12시야"
+    ]
+   },
+   "known": "2026-12-03 (0.2.11): a quiet sentence (-36 dB over a -46 dB room) is misheard (\"해이는 12시야\")."
+  },
+  {
+   "id": "sentence-after-25s-pause",
+   "task": "Awake, 25 s of thinking, then the sentence (must not have fallen asleep).",
+   "length": 40,
+   "room": {
+    "noise_db": -52
+   },
+   "events": [
+    {
+     "at": 5.0,
+     "clip": "name_f.wav",
+     "db": -27
+    },
+    {
+     "at": 33.0,
+     "clip": "meeting_f.wav",
+     "db": -28
+    }
+   ],
+   "name_ends_at": 5.58,
+   "expect": {
+    "woke": true,
+    "transcript_any": [
+     "회의는 열두 시야",
+     "회의는 12시야"
+    ]
+   },
+   "known": "2026-12-03 (0.2.11): the prompt is echoed back and the whole line is dropped; same cause as sentence-after-answer."
+  }
+ ]
+}

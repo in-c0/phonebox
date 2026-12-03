@@ -32,7 +32,7 @@ class Whisper private constructor(private val ctx: Long, private val vad: Long) 
         if (pcm.isEmpty()) return null
         val f = FloatArray(pcm.size) { pcm[it] / 32768f }
         val t0 = System.nanoTime()
-        val raw = synchronized(this) { nTranscribe(ctx, f, "ko", TextVerifier.PROMPT, WhisperRun.THREADS, WhisperRun.audioCtx(pcm.size), WhisperRun.maxTokens(pcm.size), suppressNst) }?.trim()
+        val raw = synchronized(this) { nTranscribe(ctx, f, "ko", if (suppressNst) TextVerifier.PROMPT else WhisperRun.DICTATION_PROMPT, WhisperRun.THREADS, WhisperRun.audioCtx(pcm.size), WhisperRun.maxTokens(pcm.size), suppressNst) }?.trim()
         lastRaw = raw.orEmpty()
         val out = raw?.let { WhisperRun.clean(it) }
         lastMs = (System.nanoTime() - t0) / 1_000_000; lastSec = pcm.size / 16_000.0
