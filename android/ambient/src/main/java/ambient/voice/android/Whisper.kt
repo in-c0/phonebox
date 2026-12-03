@@ -15,11 +15,11 @@ import java.security.MessageDigest
  * checked by sha256. If it can't load, the spotter alone decides (stage-1 behaviour).
  */
 class Whisper private constructor(private val ctx: Long, private val vad: Long) : Confirmer {
-    /** Seconds of speech Silero hears in [pcm]; -1 when the VAD model isn't available (then nothing is skipped). */
-    fun speechSec(pcm: ShortArray): Float {
-        if (vad == 0L || pcm.isEmpty()) return -1f
+    /** Silero's speech probability per frame over [pcm]; null when the VAD model isn't available (then nothing is trimmed). */
+    fun vadProbs(pcm: ShortArray): FloatArray? {
+        if (vad == 0L || pcm.isEmpty()) return null
         val f = FloatArray(pcm.size) { pcm[it] / 32768f }
-        return synchronized(this) { nVadSpeech(vad, f) }
+        return synchronized(this) { nVadProbs(vad, f) }
     }
 
     /** Wake confirmation (bench-measured settings). */
@@ -58,7 +58,7 @@ class Whisper private constructor(private val ctx: Long, private val vad: Long) 
         var cpu: String = ""; private set
         @JvmStatic private external fun nBackends(dir: String): String
         @JvmStatic private external fun nVadInit(path: String): Long
-        @JvmStatic private external fun nVadSpeech(vctx: Long, pcm: FloatArray): Float
+        @JvmStatic private external fun nVadProbs(vctx: Long, pcm: FloatArray): FloatArray?
         @JvmStatic private external fun nInit(path: String): Long
         @JvmStatic private external fun nFree(ctx: Long)
         @JvmStatic private external fun nTranscribe(ctx: Long, pcm: FloatArray, lang: String, prompt: String, threads: Int, audioCtx: Int, maxTokens: Int, suppressNst: Boolean): String?
@@ -76,7 +76,7 @@ class Whisper private constructor(private val ctx: Long, private val vad: Long) 
             if (!verified) runCatching { stamp.writeText("${f.length()}:${f.lastModified()}") }
             cpu = nBackends(c.applicationInfo.nativeLibraryDir)
             val h = nInit(f.absolutePath)
-            // VAD (0.9 MB): optional; without it dictation just isn't pre-filtered.
+            // VAD (0.9 MB): optional; without it dictation just isn't trimmed to speech.
             val vf = File(f.parentFile, "ggml-silero-v6.2.0.bin")
             val vad = runCatching {
                 if (!vf.exists() || sha(vf) != VAD_SHA256) fetch(URL_VAD, VAD_SHA256, vf) {}

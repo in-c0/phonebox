@@ -25,6 +25,12 @@ import androidx.annotation.RequiresApi
 import java.util.Calendar
 import java.util.concurrent.Executors
 
+/** Loudness of a cut in dBFS, for diagnostics. */
+object Levels {
+    fun rmsDb(a: ShortArray): Double { var s = 0.0; for (v in a) { val x = v / 32768.0; s += x * x }; return 10 * Math.log10(s / maxOf(a.size, 1) + 1e-12) }
+    fun peakDb(a: ShortArray): Double { var m = 0; for (v in a) m = maxOf(m, Math.abs(v.toInt())); return 20 * Math.log10(m / 32768.0 + 1e-6) }
+}
+
 /** What the screen shows; written on the main thread by the service. */
 object AmbientState {
     data class Snapshot(
@@ -196,21 +202,27 @@ class AmbientService : Service() {
         val e = ears; val w = whisper
         if (e != null && w != null) {
             // Whisper dictation on the phone: the mic never changes hands, no system recogniser, no language packs
-            e.dictation = if (on) ambient.voice.Segmenter(selfSpeaking = { mouth.isSpeaking }) { seg ->
+            var seg0: ambient.voice.Segmenter? = null
+            val drop: (String) -> Unit = { why -> main.post { Diag.event("dropped: $why") } }
+            seg0 = if (on) ambient.voice.Segmenter(selfSpeaking = { mouth.isSpeaking }, onDrop = drop) { seg ->
+                val room = seg0?.roomDb ?: Double.NaN
                 confirmIo.execute {
-                    val sp = w.speechSec(seg); val dur = seg.size / 16_000.0
-                    if (!WhisperRun.isSpeech(sp, dur)) {
-                        main.post { Diag.event("skipped (no speech: ${"%.2f".format(sp)}s of ${"%.1f".format(dur)}s)") }
-                        return@execute
-                    }
-                    val t = w.dictate(seg)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
+                    val dur = seg.size / 16_000.0
+                    val probs = w.vadProbs(seg)
+                    val speech = if (probs == null) seg else ambient.voice.SpeechSpans.trim(seg, probs)
+                    // numbers only (no audio, no words): how loud the cut was against the room, and how much of it was speech
+                    val levels = "cut ${"%.1f".format(dur)}s rms ${"%.0f".format(Levels.rmsDb(seg))} peak ${"%.0f".format(Levels.peakDb(seg))} room ${"%.0f".format(room)} dB" +
+                        (if (probs != null) " · speech ${"%.2f".format(ambient.voice.SpeechSpans.speechSec(probs, seg.size))}s" else " · no VAD")
+                    if (speech == null) { main.post { Diag.event("skipped (no speech) · $levels") }; return@execute }
+                    val t = w.dictate(speech)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
                     if (t.isNotEmpty() && !t.all { it == '?' || it == '.' || it == ' ' }) main.post {
                         AmbientState.update { it.copy(heard = t) }
-                        Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper ${w.lastMs}ms/${"%.1f".format(w.lastSec)}s)" + (if (w.lastRaw.trim() != t) " raw=\"${w.lastRaw.take(160)}\"" else "")) // Ji agreed 2026-12-02: awake transcripts verbatim
+                        Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper ${w.lastMs}ms/${"%.1f".format(w.lastSec)}s · $levels)" + (if (w.lastRaw.trim() != t) " raw=\"${w.lastRaw.take(160)}\"" else "")) // Ji agreed 2026-12-02: awake transcripts verbatim
                         apply(conductor.utterance(t, echo = false))
-                    } else if (w.lastRaw.isNotBlank()) main.post { Diag.event("dropped (noise/loop) raw=\"${w.lastRaw.take(160)}\"") }
+                    } else main.post { Diag.event("dropped (noise/loop) raw=\"${w.lastRaw.take(160)}\" · $levels") }
                 }
             } else null
+            e.dictation = seg0
             if (!on) e.start()
             return
         }

@@ -12,6 +12,57 @@ interface Confirmer {
  * on padding. [audioCtx] cuts the encoder to the clip (50 positions per second plus a margin) — the biggest
  * single speed-up. No temperature fallback: a failed decode is retried on the wider window instead.
  */
+/**
+ * Keeps the spoken part of a loudness cut. Input: Silero VAD's speech probability per frame over the whole cut.
+ * Before 0.2.10 a cut was judged as a whole (speech ≥ 15 % of its length), so Ji's sentence inside 4.6 s of room
+ * noise (0.67 s of speech) was thrown away, and a noise-only cut that slipped through made Whisper write
+ * "아이콘, 아이콘, …". Now Whisper only ever gets speech, with a little air around it.
+ */
+object SpeechSpans {
+    const val THRESHOLD = 0.5f
+    /** Total speech needed before anything is transcribed ("뭐야?" measured 0.4 s). */
+    const val MIN_SPEECH_SEC = 0.25
+    const val PAD_SEC = 0.25
+    /** Pauses up to this long stay inside one span, so a sentence isn't chopped at a breath. */
+    const val JOIN_SEC = 0.6
+
+    /** Seconds of speech in the cut. */
+    fun speechSec(probs: FloatArray, samples: Int, rate: Int = 16_000): Double =
+        if (probs.isEmpty()) 0.0 else probs.count { it > THRESHOLD } * (samples.toDouble() / probs.size) / rate
+
+    /** Sample ranges to keep, padded and joined; empty when there is too little speech. */
+    fun spans(probs: FloatArray, samples: Int, rate: Int = 16_000): List<IntRange> {
+        if (probs.isEmpty() || speechSec(probs, samples, rate) < MIN_SPEECH_SEC) return emptyList()
+        val per = samples.toDouble() / probs.size
+        val raw = ArrayList<IntArray>()
+        var i = 0
+        while (i < probs.size) {
+            if (probs[i] > THRESHOLD) { var j = i; while (j + 1 < probs.size && probs[j + 1] > THRESHOLD) j++; raw += intArrayOf((i * per).toInt(), ((j + 1) * per).toInt()); i = j + 1 } else i++
+        }
+        val pad = (PAD_SEC * rate).toInt(); val join = (JOIN_SEC * rate).toInt()
+        val out = ArrayList<IntArray>()
+        for (r in raw) {
+            val a = (r[0] - pad).coerceAtLeast(0); val b = (r[1] + pad).coerceAtMost(samples)
+            if (out.isNotEmpty() && a - out.last()[1] <= join) out.last()[1] = maxOf(out.last()[1], b) else out += intArrayOf(a, b)
+        }
+        return out.map { it[0] until it[1] }
+    }
+
+    /** The cut with everything outside [spans] removed; null when there is too little speech to transcribe. */
+    fun trim(pcm: ShortArray, probs: FloatArray, rate: Int = 16_000): ShortArray? {
+        val keep = spans(probs, pcm.size, rate)
+        if (keep.isEmpty()) return null
+        val gap = ShortArray(rate / 5) // 0.2 s of silence where room noise was cut out between two spans
+        var n = 0
+        val parts = ArrayList<ShortArray>()
+        keep.forEachIndexed { k, r -> if (k > 0) parts += gap; parts += pcm.copyOfRange(r.first, r.last + 1) }
+        parts.forEach { n += it.size }
+        val res = ShortArray(n); var o = 0
+        parts.forEach { System.arraycopy(it, 0, res, o, it.size); o += it.size }
+        return res
+    }
+}
+
 object WhisperRun {
     const val THREADS = 4
     /**
@@ -22,13 +73,6 @@ object WhisperRun {
         val pos = (samples * 50L + 15_999) / 16_000 + 64
         return (((pos + 63) / 64) * 64).toInt().coerceIn(512, 1500)
     }
-    /**
-     * Dictation gate on Silero VAD seconds-of-speech (desktop, 2026-12-03): short commands 1.0–1.5 s of 2–3 s,
-     * "뭐야?" 0.4 s of 1.9 s; pink noise 0.0; a synthetic music loop 0.8 s of 6 s. Real speech passes either test.
-     */
-    fun isSpeech(speechSec: Float, durSec: Double): Boolean =
-        speechSec < 0f || (speechSec >= 0.3f && (speechSec >= 1.5f || speechSec / durSec >= 0.15))
-
     /** Upper bound on decoded tokens: Korean speech stays well under 12 tokens/s; a loop hits the cap and stops. */
     fun maxTokens(samples: Int): Int = (samples * 12L / 16_000 + 24).toInt().coerceAtMost(224)
 
