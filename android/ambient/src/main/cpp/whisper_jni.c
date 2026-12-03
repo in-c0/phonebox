@@ -57,7 +57,7 @@ JNIEXPORT jstring JNICALL Java_ambient_voice_android_Whisper_nTranscribe(JNIEnv 
     return rc == 0 ? (*env)->NewStringUTF(env, out) : NULL;
 }
 
-// Silero VAD (ggml-silero-v6.2.0): seconds of speech in a clip, so dictation skips music/TV-only segments before Whisper.
+// Silero VAD (ggml-silero-v6.2.0): finds the spoken part of a dictation cut before Whisper sees it.
 JNIEXPORT jlong JNICALL Java_ambient_voice_android_Whisper_nVadInit(JNIEnv *env, jclass cls, jstring path) {
     const char *p = (*env)->GetStringUTFChars(env, path, NULL);
     struct whisper_vad_context_params cp = whisper_vad_default_context_params();
@@ -67,17 +67,18 @@ JNIEXPORT jlong JNICALL Java_ambient_voice_android_Whisper_nVadInit(JNIEnv *env,
     return (jlong) v;
 }
 
-JNIEXPORT jfloat JNICALL Java_ambient_voice_android_Whisper_nVadSpeech(JNIEnv *env, jclass cls, jlong vctx, jfloatArray pcm) {
-    if (!vctx) return -1.0f;
+// Speech probability per VAD frame over the clip (NULL on failure). The caller keeps the spoken part (SpeechSpans).
+JNIEXPORT jfloatArray JNICALL Java_ambient_voice_android_Whisper_nVadProbs(JNIEnv *env, jclass cls, jlong vctx, jfloatArray pcm) {
+    if (!vctx) return NULL;
     jsize n = (*env)->GetArrayLength(env, pcm);
     jfloat *a = (*env)->GetFloatArrayElements(env, pcm, NULL);
     struct whisper_vad_context *v = (struct whisper_vad_context *) vctx;
-    float sec = -1.0f;
+    jfloatArray out = NULL;
     if (whisper_vad_detect_speech(v, a, n)) {
-        int np = whisper_vad_n_probs(v); float *pr = whisper_vad_probs(v); int c = 0;
-        for (int i = 0; i < np; i++) if (pr[i] > 0.5f) c++;
-        sec = np > 0 ? c * (n / 16000.0f) / np : 0.0f;
+        int np = whisper_vad_n_probs(v); float *pr = whisper_vad_probs(v);
+        out = (*env)->NewFloatArray(env, np);
+        if (out && np > 0) (*env)->SetFloatArrayRegion(env, out, 0, np, pr);
     }
     (*env)->ReleaseFloatArrayElements(env, pcm, a, JNI_ABORT);
-    return sec;
+    return out;
 }

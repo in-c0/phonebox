@@ -320,10 +320,6 @@ class ConductorTest {
         assertEquals("", WhisperRun.clean("클로드, 기업, 기업, 기업, 기업, 기업."))
         assertEquals("뭐야, 왜 이래?", WhisperRun.clean("뭐야, 왜 이래?"))
         assertEquals("응 응 알았어", WhisperRun.clean("응 응 알았어"))
-        // VAD gate, numbers from the desktop run
-        assertTrue(WhisperRun.isSpeech(0.41f, 1.9)); assertTrue(WhisperRun.isSpeech(1.2f, 2.7))
-        assertFalse(WhisperRun.isSpeech(0.8f, 6.0)); assertFalse(WhisperRun.isSpeech(0.0f, 3.0))
-        assertTrue(WhisperRun.isSpeech(-1f, 3.0)) // no VAD model → don't skip
     }
 
     @Test fun explicitSwitchCarriesCompletedCorrectionsButNotTheOldDraft() {
@@ -411,6 +407,34 @@ class TextVerifierTest {
     }
 }
 
+class SpeechSpansTest {
+    /** 32 ms frames, speech between the given seconds. */
+    private fun probs(sec: Double, vararg speech: Pair<Double, Double>) =
+        FloatArray((sec / 0.032).toInt()) { i -> val t = i * 0.032; if (speech.any { t >= it.first && t < it.second }) 0.9f else 0.02f }
+    private fun pcm(sec: Double) = ShortArray((16000 * sec).toInt()) { (it % 100).toShort() }
+
+    @Test fun keepsASentenceInsideRoomNoise() {
+        // Ji's phone, 0.2.9: "skipped (no speech: 0.67s of 4.6s)" — her sentence, thrown away by the whole-cut ratio
+        val out = SpeechSpans.trim(pcm(4.6), probs(4.6, 2.0 to 2.67))
+        assertNotNull(out)
+        assertTrue(out!!.size / 16000.0 in 1.0..1.3) // 0.67 s + 0.25 s air on each side
+    }
+
+    @Test fun noiseOnlyCutIsSkipped() {
+        assertNull(SpeechSpans.trim(pcm(5.5), probs(5.5)))
+        assertNull(SpeechSpans.trim(pcm(3.0), probs(3.0, 1.0 to 1.1))) // a 0.1 s blip is not speech
+        assertNull(SpeechSpans.trim(pcm(3.0), FloatArray(0)))
+    }
+
+    @Test fun breathStaysInsideLongNoiseIsCut() {
+        assertEquals(1, SpeechSpans.spans(probs(4.0, 0.5 to 1.5, 1.9 to 3.0), 64000).size)   // 0.4 s pause: one span
+        val two = SpeechSpans.spans(probs(8.0, 0.5 to 1.5, 5.0 to 6.0), 128000)
+        assertEquals(2, two.size)                                                           // 3.5 s of room noise removed
+        assertTrue(SpeechSpans.trim(pcm(8.0), probs(8.0, 0.5 to 1.5, 5.0 to 6.0))!!.size / 16000.0 in 3.0..3.4)
+        assertEquals(1.0, SpeechSpans.speechSec(probs(8.0, 0.5 to 1.5), 128000), 0.05)
+    }
+}
+
 class SegmenterTest {
     private fun tone(sec: Double, amp: Double) = ShortArray((16000 * sec).toInt()) { i -> (Math.sin(i * 0.2) * amp * 32767).toInt().toShort() }
     private fun feedAll(s: Segmenter, a: ShortArray) { var i = 0; while (i < a.size) { val n = minOf(1600, a.size - i); s.feed(a.copyOfRange(i, i + n), n); i += n } }
@@ -421,6 +445,27 @@ class SegmenterTest {
         feedAll(s, tone(1.0, 0.005)); feedAll(s, tone(1.2, 0.3)); feedAll(s, tone(1.5, 0.005))
         assertEquals(1, out.size)
         assertTrue(out[0].size / 16000.0 in 1.2..2.5)
+    }
+
+    @Test fun steadyRoomNoiseAfterGatedSilenceIsNotEndlessSpeech() {
+        // Ji's phone, 0.2.8: a noise suppressor gates a quiet room to almost nothing, the room estimate followed it down,
+        // and ordinary room noise then ran cut after cut to MAX_SEC ("whisper …/15.0s"). With a floor and an estimate
+        // that keeps moving inside a cut, the noise becomes the room once and a sentence after it is cut on its own.
+        val out = ArrayList<ShortArray>()
+        val s = Segmenter(selfSpeaking = { false }) { out += it }
+        feedAll(s, tone(2.0, 0.00002)); feedAll(s, tone(40.0, 0.006))
+        assertTrue("noise cuts: ${out.map { it.size / 16000.0 }}", out.size <= 1 && out.all { it.size / 16000.0 < 11.0 })
+        val before = out.size
+        feedAll(s, tone(1.2, 0.3)); feedAll(s, tone(1.5, 0.006))
+        assertEquals(before + 1, out.size)
+        assertTrue(out.last().size / 16000.0 in 1.2..2.6)
+    }
+
+    @Test fun saysWhyACutWasDropped() {
+        var speaking = false; val why = ArrayList<String>()
+        val s = Segmenter(selfSpeaking = { speaking }, onDrop = { why += it }) { }
+        feedAll(s, tone(1.0, 0.005)); feedAll(s, tone(0.5, 0.3)); speaking = true; feedAll(s, tone(0.5, 0.3)); speaking = false; feedAll(s, tone(1.5, 0.005))
+        assertEquals(1, why.size) // our own voice started inside the cut: dropped, and the diagnostics say so
     }
 
     @Test fun dropsWhatWasHeardWhileSpeaking() {

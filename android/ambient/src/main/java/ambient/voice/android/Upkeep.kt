@@ -91,8 +91,19 @@ object Updater {
 
     fun canInstall(ctx: Context) = Build.VERSION.SDK_INT >= 26 && ctx.packageManager.canRequestPackageInstalls()
 
-    /** Blocking. Returns a human line for the log, or null when nothing changed. */
+    /** Version code an install session was last started for, and when. One session per version at a time. */
+    private var tried = 0
+    private var triedAt = 0L
+    private const val RETRY_MS = 30 * 60_000L
+
+    /**
+     * Blocking. Returns a human line for the log, or null when nothing changed.
+     * Synchronized, and one install session per version per 30 min: the screen checks on every resume and the install
+     * dialog itself pauses and resumes the screen, so 0.2.8 → 0.2.9 started five sessions in eight seconds on Ji's
+     * phone and Android aborted four of them.
+     */
     @RequiresApi(26)
+    @Synchronized
     fun check(ctx: Context): String? {
         val c = URL("$BASE/latest").openConnection() as HttpURLConnection
         c.connectTimeout = 10_000; c.readTimeout = 20_000
@@ -101,10 +112,12 @@ object Updater {
         val sha = m.optString("sha256").lowercase()
         if (code <= BuildConfig.VERSION_CODE || sha.length != 64) return null
         if (!canInstall(ctx)) return "업데이트($code) 있음 — 자동 설치 허용이 꺼져 있어요"
+        if (tried == code && System.currentTimeMillis() - triedAt < RETRY_MS) return null
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val apk = File(dir, "Ambient-$code.apk")
         if (!apk.exists() || sha256(apk) != sha) download("$BASE/apk", apk)
         if (sha256(apk) != sha) { apk.delete(); return "업데이트($code) 해시 불일치 — 설치 안 함" }
+        tried = code; triedAt = System.currentTimeMillis()
         install(ctx, apk)
         return "업데이트($code) 설치 시작"
     }
@@ -131,7 +144,9 @@ object Updater {
     private fun install(ctx: Context, apk: File) {
         val pi = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(ctx.packageName)
         if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        if (Build.VERSION.SDK_INT >= 34) params.setRequestUpdateOwnership(true) // Ambient, not the first installer, owns its updates
         val id = pi.createSession(params)
         pi.openSession(id).use { s ->
             apk.inputStream().use { input -> s.openWrite("ambient", 0, apk.length()).use { out -> input.copyTo(out); s.fsync(out) } }

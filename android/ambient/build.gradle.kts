@@ -20,8 +20,8 @@ android {
         applicationId = "net.oxog.phonebox.ambient"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.2.9"
+        versionCode = 15
+        versionName = "0.2.10"
         externalNativeBuild { cmake {
             // -O3 instead of AGP's RelWithDebInfo (-O2), one shared libc++ for ggml's per-CPU libraries,
             // 16 KB-page-aligned ELF (Android 15+ devices).
