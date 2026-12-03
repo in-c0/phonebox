@@ -105,7 +105,11 @@ export function createBridge(opts = {}) {
       if (typeof b.id !== 'string' || !b.id || b.id.length > 128 || typeof b.text !== 'string' || !b.text.trim()) return send(400, { state: 'rejected', error: 'bad request' });
       const known = subs.get(b.id);
       if (known) return send(200, view(known)); // dedupe: never run an id twice
-      const engine = b.engine === 'gpt' ? 'gpt' : 'claude';
+      // Legacy callers omitted the field for Claude. An explicit route must never fall through.
+      const engine = Object.hasOwn(b, 'engine') ? b.engine : 'claude';
+      if (engine !== 'claude' && engine !== 'gpt') {
+        return send(200, { id: b.id, state: 'rejected', error: 'requested engine is not supported on this bridge' });
+      }
       if (!engines()[engine]) return send(200, { id: b.id, state: 'rejected', error: `${engine} not configured on this Mac` });
       const s = { id: b.id, assistant: String(b.assistant ?? 'Claude').slice(0, 40), persona: String(b.persona ?? '').slice(0, 500),
         engine, text: b.text.slice(0, 20_000), conversation: b.conversation ?? { type: 'new' }, state: 'received' };
