@@ -407,6 +407,29 @@ class TextVerifierTest {
     }
 }
 
+class CaptureRecoveryTest {
+    @Test fun deadRecorderReopensImmediately() {
+        assertTrue(CaptureRecovery().shouldReopen(-6, deadObject = true))
+    }
+
+    @Test fun transientErrorsDoNotReopenButPersistentErrorsDo() {
+        val r = CaptureRecovery()
+        repeat(9) { assertFalse(r.shouldReopen(-3, false)) }
+        assertFalse(r.shouldReopen(1600, false))
+        repeat(9) { assertFalse(r.shouldReopen(-3, false)) }
+        assertTrue(r.shouldReopen(-3, false))
+    }
+
+    @Test fun retriesBackOffAndAHealthyReadResetsTheDelay() {
+        val r = CaptureRecovery()
+        assertEquals(listOf(250L, 500L, 1000L, 1000L), List(4) { r.retryDelayMs() })
+        assertTrue(r.hadFailure)
+        r.receivedSound()
+        assertFalse(r.hadFailure)
+        assertEquals(250L, r.retryDelayMs())
+    }
+}
+
 class MicWatchTest {
     private fun frame(amp: Int) = ShortArray(1600) { if (it % 2 == 0) amp.toShort() else (-amp).toShort() }
 

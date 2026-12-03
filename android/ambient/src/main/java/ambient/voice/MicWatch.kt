@@ -53,3 +53,26 @@ class MicWatch(private val note: (String) -> Unit, private val onDeaf: (Reason?)
         val MARKS = intArrayOf(100, 300, 600)
     }
 }
+
+/** AudioRecord's dead object cannot be used again. Short stalls don't warrant reopening it. */
+internal class CaptureRecovery {
+    private var misses = 0
+    private var backoff = 250L
+    var hadFailure = false; private set
+
+    fun shouldReopen(read: Int, deadObject: Boolean): Boolean {
+        misses = if (read > 0) 0 else misses + 1
+        return deadObject || misses >= MicWatch.ERR_FRAMES
+    }
+
+    fun retryDelayMs(): Long {
+        misses = 0
+        hadFailure = true
+        return backoff.also { backoff = (backoff * 2).coerceAtMost(1000L) }
+    }
+
+    fun receivedSound() {
+        hadFailure = false
+        backoff = 250L
+    }
+}
