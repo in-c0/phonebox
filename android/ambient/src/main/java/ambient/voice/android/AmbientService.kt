@@ -126,7 +126,13 @@ class AmbientService : Service() {
                 onQuiet = { w -> confirmIo.execute {
                     val v = WakeVerifier.judgeQuiet(w, whisper)
                     if (v is ambient.voice.Verdict.Accept) main.post { Diag.event("onset wake ${v.profileId}"); apply(conductor.wakeConfirmed(v)) }
-                } })
+                } },
+                note = { l -> Diag.event(l) },
+                onDeaf = { why -> main.post { AmbientState.update { it.copy(model = when (why) {
+                    ambient.voice.MicWatch.Reason.SILENCED_BY_SYSTEM -> "다른 앱이 마이크를 쓰는 중이라 지금은 못 들어요"
+                    ambient.voice.MicWatch.Reason.READ_FAILED -> "마이크를 못 열었어요 · 껐다 켜 주세요"
+                    null -> ""
+                }) } } })
             main.post { ears = e; if (whisper != null) AmbientState.update { it.copy(model = "") }; if (!listening) e.start() }
         } catch (e: Exception) {
             Diag.event("vosk load failed: ${e.message}"); main.post { AmbientState.update { it.copy(model = "이름 듣기 모델을 못 받았어요 · 껐다 켜면 다시 시도해요") } }
