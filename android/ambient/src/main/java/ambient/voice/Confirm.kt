@@ -66,6 +66,13 @@ object SpeechSpans {
 object WhisperRun {
     const val THREADS = 4
     /**
+     * Initial prompt for dictation; the phone and the journey replay both read it from here. Still the wake names, as
+     * shipped. The replay (2026-12-03) shows it costs short sentences ("회의는 열두 시야" → "왜 이는 12시야?", or the
+     * prompt echoed back and the line dropped), while an empty prompt lets 0.3 s of music through as words. Not changed
+     * until one setting passes both cases in ambient-bench/journey.
+     */
+    const val DICTATION_PROMPT = TextVerifier.PROMPT
+    /**
      * Floor 512 (≈10 s): at 256 Whisper looped on short commands ("메시지 잔송. 메시지 잔송.") and wrote the name
      * prompt into noise ("플레스, 클로드, 지피티, 메타."); 512–1024 were clean on the same clips (2026-12-03).
      */
