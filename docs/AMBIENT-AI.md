@@ -89,6 +89,11 @@ Bench (`android/ambient-bench`, corpus `incubation/ambient-wake/corpus.json`: 3 
 Evidence grade: SYNTHETIC (TTS voices, mixed noise) and REPRODUCED in-session; not Ji's voice, not the S10's microphone or CPU. Whisper latency on an S10 is unmeasured (desktop ~1.3 s per call with 4 threads). Real lane: Ji Line `/ambient/report` diagnostics once Ji runs 0.2.x.
 
 ## Gates
+
+### Independent Android user pass
+
+For a wake/dictation change, use the [Ambient journey in Project Harness](https://github.com/in-c0/Project-harness/tree/main/harness/journeys) on the exact candidate APK. Start from the task, not the patch description. Try waking once, saying a short Korean sentence over music, and playing the same music without speech. Record the actual on-screen outcome and any retry or workaround before handing the result back to the builder. Unit tests, desktop benchmarks, and a successful build do not substitute for this run. If a suitable Android device is unavailable, mark the actual user path unverified; do not call it fixed on-device.
+
 P1: compare foreground service and VoiceInteractionService on physical Android, screen off, reboot, battery, mute. P2: existing-client new conversation/model selection/response retrieval feasibility. P3: draft editing, wake/command ambiguity, idempotent sends and privacy tests. P4: multi-assistant and device handoff. P5: real-world pilot. No claim of implementation or device validation until evidence exists.
 
 
