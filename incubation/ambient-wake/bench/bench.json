@@ -1,5 +1,5 @@
 {
- "at": "2026-12-03T01:19:51.166935592Z",
+ "at": "2026-12-03T01:51:24.532542960Z",
  "grammar": true,
  "counts": {
   "address": 72,
@@ -2163,5 +2163,5 @@
    ]
   }
  ],
- "confirmer": "whisper.cpp ggml-base-q5_1.bin fast 226 calls 1505 ms/call"
+ "confirmer": "whisper.cpp ggml-base-q5_1.bin fast 226 calls 1485 ms/call"
 }

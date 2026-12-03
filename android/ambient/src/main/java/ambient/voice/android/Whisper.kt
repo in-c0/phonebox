@@ -14,12 +14,25 @@ import java.security.MessageDigest
  * ~4 s around a spotted name. Runs only on provisional wakes. Model: ggml-base-q5_1 (≈60 MB), downloaded once and
  * checked by sha256. If it can't load, the spotter alone decides (stage-1 behaviour).
  */
-class Whisper private constructor(private val ctx: Long) : Confirmer {
-    override fun transcribe(pcm: ShortArray): String? {
+class Whisper private constructor(private val ctx: Long, private val vad: Long) : Confirmer {
+    /** Seconds of speech Silero hears in [pcm]; -1 when the VAD model isn't available (then nothing is skipped). */
+    fun speechSec(pcm: ShortArray): Float {
+        if (vad == 0L || pcm.isEmpty()) return -1f
+        val f = FloatArray(pcm.size) { pcm[it] / 32768f }
+        return synchronized(this) { nVadSpeech(vad, f) }
+    }
+
+    /** Wake confirmation (bench-measured settings). */
+    override fun transcribe(pcm: ShortArray): String? = run(pcm, suppressNst = true)
+
+    /** Dictation: non-speech is labelled, not forced into words, so [WhisperRun.clean] can drop it. */
+    fun dictate(pcm: ShortArray): String? = run(pcm, suppressNst = false)
+
+    private fun run(pcm: ShortArray, suppressNst: Boolean): String? {
         if (pcm.isEmpty()) return null
         val f = FloatArray(pcm.size) { pcm[it] / 32768f }
         val t0 = System.nanoTime()
-        val raw = synchronized(this) { nTranscribe(ctx, f, "ko", TextVerifier.PROMPT, WhisperRun.THREADS, WhisperRun.audioCtx(pcm.size), WhisperRun.maxTokens(pcm.size)) }?.trim()
+        val raw = synchronized(this) { nTranscribe(ctx, f, "ko", TextVerifier.PROMPT, WhisperRun.THREADS, WhisperRun.audioCtx(pcm.size), WhisperRun.maxTokens(pcm.size), suppressNst) }?.trim()
         lastRaw = raw.orEmpty()
         val out = raw?.let { WhisperRun.clean(it) }
         lastMs = (System.nanoTime() - t0) / 1_000_000; lastSec = pcm.size / 16_000.0
@@ -37,14 +50,18 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
     companion object {
         const val URL_MODEL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
         const val SHA256 = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
+        const val URL_VAD = "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin"
+        const val VAD_SHA256 = "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
 
         init { System.loadLibrary("ambientwhisper") }
         /** CPU features of the ggml variant picked for this phone, after [load]. */
         var cpu: String = ""; private set
         @JvmStatic private external fun nBackends(dir: String): String
+        @JvmStatic private external fun nVadInit(path: String): Long
+        @JvmStatic private external fun nVadSpeech(vctx: Long, pcm: FloatArray): Float
         @JvmStatic private external fun nInit(path: String): Long
         @JvmStatic private external fun nFree(ctx: Long)
-        @JvmStatic private external fun nTranscribe(ctx: Long, pcm: FloatArray, lang: String, prompt: String, threads: Int, audioCtx: Int, maxTokens: Int): String?
+        @JvmStatic private external fun nTranscribe(ctx: Long, pcm: FloatArray, lang: String, prompt: String, threads: Int, audioCtx: Int, maxTokens: Int, suppressNst: Boolean): String?
 
         fun file(c: Context) = File(c.noBackupFilesDir, "whisper/ggml-base-q5_1.bin")
 
@@ -55,30 +72,38 @@ class Whisper private constructor(private val ctx: Long) : Confirmer {
             val stamp = File(f.parentFile, "verified")
             val mark = "${f.length()}:${f.lastModified()}"
             val verified = f.exists() && runCatching { stamp.readText() }.getOrNull() == mark
-            if (!verified && (!f.exists() || sha(f) != SHA256)) {
-                f.parentFile!!.mkdirs()
-                val tmp = File(f.parentFile, "dl.tmp")
-                var u = URL(URL_MODEL)
-                var conn: HttpURLConnection
-                while (true) { // HF answers with a redirect to its CDN
-                    conn = u.openConnection() as HttpURLConnection
-                    conn.instanceFollowRedirects = false; conn.connectTimeout = 15_000; conn.readTimeout = 60_000
-                    if (conn.responseCode in 300..399) { u = URL(u, conn.getHeaderField("Location")); continue }
-                    break
-                }
-                val total = conn.contentLength.toLong().coerceAtLeast(1)
-                conn.inputStream.use { i -> tmp.outputStream().use { o ->
-                    val b = ByteArray(65536); var n: Int; var done = 0L; var last = -1
-                    while (i.read(b).also { n = it } > 0) { o.write(b, 0, n); done += n; val p = (done * 100 / total).toInt(); if (p != last) { last = p; progress(p) } }
-                } }
-                check(sha(tmp) == SHA256) { "model hash mismatch" }
-                tmp.renameTo(f)
-            }
+            if (!verified && (!f.exists() || sha(f) != SHA256)) fetch(URL_MODEL, SHA256, f, progress)
             if (!verified) runCatching { stamp.writeText("${f.length()}:${f.lastModified()}") }
             cpu = nBackends(c.applicationInfo.nativeLibraryDir)
             val h = nInit(f.absolutePath)
-            if (h == 0L) null else Whisper(h)
+            // VAD (0.9 MB): optional; without it dictation just isn't pre-filtered.
+            val vf = File(f.parentFile, "ggml-silero-v6.2.0.bin")
+            val vad = runCatching {
+                if (!vf.exists() || sha(vf) != VAD_SHA256) fetch(URL_VAD, VAD_SHA256, vf) {}
+                nVadInit(vf.absolutePath)
+            }.getOrDefault(0L)
+            if (h == 0L) null else Whisper(h, vad)
         }.getOrNull()
+
+        private fun fetch(url: String, sha256: String, dest: File, progress: (Int) -> Unit) {
+            dest.parentFile!!.mkdirs()
+            val tmp = File(dest.parentFile, dest.name + ".tmp")
+            var u = URL(url)
+            var conn: HttpURLConnection
+            while (true) { // HF answers with a redirect to its CDN
+                conn = u.openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = false; conn.connectTimeout = 15_000; conn.readTimeout = 60_000
+                if (conn.responseCode in 300..399) { u = URL(u, conn.getHeaderField("Location")); continue }
+                break
+            }
+            val total = conn.contentLength.toLong().coerceAtLeast(1)
+            conn.inputStream.use { i -> tmp.outputStream().use { o ->
+                val b = ByteArray(65536); var n: Int; var done = 0L; var last = -1
+                while (i.read(b).also { n = it } > 0) { o.write(b, 0, n); done += n; val p = (done * 100 / total).toInt(); if (p != last) { last = p; progress(p) } }
+            } }
+            check(sha(tmp) == sha256) { "hash mismatch for ${dest.name}" }
+            check(tmp.renameTo(dest))
+        }
 
         private fun sha(f: File): String {
             val d = MessageDigest.getInstance("SHA-256")

@@ -22,6 +22,13 @@ object WhisperRun {
         val pos = (samples * 50L + 15_999) / 16_000 + 64
         return (((pos + 63) / 64) * 64).toInt().coerceIn(512, 1500)
     }
+    /**
+     * Dictation gate on Silero VAD seconds-of-speech (desktop, 2026-12-03): short commands 1.0–1.5 s of 2–3 s,
+     * "뭐야?" 0.4 s of 1.9 s; pink noise 0.0; a synthetic music loop 0.8 s of 6 s. Real speech passes either test.
+     */
+    fun isSpeech(speechSec: Float, durSec: Double): Boolean =
+        speechSec < 0f || (speechSec >= 0.3f && (speechSec >= 1.5f || speechSec / durSec >= 0.15))
+
     /** Upper bound on decoded tokens: Korean speech stays well under 12 tokens/s; a loop hits the cap and stops. */
     fun maxTokens(samples: Int): Int = (samples * 12L / 16_000 + 24).toInt().coerceAtMost(224)
 
@@ -29,6 +36,7 @@ object WhisperRun {
     private val promptLeak = Regex("$names(?:\\s*,\\s*$names){2,}[.,]?")
     private val bracketed = Regex("[\\[(（【♪][^\\])）】♪]*[\\])）】♪]")
     private val strayBracket = Regex("[\\[\\]()（）【】♪]")
+    private val loop = Regex("(?:^|[\\s,.?!])([^\\s,.?!]+)(?:[\\s,.?!]+\\1){2,}(?=$|[\\s,.?!])")
     private val edgePunct = Regex("^[\\s.,?!·…]+|[\\s,·…]+$")
 
     /**
@@ -39,6 +47,7 @@ object WhisperRun {
         if (promptLeak.containsMatchIn(raw)) return "" // the prompt echoed back: nothing in this window is trustworthy
         var t = raw.replace(bracketed, " ").replace(strayBracket, " ")
         t = t.replace(Regex("\\s+"), " ").trim()
+        if (loop.containsMatchIn(t)) return "" // one word 3+ times in a row: a decoder loop, not speech ("아이콘, 아이콘, …")
         t = collapseRepeats(t)
         return t.replace(edgePunct, "").trim()
     }

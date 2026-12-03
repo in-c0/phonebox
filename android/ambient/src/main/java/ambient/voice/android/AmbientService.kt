@@ -8,6 +8,7 @@ import ambient.voice.Fx
 import ambient.voice.Phase
 import ambient.voice.Profiles
 import ambient.voice.WakeVerifier
+import ambient.voice.WhisperRun
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -197,7 +198,12 @@ class AmbientService : Service() {
             // Whisper dictation on the phone: the mic never changes hands, no system recogniser, no language packs
             e.dictation = if (on) ambient.voice.Segmenter(selfSpeaking = { mouth.isSpeaking }) { seg ->
                 confirmIo.execute {
-                    val t = w.transcribe(seg)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
+                    val sp = w.speechSec(seg); val dur = seg.size / 16_000.0
+                    if (!WhisperRun.isSpeech(sp, dur)) {
+                        main.post { Diag.event("skipped (no speech: ${"%.2f".format(sp)}s of ${"%.1f".format(dur)}s)") }
+                        return@execute
+                    }
+                    val t = w.dictate(seg)?.trim().orEmpty().replace(Regex("^[.?!,\\s]+|[\\s]+$"), "")
                     if (t.isNotEmpty() && !t.all { it == '?' || it == '.' || it == ' ' }) main.post {
                         AmbientState.update { it.copy(heard = t) }
                         Diag.event("utterance \"$t\" cmd=${ambient.voice.Commands.parse(t)::class.simpleName} (whisper ${w.lastMs}ms/${"%.1f".format(w.lastSec)}s)" + (if (w.lastRaw.trim() != t) " raw=\"${w.lastRaw.take(160)}\"" else "")) // Ji agreed 2026-12-02: awake transcripts verbatim
