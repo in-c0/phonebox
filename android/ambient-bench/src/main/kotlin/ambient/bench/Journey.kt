@@ -53,6 +53,12 @@ fun main(args: Array<String>) {
     LibVosk.setLogLevel(LogLevel.WARNINGS)
     val model = Model(env("VOSK_MODEL"))
     val cases = JSONObject(); var failed = 0; var knownFails = 0
+    // -Ptape=<file.raw>: replay one phone recording and print what the current code does with it (no expectations).
+    // The output contains what was said: read it in the session, never commit or quote it.
+    args.getOrNull(4)?.takeIf { it.isNotBlank() }?.let { tape ->
+        val c = JSONObject().put("id", "tape").put("task", tape).put("tape", tape).put("expect", JSONObject())
+        runCase(c, clips, model, grammar, tools).events.forEach(::println); model.close(); return
+    }
     val list = spec.getJSONArray("cases")
     for (i in 0 until list.length()) {
         val c = list.getJSONObject(i)
@@ -120,6 +126,8 @@ class Tools(private val cli: String, private val model: String, private val vadP
 
 /** The microphone stream of one case: room, optional music, clips at their times. Deterministic. */
 fun timeline(c: JSONObject, clips: File): ShortArray {
+    // a test recording from the phone (journey/fetch-tapes.sh): the exact samples the phone's pipeline was fed
+    if (c.has("tape")) { val b = File(c.getString("tape")).readBytes(); val sb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer(); return ShortArray(sb.remaining()).also { sb.get(it) } }
     val n = (c.getDouble("length") * 16000).toInt(); val a = DoubleArray(n)
     val room = c.getJSONObject("room"); val rnd = Random(c.getString("id").hashCode().toLong())
     // pink-ish room noise (white through a one-pole low-pass), then scaled to the stated RMS

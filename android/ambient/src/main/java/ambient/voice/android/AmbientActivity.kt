@@ -42,6 +42,7 @@ class AmbientActivity : Activity() {
     private lateinit var toggle: TextView
     private lateinit var log: TextView
     private lateinit var allow: TextView
+    private lateinit var tape: TextView
     private lateinit var face: Typeface
     private val listener: (AmbientState.Snapshot) -> Unit = { s -> runOnUiThread { render(s) } }
 
@@ -72,6 +73,14 @@ class AmbientActivity : Activity() {
             text = "업데이트가 알아서 깔리게 한 번만 허용해 주세요  ›"; gravity = Gravity.CENTER; setPadding(dp(16), dp(10), dp(16), dp(10)); setBackgroundColor(CARD)
             setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))) }
         }
+        // Test recording: off until the owner turns it on, and it only changes when she taps it. System face (the UI font is a subset).
+        tape = text(13f, MUTED).apply {
+            gravity = Gravity.CENTER; setPadding(dp(16), dp(10), dp(16), dp(10)); setBackgroundColor(CARD)
+            setOnClickListener {
+                val p = getSharedPreferences("ambient-voice", MODE_PRIVATE)
+                p.edit().putBoolean("tape", !p.getBoolean("tape", false)).apply(); renderTape()
+            }
+        }
         log = text(11f, 0xFF5C6370.toInt()).apply { maxLines = 40; visibility = View.GONE } // diagnostics: long-press the orb
         root.addView(version, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
@@ -82,6 +91,8 @@ class AmbientActivity : Activity() {
         root.addView(draft, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(18) })
         root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         root.addView(allow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        root.addView(tape, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        renderTape()
         root.addView(toggle, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         root.addView(log, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
         setContentView(root)
@@ -99,6 +110,12 @@ class AmbientActivity : Activity() {
         Thread { runCatching { Updater.check(this) } }.start()
         allow.visibility = if (Updater.canInstall(this)) View.GONE else View.VISIBLE
         if (intent?.getBooleanExtra("autostart", false) == true && !AmbientState.now.running) { intent.removeExtra("autostart"); startAmbient() }
+    }
+
+    private fun renderTape() {
+        val on = getSharedPreferences("ambient-voice", MODE_PRIVATE).getBoolean("tape", false)
+        tape.text = if (on) "테스트 녹음 보내는 중 · 켠 뒤 90초와 깨어 있는 동안의 소리 · 탭하면 꺼요" else "테스트 녹음 보내기: 꺼짐 · 탭하면 켜요"
+        tape.setTextColor(if (on) Color.WHITE else MUTED)
     }
 
     private fun render(s: AmbientState.Snapshot) {

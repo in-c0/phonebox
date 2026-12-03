@@ -22,6 +22,15 @@ export $(bash ambient-bench/journey/setup.sh | xargs)   # models + tools into ~/
 A case that fails and is not fixed yet carries `"known"` with the date and the reason. Known failures are printed on
 every run and do not block; they are the list of what a user still hits. Do not add `"known"` to make a release go out.
 
+## Real recordings from the phone
+
+With "테스트 녹음 보내기" switched on in the app (off by default, Ji agreed 2026-12-03), the phone uploads the exact
+samples its pipeline was fed: the first 90 s after listening starts, and each wake attempt from 8 s before it until it is
+asleep again. `CVF=… bash ambient-bench/journey/fetch-tapes.sh` downloads them into `journey/tapes/` (gitignored), and
+`./gradlew -q :ambient-bench:journey -Ptape=ambient-bench/journey/tapes/<file>.raw` prints what the current code does
+with one. A tape is private audio: never commit it or quote what is said on it. To turn a tape into a permanent case,
+re-create the situation with the committed clips at the levels the tape shows.
+
 ## What a pass does not mean
 
 It is not a phone. Not exercised: the microphone and Android's audio effects, other apps holding the microphone, the
