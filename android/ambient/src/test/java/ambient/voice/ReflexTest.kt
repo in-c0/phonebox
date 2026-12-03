@@ -314,6 +314,16 @@ class ConductorTest {
         assertEquals("클로드한테 물어봐", WhisperRun.clean("클로드한테 물어봐"))
         assertEquals(Cmd.Sleep, Commands.parse("알았어, 이제 그만."))
         assertTrue(WhisperRun.audioCtx(16_000) >= 512)
+        // 0.2.8 on Ji's phone: music → word loops
+        assertEquals("", WhisperRun.clean("아이콘, 아이콘, 아이콘, 아이콘, 아이콘, 아이콘, 아이?"))
+        assertEquals("", WhisperRun.clean("이, 이, 이, 이, 이, 이,"))
+        assertEquals("", WhisperRun.clean("클로드, 기업, 기업, 기업, 기업, 기업."))
+        assertEquals("뭐야, 왜 이래?", WhisperRun.clean("뭐야, 왜 이래?"))
+        assertEquals("응 응 알았어", WhisperRun.clean("응 응 알았어"))
+        // VAD gate, numbers from the desktop run
+        assertTrue(WhisperRun.isSpeech(0.41f, 1.9)); assertTrue(WhisperRun.isSpeech(1.2f, 2.7))
+        assertFalse(WhisperRun.isSpeech(0.8f, 6.0)); assertFalse(WhisperRun.isSpeech(0.0f, 3.0))
+        assertTrue(WhisperRun.isSpeech(-1f, 3.0)) // no VAD model → don't skip
     }
 
     @Test fun explicitSwitchCarriesCompletedCorrectionsButNotTheOldDraft() {
