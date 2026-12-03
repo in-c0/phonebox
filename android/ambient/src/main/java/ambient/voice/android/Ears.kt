@@ -80,6 +80,10 @@ class Ears(
     /** Debug: what the local recogniser heard, shown in the on-screen log so false rejects can be read. */
     private val heard: (String) -> Unit = {},
     private val onQuiet: ((WakeWindow) -> Unit)? = null,
+    /** Diagnostics about the microphone itself (numbers only). */
+    private val note: (String) -> Unit = {},
+    /** Why the microphone isn't reaching us right now; null when it is. */
+    private val onDeaf: (ambient.voice.MicWatch.Reason?) -> Unit = {},
 ) {
     private val model = Model(modelDir.absolutePath)
     @Volatile private var running = false
@@ -115,12 +119,19 @@ class Ears(
             override fun partial(): String = vosk.partialResult
             override fun flush(): String = vosk.finalResult
         }
-        val stream = WakeStream(asr, profiles, selfSpeaking, onProvisional, onWindow, heard, rate, onQuiet)
+        val watch = ambient.voice.MicWatch(note, onDeaf)
+        val stream = WakeStream(asr, profiles, selfSpeaking, onProvisional, onWindow, { t -> if (t.isNotBlank()) watch.heardResult(); heard(t) }, rate, onQuiet)
         val buf = ShortArray(1600) // 100 ms
         try {
             rec.startRecording()
+            note("ears: init=${rec.state == AudioRecord.STATE_INITIALIZED} recording=${rec.recordingState == AudioRecord.RECORDSTATE_RECORDING} source=$source aec=${aec != null} ns=${ns != null}")
+            var silenced: Boolean? = null; var i = 0
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
+                // once a second: has the system silenced this capture (another app holds the microphone)?
+                if (i++ % 10 == 0 && Build.VERSION.SDK_INT >= 29) silenced = runCatching { rec.activeRecordingConfiguration?.isClientSilenced }.getOrNull()
+                watch.feed(buf, n, silenced)
+                if (n <= 0) { Thread.sleep(100); continue }
                 val d = dictation
                 if (d != null) d.feed(buf, n) else stream.feed(buf, n)
             }

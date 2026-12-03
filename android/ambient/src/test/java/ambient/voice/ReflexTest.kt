@@ -407,6 +407,35 @@ class TextVerifierTest {
     }
 }
 
+class MicWatchTest {
+    private fun frame(amp: Int) = ShortArray(1600) { if (it % 2 == 0) amp.toShort() else (-amp).toShort() }
+
+    @Test fun reportsLevelsThreeTimesThenStaysQuiet() {
+        val notes = ArrayList<String>(); val w = MicWatch({ notes += it })
+        repeat(1200) { w.feed(frame(300), 1600, false) }
+        assertEquals(3, notes.size)
+        assertTrue(notes[0], notes[0].startsWith("mic 10s: rms -41 peak -41 dB") && notes[0].contains("silenced=false"))
+    }
+
+    @Test fun saysWhenAnotherAppHoldsTheMicAndWhenItIsBack() {
+        // a voice call in another app: the system keeps our capture open and hands us silence
+        val notes = ArrayList<String>(); val deaf = ArrayList<MicWatch.Reason?>(); val w = MicWatch({ notes += it }, { deaf += it })
+        repeat(20) { w.feed(frame(300), 1600, false) }
+        repeat(50) { w.feed(frame(0), 1600, true) }
+        repeat(20) { w.feed(frame(300), 1600, false) }
+        assertEquals(listOf(MicWatch.Reason.SILENCED_BY_SYSTEM, null), deaf)
+        assertTrue(notes.any { it.contains("3 s of exact zeros") } && notes.any { it == "mic: back" })
+    }
+
+    @Test fun failedReadsAreDeafButAQuietRoomIsNot() {
+        val deaf = ArrayList<MicWatch.Reason?>(); val w = MicWatch({}, { deaf += it })
+        repeat(100) { w.feed(frame(0), 1600, null) }   // exact zeros alone: noted, never shown as "another app"
+        assertTrue(deaf.isEmpty())
+        repeat(10) { w.feed(frame(0), -3, null) }
+        assertEquals(listOf<MicWatch.Reason?>(MicWatch.Reason.READ_FAILED), deaf)
+    }
+}
+
 class SpeechSpansTest {
     /** 32 ms frames, speech between the given seconds. */
     private fun probs(sec: Double, vararg speech: Pair<Double, Double>) =
