@@ -102,6 +102,10 @@ class CommandsTest {
 
     @Test fun localQuestions() {
         assertEquals(Cmd.Time, Commands.parse("지금 몇 시야"))
+        for (q in listOf("몇 시야?", "지금 몇시예요?", "What time is it?", "지금 시간 알려줘."))
+            assertEquals(q, Cmd.Time, Commands.parse(q))
+        // a question about something said earlier goes to the brain, not the clock
+        assertTrue(Commands.parse("그래서 몇 시였지?") is Cmd.Dictate)
         assertEquals(Cmd.Weather(1), Commands.parse("내일 비 와?"))
         assertEquals(Cmd.Weather(0), Commands.parse("오늘 날씨 어때"))
         assertTrue(Commands.parse("몇 시에 회의 잡으면 좋을지 일정 보고 정리해줘") is Cmd.Dictate)
@@ -293,6 +297,63 @@ class ConductorTest {
         assertEquals("지피티예요.", fx.one<Fx.Say>().text)
         assertEquals("gpt", c.current!!.id); assertEquals("gpt", book.active())
         assertEquals("jarvis", c.utterance("자비스로 바꿔").let { c.current!!.id })
+    }
+
+    @Test fun explicitSwitchCarriesCompletedCorrectionsButNotTheOldDraft() {
+        awake("claude", seed = "회의는 11시야. 아니, 12시로 바뀌었어. 아직 예약하지 마.")
+        val first = c.utterance("메시지 전송").one<Fx.Ask>()
+        c.brainReply(first.submissionId, "12시로 기억할게.", "claude-session")
+        c.utterance("아직 안 보낸 비공개 초안")
+        val switched = c.utterance("지피티로 바꿔줘")
+        assertTrue(switched.none { it is Fx.Ask })
+        assertTrue(switched.one<Fx.Say>().text.contains("최근 대화"))
+        c.utterance("그래서 몇 시였지?")
+        val next = c.utterance("메시지 전송").one<Fx.Ask>()
+        assertEquals(Brain.GPT_MAC, next.profile.brain)
+        assertEquals(Conversation.New, next.conversation)
+        assertEquals("그래서 몇 시였지?", next.text)
+        assertTrue(next.handoff.contains("12시로 바뀌었어. 아직 예약하지 마."))
+        assertFalse(next.handoff.contains("비공개 초안"))
+        assertEquals("아직 안 보낸 비공개 초안", book.draft("claude"))
+        c.brainReply(next.submissionId, "12시예요.", "gpt-session")
+        c.utterance("고마워")
+        val follow = c.utterance("메시지 전송").one<Fx.Ask>()
+        assertEquals(Conversation.Resume("gpt-session"), follow.conversation)
+        assertTrue(follow.handoff.isEmpty())
+    }
+
+    @Test fun newWakeDoesNotForwardThePreviousWake() {
+        awake("claude", seed = "previous session")
+        val ask = c.utterance("메시지 전송").one<Fx.Ask>()
+        c.brainReply(ask.submissionId, "private answer", "old-session")
+        now += Conductor.IDLE_SLEEP_MS + 1
+        c.tick()
+        awake("claude")
+        c.utterance("지피티로 바꿔줘")
+        c.utterance("new question")
+        assertTrue(c.utterance("메시지 전송").one<Fx.Ask>().handoff.isEmpty())
+    }
+
+    @Test fun verifiedRetryKeepsTheSameHandoffAndSubmissionId() {
+        awake("claude", seed = "first question")
+        val first = c.utterance("메시지 전송").one<Fx.Ask>()
+        c.brainReply(first.submissionId, "first answer", "first-id")
+        c.utterance("지피티로 바꿔줘")
+        c.utterance("follow-up")
+        val ask = c.utterance("메시지 전송").one<Fx.Ask>()
+        c.brainFailed(ask.submissionId, definitive = false, reason = "timeout")
+        assertTrue(c.utterance("메시지 전송").none { it is Fx.Ask })
+        c.reconciled(ask.submissionId, Reconciled.NOT_FOUND, null, null)
+        assertEquals(ask, c.utterance("메시지 전송").one<Fx.Ask>())
+    }
+
+    @Test fun handoffPromptKeepsTheFullCurrentMessageWithinBridgeLimit() {
+        val history = "User: old\nAssistant: old answer\nUser: new\nAssistant: new answer"
+        val current = "x".repeat(19_774) + "중요"
+        val prompt = HandoffPrompt.compose(current, history)
+        assertTrue(prompt.length <= 20_000)
+        assertTrue(prompt.endsWith(current))
+        assertEquals("y".repeat(20_000), HandoffPrompt.compose("y".repeat(20_000), history))
     }
 
     @Test fun dictationAlwaysGetsASignOfLife() {

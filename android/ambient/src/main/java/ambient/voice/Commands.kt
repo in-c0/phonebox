@@ -34,6 +34,12 @@ object Commands {
     /** Owner's words (CVF #1195): "Trigger Send", "메시지 전송". Must end the utterance. */
     val SEND_PHRASES = listOf("메시지 전송", "메세지 전송", "트리거 센드", "trigger send", "send message")
 
+    private val currentTimeQuestion = Regex(
+        "(?:(?:지금|현재) )?몇 ?시(?:야|예요|에요|죠|인가요|니|입니까)?" +
+            "|(?:지금|현재) 시간(?:이야|은|이| 알려줘)?" +
+            "|(?:what time(?: is it(?: now)?)?|(?:the )?current time)"
+    )
+
     private fun has(t: String, vararg keys: String) = keys.any { t.contains(it) }
     private fun isAny(t: String, vararg keys: String) = keys.any { t == it }
 
@@ -71,7 +77,7 @@ object Commands {
                 "지피티" to "gpt", "gpt" to "gpt", "메타" to "meta", "meta" to "meta").entries.firstOrNull { t.contains(it.key) }?.value
             return Cmd.Switch(target)
         }
-        if (n <= 4 && (has(t, "몇 시", "몇시", "what time", "지금 시간"))) return Cmd.Time
+        if (currentTimeQuestion.matches(t)) return Cmd.Time
         if (n <= 6 && has(t, "날씨", "비 와", "비와", "비 올", "우산", "weather", "rain")) {
             return Cmd.Weather(if (has(t, "내일", "tomorrow")) 1 else 0)
         }
