@@ -141,3 +141,84 @@ test('album colours take the cover colour, dark at the bottom and light at the t
   await expect.poll(tint).toBe('blue');
   expect(errors).toEqual([]);
 });
+
+// "Boxes" shape: the sound as a building, bass in the wide cells at the bottom, treble in the narrow ones on top.
+test('boxes cover all 48 bands, bass wide at the bottom and treble narrow on top, or one row of six when small', async ({ page }) => {
+  await page.goto('/panel/');
+  const { big, small } = await page.evaluate(async () => {
+    const { boxCells } = await import('/panel/widgets/spectrum.js');
+    return { big: boxCells(600, 200), small: boxCells(150, 50) };
+  });
+  const covers = (cells) => cells.map((c) => [c.a, c.b]).sort((x, y) => x[0] - y[0])
+    .every(([a, b], i, all) => (i === 0 ? a === 0 : a === all[i - 1][1]) && (i < all.length - 1 || b === 48));
+  expect(big).toHaveLength(15);
+  expect(covers(big)).toBe(true);
+  const bass = big.find((c) => c.a === 0), treble = big.find((c) => c.b === 48);
+  expect(bass.y).toBeGreaterThan(treble.y);        // bass below treble
+  expect(bass.w).toBeGreaterThan(treble.w * 2);    // the foundation is wider than the roof
+  for (const c of big) expect(c.x + c.w).toBeLessThanOrEqual(600);
+  expect(small).toHaveLength(6);
+  expect(covers(small)).toBe(true);
+  expect(new Set(small.map((c) => c.y)).size).toBe(1); // one row
+  // the row keeps the building's idea: the territories narrow from bass to treble
+  for (let k = 1; k < 6; k++) expect(small[k].w).toBeLessThan(small[k - 1].w);
+  expect(small[5].x + small[5].w).toBeLessThanOrEqual(150);
+});
+
+test('boxes switch between the building and the row exactly at 100 px tall and 140 px wide', async ({ page }) => {
+  await page.goto('/panel/');
+  const counts = await page.evaluate(async () => {
+    const { boxCells } = await import('/panel/widgets/spectrum.js');
+    return [[300, 99], [300, 100], [300, 101], [139, 200], [140, 200], [141, 200]].map(([w, h]) => boxCells(w, h).length);
+  });
+  expect(counts).toEqual([6, 15, 15, 6, 15, 15]);
+});
+
+for (const options of [{ mode: 'boxes' }, { mode: 'boxes', style: 'ice', peaks: false }, { mode: 'boxes', style: 'album' }]) {
+  test(`spectrum boxes draw the PC's sound (${JSON.stringify(options)})`, async ({ page }) => {
+    const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+    await show(page, options);
+    await expect.poll(() => lit(page)).toBeGreaterThan(500);
+    await expect(page.locator('.w-spectrum .spec-msg')).toBeHidden();
+    const a = await lit(page);
+    await expect.poll(async () => Math.abs((await lit(page)) - a)).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('spectrum boxes fit a 2 x 1 widget', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await show(page, { mode: 'boxes', title: 'Now' }, { w: 2, h: 1 });
+  await expect.poll(() => lit(page)).toBeGreaterThan(20);
+  expect(errors).toEqual([]);
+});
+
+test('spectrum boxes in silence show only the faint empty building', async ({ page }) => {
+  await page.addInitScript(() => {
+    let inner = window.fetch;
+    Object.defineProperty(window, 'fetch', {
+      configurable: true,
+      get: () => {
+        const fallback = inner;
+        return (input, init) => {
+          const url = typeof input === 'string' ? input : input.url;
+          if (url.includes('/api/spectrum')) {
+            return Promise.resolve(new Response(JSON.stringify({ shown: true, active: true, fps: 30, b: null }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }));
+          }
+          return fallback(input, init);
+        };
+      },
+      set: (v) => { inner = v; },
+    });
+  });
+  await show(page, { mode: 'boxes' });
+  const faint = () => page.locator('.w-spectrum canvas').evaluate((c) => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+    return n;
+  });
+  await expect.poll(faint).toBeGreaterThan(1000);
+  expect(await lit(page)).toBe(0);
+});
