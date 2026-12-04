@@ -91,3 +91,16 @@ test('parseEngine reads claude json and gpt text', () => {
   assert.deepEqual(parseEngine('gpt', 'plain answer'), { text: 'plain answer' });
   assert.ok(parseEngine('claude', 'garbage').error);
 });
+
+test('unsupported explicit engines are rejected before logging or launching Claude', async t => {
+  const s = await start();
+  t.after(s.stop);
+  const { token } = (await s.call('/v1/pair', post({}))).body;
+  for (const [id, engine] of [['private', 'local'], ['typo', 'cluade'], ['null', null], ['invalid', {}]]) {
+    const r = await s.call('/v1/ask', post({ id, engine, text: 'private test text' }, token));
+    assert.equal(r.status, 200);
+    assert.equal(r.body.state, 'rejected');
+    assert.equal((await s.call('/v1/submissions/' + id, { headers: { authorization: 'Bearer ' + token } })).status, 404);
+  }
+  assert.equal(fs.existsSync(path.join(s.stateDir, 'submissions.jsonl')), false);
+});
