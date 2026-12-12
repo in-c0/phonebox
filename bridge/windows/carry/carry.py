@@ -56,21 +56,65 @@ SENTENCE_END = re.compile(r"(.+?[.!?。!?…]+[\"')\]]*)(\s+|$)", re.S)
 
 
 class Ears:
+    """Korean goes through a streaming zipformer (fast on CPU, and it can run while the
+    owner is still talking). Whisper tiny only decides which language was spoken; any
+    other language is transcribed by the larger Whisper model."""
+
     def __init__(self) -> None:
+        import sherpa_onnx
         from faster_whisper import WhisperModel
 
         t = time.perf_counter()
-        self.model = WhisperModel(
-            STT_MODEL,
-            device=STT_DEVICE,
-            compute_type="int8" if STT_DEVICE == "cpu" else "float16",
-            cpu_threads=THREADS,
-            download_root=str(MODELS / "whisper"),
+        z = str(MODELS / "zipformer-ko") + "/"
+        self.korean = sherpa_onnx.OnlineRecognizer.from_transducer(
+            tokens=z + "tokens.txt",
+            encoder=z + "encoder-epoch-99-avg-1.int8.onnx",
+            decoder=z + "decoder-epoch-99-avg-1.onnx",
+            joiner=z + "joiner-epoch-99-avg-1.int8.onnx",
+            num_threads=2, sample_rate=16000, feature_dim=80, decoding_method="greedy_search",
         )
+        self.detector = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=2,
+                                     download_root=str(MODELS / "whisper"))
+        self._whisper = None
+        if os.environ.get("CARRY_PRELOAD_WHISPER", "1") == "1":
+            _ = self.model
         self.load_s = time.perf_counter() - t
+
+    @property
+    def model(self):
+        if self._whisper is None:
+            from faster_whisper import WhisperModel
+
+            self._whisper = WhisperModel(
+                STT_MODEL, device=STT_DEVICE,
+                compute_type="int8" if STT_DEVICE == "cpu" else "float16",
+                cpu_threads=THREADS, download_root=str(MODELS / "whisper"),
+            )
+        return self._whisper
+
+    def hear_korean(self, audio: np.ndarray) -> str:
+        s = self.korean.create_stream()
+        s.accept_waveform(16000, audio)
+        s.accept_waveform(16000, np.zeros(8000, dtype=np.float32))
+        s.input_finished()
+        while self.korean.is_ready(s):
+            self.korean.decode_stream(s)
+        return self.korean.get_result(s).strip()
 
     def hear(self, audio: np.ndarray, hint: str = "") -> dict:
         t = time.perf_counter()
+        lang, lang_p, _ = self.detector.detect_language(audio[: 16000 * 6])
+        detect_s = time.perf_counter() - t
+        if lang == "ko" or lang_p < 0.5:
+            text = self.hear_korean(audio)
+            return {
+                "text": text, "lang": "ko", "lang_p": round(float(lang_p), 3), "engine": "zipformer-ko",
+                "audio_s": round(len(audio) / 16000, 2), "detect_s": round(detect_s, 3),
+                "stt_s": round(time.perf_counter() - t, 3),
+            }
+        return self.hear_whisper(audio, hint, t)
+
+    def hear_whisper(self, audio: np.ndarray, hint: str, t: float) -> dict:
         segments, info = self.model.transcribe(
             audio,
             beam_size=1,
@@ -84,6 +128,7 @@ class Ears:
             "text": text,
             "lang": info.language,
             "lang_p": round(float(info.language_probability), 3),
+            "engine": f"whisper-{STT_MODEL}",
             "audio_s": round(len(audio) / 16000, 2),
             "stt_s": round(time.perf_counter() - t, 3),
         }
@@ -108,6 +153,9 @@ class Brain:
             "temperature": 0.6,
             "max_tokens": 160,
             "cache_prompt": True,
+            # Qwen drifts into Chinese mid-sentence; the grammar makes Han, kana and
+            # fullwidth characters impossible to emit.
+            "grammar": 'root ::= [^\\u2E80-\\u9FFF\\uF900-\\uFAFF\\uFF00-\\uFFEF]*',
         }
         with self.session.post(
             f"{LLM_URL}/v1/chat/completions", json=body, stream=True, timeout=120
@@ -187,13 +235,15 @@ class Carry:
         self.brain = Brain()
         self.memory = Memory(memory_path)
 
-    def messages(self, user_text: str) -> list[dict]:
+    def messages(self, user_text: str, lang: str = "ko") -> list[dict]:
         facts = self.memory.facts()
         memory = "\n".join(f"- {f}" for f in facts) if facts else "- (nothing yet)"
         return (
             [{"role": "system", "content": SYSTEM.format(owner=OWNER, memory=memory)}]
             + self.memory.recent()
-            + [{"role": "user", "content": user_text}]
+            + [{"role": "user", "content": user_text},
+               {"role": "system", "content": "Answer only in Korean (한국어로만 답하세요)." if lang == "ko"
+                else "Answer only in English."}]
         )
 
     def turn(self, audio: np.ndarray, on_audio=None, cancel: threading.Event | None = None) -> dict:
@@ -207,7 +257,7 @@ class Carry:
         m = REMEMBER.match(heard["text"])
         if m:
             self.memory.remember((m.group(1) or m.group(2)).strip())
-        msgs = self.messages(heard["text"])
+        msgs = self.messages(heard["text"], heard["lang"])
         t_llm = time.perf_counter()
         first_sentence_s = None
         parts = []
