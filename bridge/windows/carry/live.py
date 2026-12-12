@@ -3,12 +3,14 @@
 The recogniser runs while the owner is talking, so the words are ready the moment the turn
 ends. A turn ends after a pause (CARRY_PAUSE_S, default 0.7 s). Speaking over carry stops it.
 
-Echo: carry's own voice comes back through the microphone. Words heard while carry is
-speaking are compared with what carry is saying; if they are mostly its own words they are
-dropped instead of being treated as the owner interrupting.
+Echo: carry's own voice comes back through the microphone. Two layers deal with it.
+  1. WebRTC echo cancellation (livekit's AudioProcessingModule) subtracts what the speakers
+     are playing from what the microphone hears, before the recogniser sees it.
+  2. Whatever words still get through while carry is speaking are compared with what carry
+     is saying, and dropped if they are mostly its own.
 
 Two sound paths share the same loop:
-  mic        the real microphone and speakers (sounddevice)
+  mic        the real microphone and speakers (sounddevice, one duplex stream)
   rehearse   a scripted owner (recordings played at set times) in a simulated room where
              carry's voice leaks back into the microphone. Silent, repeatable, real time.
 """
@@ -27,10 +29,14 @@ import soundfile as sf
 
 from carry import LLM_URL, MODELS, Carry, load_wav_16k
 
-RATE = 16000
-BLOCK = 1600  # 100 ms
+RATE = 16000        # what the recogniser hears
+BLOCK = 1600        # 100 ms
 PAUSE_S = float(os.environ.get("CARRY_PAUSE_S", "0.7"))
-BARGE_IN_CHARS = 4  # syllables heard over carry before it stops; fewer stops it on its own echo
+BARGE_IN_CHARS = 4  # without echo cancellation: syllables heard over carry before it stops
+USE_AEC = os.environ.get("CARRY_AEC", "1") == "1"
+# With echo cancelled, a voice over carry shows up as plain loudness: residual echo measured
+# 0.0002 RMS against 0.02-0.05 for speech (simulated room). Two loud blocks = 200 ms.
+BARGE_IN_RMS = float(os.environ.get("CARRY_BARGE_IN_RMS", "0.006"))
 
 
 def tone(freqs, seconds: float, rate: int = 44100, volume: float = 0.12) -> np.ndarray:
@@ -45,33 +51,78 @@ def tone(freqs, seconds: float, rate: int = 44100, volume: float = 0.12) -> np.n
 EARCONS = {"thinking": tone([520, 520], 0.09), "stopped": tone([660, 440], 0.16)}
 
 
-def to_16k(wav: np.ndarray, rate: int) -> np.ndarray:
-    if rate == RATE:
-        return wav
-    n = int(len(wav) * RATE / rate)
+def resample(wav: np.ndarray, rate: int, to: int) -> np.ndarray:
+    if rate == to:
+        return wav.astype(np.float32)
+    n = int(len(wav) * to / rate)
     return np.interp(np.linspace(0, len(wav) - 1, n), np.arange(len(wav)), wav).astype(np.float32)
 
 
+class EchoCanceller:
+    """Removes the speaker signal from the microphone signal, 10 ms at a time."""
+
+    def __init__(self, rate: int) -> None:
+        from livekit import rtc
+
+        self.rtc = rtc
+        self.rate = rate
+        self.frame = rate // 100
+        # Noise suppression is left off: measured on the test questions it clipped word onsets
+        # ("11월" became "1월") while adding nothing to echo removal.
+        self.apm = rtc.AudioProcessingModule(echo_cancellation=True, noise_suppression=False, high_pass_filter=True)
+
+    def _frame(self, samples: np.ndarray):
+        pcm = (np.clip(samples, -1, 1) * 32767).astype(np.int16)
+        return self.rtc.AudioFrame(bytearray(pcm.tobytes()), self.rate, 1, self.frame)
+
+    def clean(self, mic: np.ndarray, speaker: np.ndarray) -> np.ndarray:
+        out = np.empty_like(mic)
+        for i in range(0, len(mic), self.frame):
+            self.apm.process_reverse_stream(self._frame(speaker[i:i + self.frame]))
+            f = self._frame(mic[i:i + self.frame])
+            self.apm.process_stream(f)
+            out[i:i + self.frame] = np.frombuffer(f.data, dtype=np.int16).astype(np.float32) / 32767
+        return out
+
+
 class RealSound:
-    """The PC's default microphone and speakers."""
+    """The PC's default microphone and speakers on one 48 kHz duplex stream, so the echo
+    canceller always knows exactly what was playing while each block was recorded."""
+
+    DEVICE_RATE = 48000
 
     def __init__(self) -> None:
         import sounddevice as sd
 
-        self.sd = sd
         self.blocks: "queue.Queue[np.ndarray]" = queue.Queue()
-        self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK,
-                                     callback=lambda d, *_: self.blocks.put(d[:, 0].copy()))
+        self.pending = np.zeros(0, dtype=np.float32)
+        self.lock = threading.Lock()
+        self.aec = EchoCanceller(self.DEVICE_RATE) if USE_AEC else None
+        self.stream = sd.Stream(samplerate=self.DEVICE_RATE, channels=1, dtype="float32",
+                                blocksize=self.DEVICE_RATE // 10, callback=self._callback)
         self.stream.start()
 
+    def _callback(self, indata, outdata, frames, *_):
+        with self.lock:
+            out = self.pending[:frames]
+            self.pending = self.pending[frames:]
+        out = np.concatenate([out, np.zeros(frames - len(out), dtype=np.float32)])
+        outdata[:, 0] = out
+        self.blocks.put((indata[:, 0].copy(), out))
+
     def read(self) -> np.ndarray | None:
-        return self.blocks.get()
+        mic, speaker = self.blocks.get()
+        if self.aec:
+            mic = self.aec.clean(mic, speaker)
+        return mic.reshape(-1, 3).mean(axis=1)  # 48 kHz -> 16 kHz
 
     def play(self, wav: np.ndarray, rate: int) -> None:
-        self.sd.play(wav, rate)
+        with self.lock:
+            self.pending = resample(wav, rate, self.DEVICE_RATE)
 
     def stop(self) -> None:
-        self.sd.stop()
+        with self.lock:
+            self.pending = np.zeros(0, dtype=np.float32)
 
     def close(self) -> None:
         self.stream.stop()
@@ -81,9 +132,12 @@ class RehearsalRoom:
     """A scripted owner and a room with echo, paced in real time, with no sound device.
 
     `script` is a list of (seconds from start, wav path). Whatever carry plays is mixed back
-    into the microphone at `leak` of its level, as a speaker near a microphone would do.
-    The whole room (owner + carry) is written to `record_path` so the run can be listened to.
+    into the microphone at `leak` of its level, 30 ms late, as a speaker near a microphone
+    would do. The room is written to `record_path` (left = owner, right = carry) so the run
+    can be listened to afterwards.
     """
+
+    ECHO_DELAY = 480  # samples
 
     def __init__(self, script: list[tuple[float, str]], leak: float, record_path: Path, tail_s: float = 14.0) -> None:
         end = 0.0
@@ -102,38 +156,42 @@ class RehearsalRoom:
         self.lock = threading.Lock()
         self.play_from = self.play_to = 0
         self.record_path = record_path
+        self.aec = EchoCanceller(RATE) if USE_AEC else None
         self.t0 = time.perf_counter()
 
     def read(self) -> np.ndarray | None:
         if self.pos + BLOCK > self.total:
             return None
-        due = self.t0 + (self.pos + BLOCK) / RATE
-        delay = due - time.perf_counter()
+        delay = self.t0 + (self.pos + BLOCK) / RATE - time.perf_counter()
         if delay > 0:
             time.sleep(delay)
         with self.lock:
-            block = self.owner[self.pos:self.pos + BLOCK] + self.leak * self.carry[self.pos:self.pos + BLOCK]
+            speaker = self.carry[self.pos:self.pos + BLOCK].copy()
+            late = max(0, self.pos - self.ECHO_DELAY)
+            echo = self.carry[late:late + BLOCK]
+            mic = self.owner[self.pos:self.pos + BLOCK] + self.leak * np.pad(echo, (0, BLOCK - len(echo)))
         self.pos += BLOCK
-        return block.astype(np.float32)
+        if self.aec:
+            mic = self.aec.clean(mic.astype(np.float32), speaker)
+        return mic.astype(np.float32)
 
     def play(self, wav: np.ndarray, rate: int) -> None:
-        audio = to_16k(wav, rate)
+        audio = resample(wav, rate, RATE)
         with self.lock:
-            start = int((time.perf_counter() - self.t0) * RATE) + 800  # 50 ms output delay
+            start = self.pos + BLOCK  # starts with the next block the microphone reads
             audio = audio[: max(0, self.total - start)]
             self.carry[start:start + len(audio)] = audio
             self.play_from, self.play_to = start, start + len(audio)
 
     def stop(self) -> None:
         with self.lock:
-            now = int((time.perf_counter() - self.t0) * RATE)
+            now = self.pos + BLOCK
             if now < self.play_to:
                 self.carry[max(now, self.play_from):self.play_to] = 0
                 self.play_to = now
 
     def close(self) -> None:
-        room = np.stack([self.owner, self.carry], axis=1)  # left = owner, right = carry
-        sf.write(str(self.record_path), room, RATE)
+        sf.write(str(self.record_path), np.stack([self.owner, self.carry], axis=1), RATE)
 
 
 def hangul_only(text: str) -> str:
@@ -191,7 +249,7 @@ def run_live(args) -> int:
         if cancel.is_set():
             return
         saying["text"] += " " + text
-        saying["until"] = time.time() + len(wav) / rate + 0.6
+        saying["until"] = time.time() + len(wav) / rate + 0.5
         sound.play(wav, rate)
         note("carry speaks", text=text)
         end = time.time() + len(wav) / rate
@@ -243,6 +301,8 @@ def run_live(args) -> int:
     stream = recogniser.create_stream()
     worker: threading.Thread | None = None
     last_partial = ""
+    was_talking = False
+    loud_blocks = 0
     try:
         while True:
             chunk = sound.read()
@@ -254,6 +314,19 @@ def run_live(args) -> int:
             partial = recogniser.get_result(stream).strip()
             busy = worker is not None and worker.is_alive()
             talking = time.time() < saying["until"]
+            if was_talking and not talking and not cancel.is_set():
+                # carry just finished a line uninterrupted: anything half-heard is its own tail
+                if partial:
+                    note("own voice ignored", heard=partial)
+                recogniser.reset(stream)
+                partial = last_partial = ""
+            was_talking = talking
+            loud_blocks = loud_blocks + 1 if float(np.sqrt((chunk ** 2).mean())) > BARGE_IN_RMS else 0
+            if USE_AEC and busy and not cancel.is_set() and loud_blocks >= 2 and saying["text"]:
+                cancel.set()                   # the owner spoke over the answer
+                sound.stop()
+                saying["until"] = 0.0
+                note("owner interrupts", after_ms=200)
             if partial and partial != last_partial:
                 last_partial = partial
                 if talking and is_echo(partial, saying["text"]):
@@ -261,7 +334,7 @@ def run_live(args) -> int:
                     recogniser.reset(stream)
                     last_partial = ""
                     continue
-                if busy and not cancel.is_set() and len(hangul_only(partial)) >= BARGE_IN_CHARS:
+                if not USE_AEC and busy and not cancel.is_set() and len(hangul_only(partial)) >= BARGE_IN_CHARS:
                     cancel.set()               # the owner spoke over the answer
                     sound.stop()
                     note("owner interrupts", heard=partial)
