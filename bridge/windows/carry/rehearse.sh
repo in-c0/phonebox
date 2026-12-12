@@ -12,6 +12,6 @@ for n in $(seq 1 "$RUNS"); do
   "$PY" "$HERE/carry.py" --memory "$OUT/memory-$n.sqlite" rehearse \
     --script "1=$IN/q01-ko.wav" "14=$IN/q02-ko.wav" "27=$IN/q04-ko.wav" \
     --record "$OUT/room-$n.wav" --log "$OUT/run-$n.jsonl" 2>&1 \
-    | grep -E "^you|^carry|interrupts"
+    | grep -E "^you|^carry|^stages|interrupts|early"
   echo "--- run $n"
 done

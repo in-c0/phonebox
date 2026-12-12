@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import queue
 import re
 import sqlite3
 import sys
@@ -147,7 +148,10 @@ class Brain:
         except requests.RequestException:
             return False
 
-    def stream(self, messages: list[dict], cancel: threading.Event | None = None):
+    def stream(self, messages: list[dict], cancel: threading.Event | None = None, stats: dict | None = None):
+        """`stats`, when given, receives the time to the first token and llama-server's own timings."""
+        stats = {} if stats is None else stats
+        t = time.perf_counter()
         body = {
             "messages": messages,
             "stream": True,
@@ -171,7 +175,16 @@ class Brain:
                 data = raw[6:]
                 if data == b"[DONE]":
                     break
-                delta = json.loads(data)["choices"][0].get("delta", {}).get("content") or ""
+                event = json.loads(data)
+                timings = event.get("timings")
+                if timings:
+                    stats["prompt_tokens"] = timings.get("prompt_n")
+                    stats["prompt_ms"] = round(timings.get("prompt_ms") or 0)
+                    stats["tokens_per_s"] = round(timings.get("predicted_per_second") or 0, 1)
+                choices = event.get("choices") or [{}]
+                delta = choices[0].get("delta", {}).get("content") or ""
+                if delta and "first_token_s" not in stats:
+                    stats["first_token_s"] = round(time.perf_counter() - t, 3)
                 buf += delta
                 while True:
                     m = SENTENCE_END.match(buf)
@@ -251,13 +264,17 @@ class Carry:
         )
 
     def turn(self, audio: np.ndarray, on_audio=None, cancel: threading.Event | None = None) -> dict:
-        """One turn from a recording. `on_audio(wav, rate)` is called per spoken chunk as soon as it exists."""
+        """One turn from a recording. `on_audio(wav, rate, text)` is called per spoken chunk as soon as it exists."""
         t0 = time.perf_counter()
         heard = self.ears.hear(audio, hint=f"{OWNER}, carry")
         return self.respond(heard, t0, on_audio, cancel)
 
-    def respond(self, heard: dict, t0: float, on_audio=None, cancel: threading.Event | None = None) -> dict:
-        """Answer something already transcribed. `t0` is when the owner stopped speaking."""
+    def respond(self, heard: dict, t0: float, on_audio=None, cancel: threading.Event | None = None,
+                reply: "Reply | None" = None) -> dict:
+        """Answer something already transcribed. `t0` is when the owner stopped speaking.
+
+        `on_audio(wav, rate, text)` is called per spoken chunk. `reply` is an answer that was
+        started early, while the owner was still pausing; it must be for the same words."""
         out = {"heard": heard, "sentences": [], "first_audio_s": None}
         if not heard["text"]:
             out["reply"] = ""
@@ -265,33 +282,77 @@ class Carry:
         m = REMEMBER.match(heard["text"])
         if m:
             self.memory.remember((m.group(1) or m.group(2)).strip())
-        msgs = self.messages(heard["text"], heard["lang"])
-        t_llm = time.perf_counter()
-        first_sentence_s = None
+        early = reply is not None
+        if reply is None:
+            reply = Reply(self, heard, cancel)
+        # Where the time to the first sound goes. `start_s` is negative when the answer was
+        # started before the pause that ends the turn had run out.
+        stages = {"started_early": early, "start_s": round(reply.t_start - t0, 3)}
         parts = []
-        for sentence in self.brain.stream(msgs, cancel):
-            if first_sentence_s is None:
-                first_sentence_s = time.perf_counter() - t_llm
-            t_tts = time.perf_counter()
-            wav = self.mouth.say(sentence, heard["lang"])
-            tts_s = time.perf_counter() - t_tts
+        for sentence, wav, tts_s, ready_at in reply.chunks():
             if out["first_audio_s"] is None:
                 out["first_audio_s"] = round(time.perf_counter() - t0, 3)
+                stages["first_chunk_ready_s"] = round(ready_at - t0, 3)
+                stages["first_chunk_tts_s"] = round(tts_s, 3)
+                stages["first_chunk_chars"] = len(sentence)
             out["sentences"].append(
                 {"text": sentence, "tts_s": round(tts_s, 3), "audio_s": round(len(wav) / self.mouth.rate, 2)}
             )
             parts.append(sentence)
             if on_audio:
-                on_audio(wav, self.mouth.rate)
-            if cancel is not None and cancel.is_set():
+                on_audio(wav, self.mouth.rate, sentence)
+            if reply.cancel.is_set():
                 break
-        out["llm_first_sentence_s"] = round(first_sentence_s, 3) if first_sentence_s else None
+        stages.update(reply.stats)
+        if reply.error:
+            out["error"] = reply.error
+        out["stages"] = stages
+        out["llm_first_sentence_s"] = reply.stats.get("first_clause_s")
         out["total_s"] = round(time.perf_counter() - t0, 3)
         out["reply"] = " ".join(parts)
         self.memory.add_turn("user", heard["text"])
         if parts:
             self.memory.add_turn("assistant", out["reply"])
         return out
+
+
+class Reply:
+    """An answer being made. The brain and the voice run ahead on their own thread; the caller
+    takes each spoken chunk when it wants it. Nothing is remembered until `respond` uses it,
+    so a reply started on a guess can be thrown away with `cancel.set()`."""
+
+    def __init__(self, carry: Carry, heard: dict, cancel: threading.Event | None = None) -> None:
+        self.text = heard["text"]
+        self.cancel = cancel or threading.Event()
+        self.stats: dict = {}
+        self.error: str | None = None
+        self.t_start = time.perf_counter()
+        self._ready: "queue.Queue" = queue.Queue()
+        self._thread = threading.Thread(target=self._make, args=(carry, heard), daemon=True)
+        self._thread.start()
+
+    def _make(self, carry: Carry, heard: dict) -> None:
+        sentences = carry.brain.stream(carry.messages(heard["text"], heard["lang"]), self.cancel, self.stats)
+        try:
+            for sentence in sentences:
+                self.stats.setdefault("first_clause_s", round(time.perf_counter() - self.t_start, 3))
+                t = time.perf_counter()
+                wav = carry.mouth.say(sentence, heard["lang"])
+                if self.cancel.is_set():
+                    break
+                self._ready.put((sentence, wav, time.perf_counter() - t, time.perf_counter()))
+        except Exception as e:  # the brain went away mid-answer; the turn ends with what was said
+            self.error = repr(e)
+        finally:
+            sentences.close()  # frees the model's single slot straight away
+            self._ready.put(None)
+
+    def chunks(self):
+        while True:
+            item = self._ready.get()
+            if item is None:
+                return
+            yield item
 
 
 def load_wav_16k(path: Path) -> np.ndarray:
@@ -313,7 +374,7 @@ def run_file(args) -> int:
     results = []
     for i, wav_path in enumerate(args.inputs, 1):
         chunks: list[np.ndarray] = []
-        result = carry.turn(load_wav_16k(Path(wav_path)), on_audio=lambda w, r: chunks.append(w))
+        result = carry.turn(load_wav_16k(Path(wav_path)), on_audio=lambda w, r, _text: chunks.append(w))
         result["input"] = str(wav_path)
         if chunks:
             gap = np.zeros(int(carry.mouth.rate * 0.18), dtype=np.float32)

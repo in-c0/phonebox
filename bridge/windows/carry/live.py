@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from carry import LLM_URL, MODELS, Carry, load_wav_16k
+from carry import LLM_URL, MODELS, Carry, Reply, load_wav_16k
 
 RATE = 16000        # what the recogniser hears
 BLOCK = 1600        # 100 ms
@@ -37,6 +37,9 @@ USE_AEC = os.environ.get("CARRY_AEC", "1") == "1"
 # With echo cancelled, a voice over carry shows up as plain loudness: residual echo measured
 # 0.0002 RMS against 0.02-0.05 for speech (simulated room). Two loud blocks = 200 ms.
 BARGE_IN_RMS = float(os.environ.get("CARRY_BARGE_IN_RMS", "0.006"))
+# Start the answer once the owner has been quiet this long with the words unchanged, without
+# waiting for the full pause. 0 turns it off.
+EARLY_START_S = float(os.environ.get("CARRY_EARLY_START_S", "0.3"))
 
 
 def tone(freqs, seconds: float, rate: int = 44100, volume: float = 0.12) -> np.ndarray:
@@ -238,14 +241,14 @@ def run_live(args) -> int:
     else:
         sound = RealSound()
 
-    cancel = threading.Event()
+    cancel = threading.Event()            # set to stop the answer being spoken; one per answer
     saying = {"text": "", "until": 0.0}   # what carry is speaking right now, for the echo check
     events = []
 
     def note(kind: str, **more) -> None:
         events.append({"at": round(time.perf_counter() - started, 2), "event": kind, **more})
 
-    def play(wav: np.ndarray, rate: int, text: str) -> None:
+    def play(wav: np.ndarray, rate: int, text: str, cancel: threading.Event) -> None:
         if cancel.is_set():
             return
         saying["text"] += " " + text
@@ -260,39 +263,18 @@ def run_live(args) -> int:
                 return
             time.sleep(0.02)
 
-    def answer(heard: dict, t_end: float) -> None:
+    def answer(heard: dict, t_end: float, reply: Reply) -> None:
         saying["text"] = ""
-        lines: "queue.Queue" = queue.Queue()
-
-        def player() -> None:  # speaks finished chunks in order while the next one is being made
-            while True:
-                item = lines.get()
-                if item is None:
-                    return
-                play(*item)
-
-        voice = threading.Thread(target=player, daemon=True)
-        voice.start()
-        result = carry.respond(heard, t_end, cancel=cancel,
-                               on_audio=lambda w, r: lines.put((w, r, carry.last_sentence)))
-        lines.put(None)
-        voice.join()
-        result["interrupted"] = cancel.is_set()
+        # The reply makes its next chunk on its own thread while this one is being spoken.
+        result = carry.respond(heard, t_end, reply=reply,
+                               on_audio=lambda w, r, text: play(w, r, text, reply.cancel))
+        result["interrupted"] = reply.cancel.is_set()
         print(f"you   : {heard['text']}")
         print(f"carry : {result.get('reply', '')}   [first sound {result['first_audio_s']} s"
               + (", interrupted]" if result["interrupted"] else "]"), flush=True)
+        print(f"stages: {json.dumps(result.get('stages', {}), ensure_ascii=False)}", flush=True)
         log.write(json.dumps(result, ensure_ascii=False) + chr(10))
         log.flush()
-
-    # The echo check needs the words being spoken; note each chunk as it is synthesised.
-    original_say = carry.mouth.say
-
-    def say_and_note(text: str, lang: str) -> np.ndarray:
-        carry.last_sentence = text
-        return original_say(text, lang)
-
-    carry.last_sentence = ""
-    carry.mouth.say = say_and_note
 
     print(f"carry is listening (pause {PAUSE_S} s ends a turn). Ctrl+C to stop. Log: {log_path}", flush=True)
     started = time.perf_counter()
@@ -302,7 +284,8 @@ def run_live(args) -> int:
     worker: threading.Thread | None = None
     last_partial = ""
     was_talking = False
-    loud_blocks = 0
+    loud_blocks = quiet_blocks = 0
+    early: Reply | None = None   # an answer started on the words so far, before the pause ran out
     try:
         while True:
             chunk = sound.read()
@@ -321,7 +304,9 @@ def run_live(args) -> int:
                 recogniser.reset(stream)
                 partial = last_partial = ""
             was_talking = talking
-            loud_blocks = loud_blocks + 1 if float(np.sqrt((chunk ** 2).mean())) > BARGE_IN_RMS else 0
+            loud = float(np.sqrt((chunk ** 2).mean())) > BARGE_IN_RMS
+            loud_blocks = loud_blocks + 1 if loud else 0
+            quiet_blocks = 0 if loud else quiet_blocks + 1
             if USE_AEC and busy and not cancel.is_set() and loud_blocks >= 2 and saying["text"]:
                 cancel.set()                   # the owner spoke over the answer
                 sound.stop()
@@ -334,25 +319,45 @@ def run_live(args) -> int:
                     recogniser.reset(stream)
                     last_partial = ""
                     continue
+                quiet_blocks = 0   # new words: wait for them to settle before guessing
                 if not USE_AEC and busy and not cancel.is_set() and len(hangul_only(partial)) >= BARGE_IN_CHARS:
                     cancel.set()               # the owner spoke over the answer
                     sound.stop()
                     note("owner interrupts", heard=partial)
+            # The owner has gone quiet and the words have stopped changing: start the answer
+            # now. If the pause turns out to be the end of the turn the answer is already on
+            # its way; if more words come, it is thrown away.
+            if (EARLY_START_S > 0 and partial and not talking and quiet_blocks * BLOCK / RATE >= EARLY_START_S
+                    and (early is None or early.text != partial)):
+                if early is not None:
+                    early.cancel.set()
+                    note("early answer dropped", was=early.text, now=partial)
+                early = Reply(carry, {"text": partial, "lang": "ko", "engine": "zipformer-ko-streaming"})
+                note("answer started early", text=partial)
             if recogniser.is_endpoint(stream):
                 t_end = time.perf_counter() - PAUSE_S  # the owner stopped a pause ago
                 text = partial
                 recogniser.reset(stream)
                 last_partial = ""
                 if not text or (talking and is_echo(text, saying["text"])):
+                    if early is not None:
+                        early.cancel.set()
+                        early = None
                     continue
                 if busy:
                     cancel.set()
                     worker.join()
-                cancel.clear()
+                heard = {"text": text, "lang": "ko", "engine": "zipformer-ko-streaming"}
+                if early is not None and early.text != text:
+                    early.cancel.set()
+                    note("early answer dropped", was=early.text, now=text)
+                    early = None
+                reply = early or Reply(carry, heard)
+                early = None
+                cancel = reply.cancel
                 note("owner finished", text=text)
                 sound.play(EARCONS["thinking"], 44100)
-                heard = {"text": text, "lang": "ko", "engine": "zipformer-ko-streaming"}
-                worker = threading.Thread(target=answer, args=(heard, t_end), daemon=True)
+                worker = threading.Thread(target=answer, args=(heard, t_end, reply), daemon=True)
                 worker.start()
     except KeyboardInterrupt:
         cancel.set()
