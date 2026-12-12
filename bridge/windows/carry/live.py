@@ -1,0 +1,294 @@
+"""Live conversation.
+
+The recogniser runs while the owner is talking, so the words are ready the moment the turn
+ends. A turn ends after a pause (CARRY_PAUSE_S, default 0.7 s). Speaking over carry stops it.
+
+Echo: carry's own voice comes back through the microphone. Words heard while carry is
+speaking are compared with what carry is saying; if they are mostly its own words they are
+dropped instead of being treated as the owner interrupting.
+
+Two sound paths share the same loop:
+  mic        the real microphone and speakers (sounddevice)
+  rehearse   a scripted owner (recordings played at set times) in a simulated room where
+             carry's voice leaks back into the microphone. Silent, repeatable, real time.
+"""
+from __future__ import annotations
+
+import json
+import os
+import queue
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+from carry import LLM_URL, MODELS, Carry, load_wav_16k
+
+RATE = 16000
+BLOCK = 1600  # 100 ms
+PAUSE_S = float(os.environ.get("CARRY_PAUSE_S", "0.7"))
+BARGE_IN_CHARS = 4  # syllables heard over carry before it stops; fewer stops it on its own echo
+
+
+def tone(freqs, seconds: float, rate: int = 44100, volume: float = 0.12) -> np.ndarray:
+    """A soft glide through `freqs`; the earcons are made here so no sound file is needed."""
+    n = int(rate * seconds)
+    f = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(freqs)), freqs)
+    wave = np.sin(2 * np.pi * np.cumsum(f) / rate)
+    envelope = np.minimum(1, np.minimum(np.arange(n), n - np.arange(n)) / (rate * 0.03))
+    return (wave * envelope * volume).astype(np.float32)
+
+
+EARCONS = {"thinking": tone([520, 520], 0.09), "stopped": tone([660, 440], 0.16)}
+
+
+def to_16k(wav: np.ndarray, rate: int) -> np.ndarray:
+    if rate == RATE:
+        return wav
+    n = int(len(wav) * RATE / rate)
+    return np.interp(np.linspace(0, len(wav) - 1, n), np.arange(len(wav)), wav).astype(np.float32)
+
+
+class RealSound:
+    """The PC's default microphone and speakers."""
+
+    def __init__(self) -> None:
+        import sounddevice as sd
+
+        self.sd = sd
+        self.blocks: "queue.Queue[np.ndarray]" = queue.Queue()
+        self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK,
+                                     callback=lambda d, *_: self.blocks.put(d[:, 0].copy()))
+        self.stream.start()
+
+    def read(self) -> np.ndarray | None:
+        return self.blocks.get()
+
+    def play(self, wav: np.ndarray, rate: int) -> None:
+        self.sd.play(wav, rate)
+
+    def stop(self) -> None:
+        self.sd.stop()
+
+    def close(self) -> None:
+        self.stream.stop()
+
+
+class RehearsalRoom:
+    """A scripted owner and a room with echo, paced in real time, with no sound device.
+
+    `script` is a list of (seconds from start, wav path). Whatever carry plays is mixed back
+    into the microphone at `leak` of its level, as a speaker near a microphone would do.
+    The whole room (owner + carry) is written to `record_path` so the run can be listened to.
+    """
+
+    def __init__(self, script: list[tuple[float, str]], leak: float, record_path: Path, tail_s: float = 14.0) -> None:
+        end = 0.0
+        clips = []
+        for at, path in script:
+            audio = load_wav_16k(Path(path))
+            clips.append((int(at * RATE), audio))
+            end = max(end, at + len(audio) / RATE)
+        self.total = int((end + tail_s) * RATE)
+        self.owner = np.zeros(self.total, dtype=np.float32)
+        for start, audio in clips:
+            self.owner[start:start + len(audio)] += audio[: self.total - start]
+        self.carry = np.zeros(self.total, dtype=np.float32)
+        self.leak = leak
+        self.pos = 0
+        self.lock = threading.Lock()
+        self.play_from = self.play_to = 0
+        self.record_path = record_path
+        self.t0 = time.perf_counter()
+
+    def read(self) -> np.ndarray | None:
+        if self.pos + BLOCK > self.total:
+            return None
+        due = self.t0 + (self.pos + BLOCK) / RATE
+        delay = due - time.perf_counter()
+        if delay > 0:
+            time.sleep(delay)
+        with self.lock:
+            block = self.owner[self.pos:self.pos + BLOCK] + self.leak * self.carry[self.pos:self.pos + BLOCK]
+        self.pos += BLOCK
+        return block.astype(np.float32)
+
+    def play(self, wav: np.ndarray, rate: int) -> None:
+        audio = to_16k(wav, rate)
+        with self.lock:
+            start = int((time.perf_counter() - self.t0) * RATE) + 800  # 50 ms output delay
+            audio = audio[: max(0, self.total - start)]
+            self.carry[start:start + len(audio)] = audio
+            self.play_from, self.play_to = start, start + len(audio)
+
+    def stop(self) -> None:
+        with self.lock:
+            now = int((time.perf_counter() - self.t0) * RATE)
+            if now < self.play_to:
+                self.carry[max(now, self.play_from):self.play_to] = 0
+                self.play_to = now
+
+    def close(self) -> None:
+        room = np.stack([self.owner, self.carry], axis=1)  # left = owner, right = carry
+        sf.write(str(self.record_path), room, RATE)
+
+
+def hangul_only(text: str) -> str:
+    return "".join(c for c in text if "가" <= c <= "힣")
+
+
+def is_echo(heard: str, saying: str) -> bool:
+    """True when what the microphone heard is mostly what carry itself is saying."""
+    h, s = hangul_only(heard), hangul_only(saying)
+    if len(h) < 2 or not s:
+        return False
+    pairs = [h[i:i + 2] for i in range(len(h) - 1)]
+    by_pair = sum(1 for p in pairs if p in s) / len(pairs)
+    by_char = sum(1 for c in h if c in s) / len(h)  # survives one misheard syllable
+    return by_pair >= 0.5 or by_char >= 0.75
+
+
+def run_live(args) -> int:
+    import sherpa_onnx
+
+    carry = Carry(Path(args.memory))
+    if not carry.brain.ready():
+        print(f"brain not reachable at {LLM_URL}; start it with start-brain.ps1", file=sys.stderr)
+        return 2
+    z = str(MODELS / "zipformer-ko") + "/"
+    recogniser = sherpa_onnx.OnlineRecognizer.from_transducer(
+        tokens=z + "tokens.txt",
+        encoder=z + "encoder-epoch-99-avg-1.int8.onnx",
+        decoder=z + "decoder-epoch-99-avg-1.onnx",
+        joiner=z + "joiner-epoch-99-avg-1.int8.onnx",
+        num_threads=2, sample_rate=RATE, feature_dim=80, decoding_method="greedy_search",
+        enable_endpoint_detection=True,
+        rule1_min_trailing_silence=2.4,      # nothing said
+        rule2_min_trailing_silence=PAUSE_S,  # said something, then paused
+        rule3_min_utterance_length=30.0,
+    )
+    log_path = Path(args.log) if args.log else MODELS / "logs" / f"live-{int(time.time())}.jsonl"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log = log_path.open("w", encoding="utf-8")
+
+    if args.mode == "rehearse":
+        script = [(float(item.split("=", 1)[0]), item.split("=", 1)[1]) for item in args.script]
+        sound = RehearsalRoom(script, args.leak, Path(args.record))
+    else:
+        sound = RealSound()
+
+    cancel = threading.Event()
+    saying = {"text": "", "until": 0.0}   # what carry is speaking right now, for the echo check
+    events = []
+
+    def note(kind: str, **more) -> None:
+        events.append({"at": round(time.perf_counter() - started, 2), "event": kind, **more})
+
+    def play(wav: np.ndarray, rate: int, text: str) -> None:
+        if cancel.is_set():
+            return
+        saying["text"] += " " + text
+        saying["until"] = time.time() + len(wav) / rate + 0.6
+        sound.play(wav, rate)
+        note("carry speaks", text=text)
+        end = time.time() + len(wav) / rate
+        while time.time() < end:
+            if cancel.is_set():
+                sound.stop()
+                saying["until"] = time.time() + 0.3
+                return
+            time.sleep(0.02)
+
+    def answer(heard: dict, t_end: float) -> None:
+        saying["text"] = ""
+        lines: "queue.Queue" = queue.Queue()
+
+        def player() -> None:  # speaks finished chunks in order while the next one is being made
+            while True:
+                item = lines.get()
+                if item is None:
+                    return
+                play(*item)
+
+        voice = threading.Thread(target=player, daemon=True)
+        voice.start()
+        result = carry.respond(heard, t_end, cancel=cancel,
+                               on_audio=lambda w, r: lines.put((w, r, carry.last_sentence)))
+        lines.put(None)
+        voice.join()
+        result["interrupted"] = cancel.is_set()
+        print(f"you   : {heard['text']}")
+        print(f"carry : {result.get('reply', '')}   [first sound {result['first_audio_s']} s"
+              + (", interrupted]" if result["interrupted"] else "]"), flush=True)
+        log.write(json.dumps(result, ensure_ascii=False) + chr(10))
+        log.flush()
+
+    # The echo check needs the words being spoken; note each chunk as it is synthesised.
+    original_say = carry.mouth.say
+
+    def say_and_note(text: str, lang: str) -> np.ndarray:
+        carry.last_sentence = text
+        return original_say(text, lang)
+
+    carry.last_sentence = ""
+    carry.mouth.say = say_and_note
+
+    print(f"carry is listening (pause {PAUSE_S} s ends a turn). Ctrl+C to stop. Log: {log_path}", flush=True)
+    started = time.perf_counter()
+    if args.mode == "rehearse":
+        sound.t0 = started
+    stream = recogniser.create_stream()
+    worker: threading.Thread | None = None
+    last_partial = ""
+    try:
+        while True:
+            chunk = sound.read()
+            if chunk is None:
+                break
+            stream.accept_waveform(RATE, chunk)
+            while recogniser.is_ready(stream):
+                recogniser.decode_stream(stream)
+            partial = recogniser.get_result(stream).strip()
+            busy = worker is not None and worker.is_alive()
+            talking = time.time() < saying["until"]
+            if partial and partial != last_partial:
+                last_partial = partial
+                if talking and is_echo(partial, saying["text"]):
+                    note("own voice ignored", heard=partial)
+                    recogniser.reset(stream)
+                    last_partial = ""
+                    continue
+                if busy and not cancel.is_set() and len(hangul_only(partial)) >= BARGE_IN_CHARS:
+                    cancel.set()               # the owner spoke over the answer
+                    sound.stop()
+                    note("owner interrupts", heard=partial)
+            if recogniser.is_endpoint(stream):
+                t_end = time.perf_counter() - PAUSE_S  # the owner stopped a pause ago
+                text = partial
+                recogniser.reset(stream)
+                last_partial = ""
+                if not text or (talking and is_echo(text, saying["text"])):
+                    continue
+                if busy:
+                    cancel.set()
+                    worker.join()
+                cancel.clear()
+                note("owner finished", text=text)
+                sound.play(EARCONS["thinking"], 44100)
+                heard = {"text": text, "lang": "ko", "engine": "zipformer-ko-streaming"}
+                worker = threading.Thread(target=answer, args=(heard, t_end), daemon=True)
+                worker.start()
+    except KeyboardInterrupt:
+        cancel.set()
+        sound.stop()
+    if worker is not None:
+        worker.join(timeout=30)
+    sound.close()
+    log.write(json.dumps({"events": events}, ensure_ascii=False) + chr(10))
+    log.close()
+    for e in events:
+        print(e)
+    return 0

@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import queue
 import re
 import sqlite3
 import sys
@@ -52,6 +51,8 @@ SYSTEM = (
 )
 
 # A sentence ends at ., !, ? or their CJK forms, or at a Korean clause long enough to speak.
+# The first thing said may stop at a comma, so the voice starts before the sentence is finished.
+FIRST_CLAUSE = re.compile(r"(.{10,}?[,，])(\s+)", re.S)
 SENTENCE_END = re.compile(r"(.+?[.!?。!?…]+[\"')\]]*)(\s+|$)", re.S)
 
 
@@ -161,7 +162,7 @@ class Brain:
             f"{LLM_URL}/v1/chat/completions", json=body, stream=True, timeout=120
         ) as r:
             r.raise_for_status()
-            buf = ""
+            buf, spoken = "", 0
             for raw in r.iter_lines():
                 if cancel is not None and cancel.is_set():
                     return
@@ -174,8 +175,11 @@ class Brain:
                 buf += delta
                 while True:
                     m = SENTENCE_END.match(buf)
+                    if not m and spoken == 0:
+                        m = FIRST_CLAUSE.match(buf)
                     if not m:
                         break
+                    spoken += 1
                     yield m.group(1).strip()
                     buf = buf[m.end():]
             if buf.strip():
@@ -247,9 +251,13 @@ class Carry:
         )
 
     def turn(self, audio: np.ndarray, on_audio=None, cancel: threading.Event | None = None) -> dict:
-        """One turn. `on_audio(wav, rate)` is called per spoken sentence as soon as it exists."""
+        """One turn from a recording. `on_audio(wav, rate)` is called per spoken chunk as soon as it exists."""
         t0 = time.perf_counter()
         heard = self.ears.hear(audio, hint=f"{OWNER}, carry")
+        return self.respond(heard, t0, on_audio, cancel)
+
+    def respond(self, heard: dict, t0: float, on_audio=None, cancel: threading.Event | None = None) -> dict:
+        """Answer something already transcribed. `t0` is when the owner stopped speaking."""
         out = {"heard": heard, "sentences": [], "first_audio_s": None}
         if not heard["text"]:
             out["reply"] = ""
@@ -327,74 +335,6 @@ def run_file(args) -> int:
     return 0
 
 
-def run_mic(args) -> int:
-    """Live loop: speak, pause, carry answers. Speaking over the answer stops it."""
-    import sounddevice as sd
-    from faster_whisper.vad import VadOptions, get_speech_timestamps
-
-    carry = Carry(Path(args.memory))
-    if not carry.brain.ready():
-        print(f"brain not reachable at {LLM_URL}; start it with start-brain.ps1", file=sys.stderr)
-        return 2
-    rate, block = 16000, 1600  # 100 ms blocks
-    mic: "queue.Queue[np.ndarray]" = queue.Queue()
-    stream = sd.InputStream(samplerate=rate, channels=1, dtype="float32", blocksize=block,
-                            callback=lambda d, *_: mic.put(d[:, 0].copy()))
-    vad = VadOptions(min_silence_duration_ms=300, speech_pad_ms=100)
-    speaking = threading.Event()   # carry's voice is playing
-    cancel = threading.Event()
-
-    def play(wav: np.ndarray, r: int) -> None:
-        if cancel.is_set():
-            return
-        speaking.set()
-        sd.play(wav, r)
-        while sd.get_stream().active:
-            if cancel.is_set():
-                sd.stop()
-                break
-            time.sleep(0.03)
-        speaking.clear()
-
-    print("carry is listening. Ctrl+C to stop.")
-    buf = np.zeros(0, dtype=np.float32)
-    silent_blocks, in_speech = 0, False
-    worker: threading.Thread | None = None
-    with stream:
-        try:
-            while True:
-                chunk = mic.get()
-                buf = np.concatenate([buf, chunk])[-rate * 30:]
-                tail = buf[-rate:]  # judge the last second
-                has_speech = bool(get_speech_timestamps(tail, vad)) and float(np.abs(chunk).mean()) > 0.008
-                if has_speech:
-                    if speaking.is_set() or (worker and worker.is_alive()):
-                        cancel.set()  # barge-in: the owner spoke over the answer
-                    in_speech, silent_blocks = True, 0
-                elif in_speech:
-                    silent_blocks += 1
-                    if silent_blocks >= 7:  # 700 ms of quiet ends the turn
-                        utterance, buf = buf.copy(), np.zeros(0, dtype=np.float32)
-                        in_speech, silent_blocks = False, 0
-                        if worker and worker.is_alive():
-                            worker.join()
-                        cancel.clear()
-
-                        def answer(u=utterance):
-                            r = carry.turn(u, on_audio=play, cancel=cancel)
-                            if r["heard"]["text"]:
-                                print(f"you   : {r['heard']['text']}")
-                                print(f"carry : {r.get('reply', '')}   [first sound {r['first_audio_s']} s]")
-
-                        worker = threading.Thread(target=answer, daemon=True)
-                        worker.start()
-                else:
-                    buf = buf[-rate * 2:]  # keep two seconds of lead-in while idle
-        except KeyboardInterrupt:
-            cancel.set()
-    return 0
-
-
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -403,9 +343,19 @@ def main() -> int:
     f = sub.add_parser("file")
     f.add_argument("--in", dest="inputs", nargs="+", required=True)
     f.add_argument("--out", required=True)
-    sub.add_parser("mic")
+    m = sub.add_parser("mic")
+    m.add_argument("--log", default=None)
+    r = sub.add_parser("rehearse")
+    r.add_argument("--script", nargs="+", required=True, help="SECONDS=question.wav ...")
+    r.add_argument("--leak", type=float, default=0.3, help="how much of carry's voice returns to the microphone")
+    r.add_argument("--record", required=True, help="stereo wav of the room: left owner, right carry")
+    r.add_argument("--log", default=None)
     args = p.parse_args()
-    return run_file(args) if args.mode == "file" else run_mic(args)
+    if args.mode == "file":
+        return run_file(args)
+    from live import run_live
+
+    return run_live(args)
 
 
 if __name__ == "__main__":
