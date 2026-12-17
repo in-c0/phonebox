@@ -71,6 +71,9 @@ frame of scrolling, whichever is larger. "Before" is not a build with following 
 
 Carry takes a touch only where the app under it would lose nothing. Not over buttons, rows, scrolling areas (most home screens count as one), large views that draw themselves such as games and video, the
 keyboard, another window, or the side strips of the back gesture. There the touch goes to the app, as if Carry were not there. "Play with me" lifts this for a minute.
+
+When the screen has no room at its size and distance, it sits closer to the text (2 dp), then gets smaller (48 dp, then 28 dp), until it next changes place. It never covers text. Only when
+even that does not fit does it leave, and if a change the owner just asked for is the reason, it says so.
 Carry sees only what an app tells accessibility services. A game that names none of its parts inside other views can still be missed.
 
 "Go away" (저리 가) switches the body off until "come back" (돌아와). "Get out of the way" (비켜) makes it sit somewhere else.

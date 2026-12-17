@@ -112,6 +112,17 @@ class BodyTest {
         s.to(v.copy(nature = Nature.DEFAULT.with(mapOf("speed" to 99999f)))); assertEquals(780f, s.now.nature["speed"], 0f); assertEquals(80f, s.now.nature["size"], 0f)
         val bad = Nature.LIMITS.entries.flatMap { (k, l) -> listOf(mapOf(k to l.lo), mapOf(k to l.hi)) }.firstOrNull { Rehearsal.fails(Nature.DEFAULT.with(it)) != null } ?: return
         val (k, x) = bad.entries.first(); val old = Natures({ "a\t-\t0\tok\tsize=80\nb\ta\t0\told\t$k=$x" }, {}); assertEquals("a", old.now.id); assertTrue(old.to(old.history.last()) is Verdict.Refused) }
+    /** The Flip7: cover, open, half open. With normal and with large text. */
+    private val rooms = listOf(Box(0f, 24f, 360f, 396f), Box(0f, 30f, 412f, 930f), Box(0f, 30f, 412f, 470f))
+    private fun page(r: Box, line: Float, gap: Float): Scene { val l = ArrayList<Thing>(); var y = r.t + 8f; while (y + line <= r.b) { l += Thing(next++, Box(16f, y, r.r - 16f, y + line), text = true, tappable = false, ledge = false); y += line + gap }; return Scene("page", r, l) }
+    @Test fun findsAPlaceAtEveryDistanceAndSize() { val d = Nature.LIMITS.getValue("distance"); val z = Nature.LIMITS.getValue("size")
+        for (r in rooms) for (line in listOf(60f, 130f)) for (gap in listOf(24f, 48f)) for (dist in listOf(d.lo, d.hi)) for (size in listOf(z.lo, z.hi)) { val what = "$r $line $gap $dist $size"
+            val s = page(r, line, gap); val n = calm().with(mapOf("distance" to dist, "size" to size)); val m = Mind(r.centre, Random(3)).apply { nature = n; see(s) }
+            var away = 0f; repeat(60) { m.run(.1f); if (!m.visible) away += .1f }; assertTrue("$what gone for $away", away < .11f); assertTrue(what, m.resting && s.things.none { it.box.hits(m.box) })
+            m.see(Scene("empty", r)); m.run(6f); assertEquals("$what back to its size", size, m.size.x, 0f) } }
+    @Test fun knowsWhenThereIsNoRoomAtAll() { val r = rooms[0]; val s = page(r, 20f, 1f); val m = Mind(r.centre, Random(3)).apply { nature = calm(); see(s); run(6f) }
+        assertFalse(m.visible); assertFalse(m.fits(Nature.DEFAULT)); m.see(Scene("empty", r)); m.run(1f); assertTrue(m.visible && m.fits(Nature.DEFAULT)) }
+    @Test fun leavesWhenToldAtEveryLimit() { for (k in listOf("grip", "energy", "curiosity")) for (v in Nature.LIMITS.getValue(k).let { listOf(it.lo, it.hi) }) { val m = mind(scene(card(500f), card(800f)), n = Nature.DEFAULT.with(mapOf(k to v))); m.run(3f); val at = m.flesh.at; m.aside(); m.run(1.2f); assertTrue("$k $v", (m.flesh.at - at).len > 100f) } }
     @Test fun movesOutOfTheWay() { val m = mind(scene(card(500f), card(800f))); val at = m.flesh.at; m.aside(); m.run(5f); assertTrue((m.flesh.at - at).len > 150f && m.resting) }
     @Test fun aSecretScreenTakesItOutOfTheHand() { val m = mind(scene(card(500f))); m.grab(P(100f, 300f)); m.run(.5f); m.see(scene(secret = true)); assertFalse(m.visible); assertTrue(m.resting)
         m.release(P(400f, 0f)); m.drag(P(9f, 9f)); m.run(1f); assertFalse(m.visible); m.see(scene(card(500f))); m.run(5f); assertTrue(m.visible && m.resting) }

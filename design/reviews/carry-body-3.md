@@ -33,3 +33,16 @@ Verdict: still no. Closed: 1, 5, 6, 7, 12, 14. Partly: 2, 3, 4, 8, 9, 11, 13, 15
 - **N1, blocker, brought in by the fix for 7:** every touch Carry makes was sent twice, because "null" means success there. Changed: `once()`, with a test that counts.
 - N2 games that draw themselves, N3 late looks after a change in the same window, N4 missed sentences, N5 ambiguous short ones, N8 a rare race, N9 digit labels: changed in the same commit.
 - N6 (leaves for a moment when an app answers later than 300 ms) and N7 (a full-screen system window would make it ungrabbable): to be judged on the phone.
+
+## Third look by the same reviewer, d6a7a261
+
+Yes for a first supervised run if every emulator round passed; no for a release. The rounds did not pass, so that yes does not stand:
+
+| commit | round | result |
+|---|---|---|
+| dcbfe952 | 1 | 24 of 24 |
+| d6a7a261 | 1 | 23 of 24: two of five throws never reached Carry |
+| d85bd354 | 1 | 23 of 24: the first throw never reached Carry |
+
+In both, no touch arrived and the touch window had been made anew around the swipe. Changed since: Carry's own captions and status no longer take it away,
+every removal notes its reason (`lost=` in the state), and a new check wants the window to stay put while nothing happens. Whether that was the cause is open until rounds pass.

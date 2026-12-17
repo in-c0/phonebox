@@ -14,7 +14,20 @@ enum class Work { NONE, ASLEEP, LISTENING, READING, THINKING, ACTING, DONE, REFU
  */
 class Mind(at: P, private val rnd: Random = Random.Default) {
     val flesh = Flesh(at); var doing = Doing.SIT; private set
-    var nature = Nature.DEFAULT
+    var nature = Nature.DEFAULT; set(v) { field = v; fit = 0; here = v }
+    /** [nature] as far as this screen has room for it: closer to the text, then smaller, for as long as it has to be. Never over the text. */
+    private var here = Nature.DEFAULT; private var fit = 0
+    private fun fitted(n: Nature, i: Int) = if (i == 0) n else n.with(mapOf("distance" to minOf(n["distance"], 2f), "size" to (if (i == 1) n["size"] else minOf(n["size"], if (i == 2) 48f else 28f))))
+    private fun spots(n: Nature = nature, keep: Boolean = true): List<Keepout.Seat> {
+        for (i in 0..3) { val m = fitted(n, i); val w = m["size"]; val s = Keepout.seats(scene, w, w * .46f, m); if (s.isNotEmpty()) { if (keep) { fit = i; here = m }; return s } }
+        return emptyList() }
+    /** Whether a Carry like [n] would find any place on this screen. */
+    fun fits(n: Nature) = scene.secret || scene.full || spots(n, keep = false).isNotEmpty()
+    private var wide = Nature.DEFAULT["size"]
+    /** Grows or shrinks to what fits, standing on the same spot. */
+    private fun resize(dt: Float) { val to = here["size"]; if (wide == to) return; val was = wide
+        wide = if (reduced || dt <= 0f || abs(to - wide) < .2f) to else wide + (to - wide) * (1 - exp(-dt * 14f))
+        val st = seat; if (st?.on != null && (doing == Doing.SIT || doing == Doing.LOOK)) { val d = P(0f, (was - wide) * .23f); flesh.carry(d); seat = st.copy(at = st.at + d) } }
     var reduced = false                     // the phone's "remove animations": no trips, no lean, changes place unseen
     var work = Work.NONE; set(v) { if (v != field) { if (field == Work.ASLEEP || v == Work.ASLEEP) lidsAt = now; field = v; wokeAt = now } }
     private var scene = Scene("", Box(0f, 0f, 400f, 900f)); private var now = 0f; private var since = 0f
@@ -22,7 +35,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     private var lidsAt = -9f; private var look: P? = null; private var lookUntil = 0f; private var wokeAt = 0f; private var nextIdle = 40f; private var nextBlink = 4f
     private var blinkAt = -9f; private var lostGripFor = 0f; private var finger = P(); private var dizzyOkAt = 0f; private val turns = ArrayDeque<Float>(); private var lastShake = P()
     private var badSeatFor = 0f; private var opened = -9f; private var ownMoves = ArrayDeque<Float>(); private var lastNotice = -99f; private var hardness = 0f; private var readyTo = .12f
-    val size get() = P(nature["size"], nature["size"] * .46f)
+    val size get() = P(wide, wide * .46f)
     val box get() = flesh.at.let { Box(it.x - size.x / 2, it.y - size.y / 2, it.x + size.x / 2, it.y + size.y / 2) }
     val visible get() = doing != Doing.GONE
     /** The thing it sits on or is on its way to; 0 for none. */
@@ -30,7 +43,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     /** Time passed without frames: plans and blinks move on, the body was still. */
     fun idleFor(s: Float) { now += s.coerceAtLeast(0f); since = minOf(since, now) }
     /** Nothing to draw until something happens: no frames at all. */
-    val resting get() = doing == Doing.GONE || doing == Doing.SIT && flesh.still && now - blinkAt > .4f && now - since > 1.4f && (look == null) && now - wokeAt > .6f
+    val resting get() = doing == Doing.GONE || doing == Doing.SIT && flesh.still && now - blinkAt > .4f && now - since > 1.4f && (look == null) && now - wokeAt > .6f && wide == here["size"]
     /** When to look again although nothing happened. */
     fun nextWake(): Float = if (doing == Doing.GONE) 60f else maxOf(.05f, minOf(if (asleep) 600f else minOf(nextBlink, if (nature["energy"] == 0f) nextBlink else nextIdle) - now, if (playUntil > now) playUntil - now + .05f else 600f))
     private val asleep get() = work == Work.ASLEEP
@@ -50,8 +63,8 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
                 if (seat != null) seat = st.copy(at = to, on = t)
             }
         }
-        trip?.on?.let { t -> s.find(t.id)?.let { m -> trip = trip!!.copy(at = P(m.box.l + m.box.w * trip!!.u, m.box.t - size.y / 2 - Keepout.FOOT), on = m) } ?: run { trip = null } }
-        if (was.app != s.app) { opened = now; seat = null; trip = null }        // the same Carry, at the same spot, in another app
+        trip?.on?.let { t -> s.find(t.id)?.let { m -> trip = trip!!.copy(at = P(m.box.l + m.box.w * trip!!.u, m.box.t - here["size"] * .23f - Keepout.FOOT), on = m) } ?: run { trip = null } }
+        if (was.app != s.app) { opened = now; seat = null; trip = null; if (fit > 0 && (doing == Doing.SIT || doing == Doing.LOOK)) best()?.let { start(it) } }        // the same Carry, at the same spot, in another app
         if ((doing == Doing.SIT || doing == Doing.LOOK) && !fine) wakeAgain()       // something came under it while it was still
         if (doing == Doing.GONE) { enter(Doing.SIT); if (!settledHere()) jumpTo(best()) }
     }
@@ -70,7 +83,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     fun goTo(to: P) { best(to)?.let { start(it) } }
 
     /** In the way: somewhere else, not just beside it. */
-    fun aside() { if (doing == Doing.GONE) return; Keepout.seats(scene, size.x, size.y, nature).filter { (it.at - flesh.at).len > 180f }.minByOrNull { (it.at - flesh.at).len }?.let { start(it) } }
+    fun aside() { if (doing == Doing.GONE) return; spots().filter { (it.at - flesh.at).len > 180f }.minByOrNull { (it.at - flesh.at).len }?.let { start(it) } }
 
     /** The owner asked to play: for a while it may be grabbed anywhere it sits, even over something that scrolls. */
     fun play(forS: Float) { playUntil = now + forS; wakeAgain() }
@@ -85,7 +98,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
         now += dt; hardness *= exp(-dt * 5f)
         if (doing == Doing.GONE) return
         shaken(f)
-        val w = size.x; val h = size.y; val room = scene.room.grow(-w / 2 - Keepout.SIDE, -h / 2)
+        resize(dt); val w = size.x; val h = size.y; val room = scene.room.grow(-w / 2 - Keepout.SIDE, -h / 2)
         val aim: Aim = when (doing) {
             Doing.HELD -> Aim.Held(finger)
             Doing.READY_TO_GO -> Aim.Rest(seat?.at)
@@ -149,10 +162,10 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     /** Takes the edge under it as its seat if this is a fine place to rest. */
     private fun settledHere(): Boolean {
         val t = scene.things.firstOrNull { it.ledge && abs(it.box.t - Keepout.FOOT - box.b) < 3f && flesh.at.x in it.box.l..it.box.r }
-        if (!Keepout.mayRest(box, scene, nature, t != null)) return false
+        if (!Keepout.mayRest(box, scene, here, t != null)) return false
         seat = Keepout.Seat(flesh.at, t, if (t == null) 0f else ((flesh.at.x - t.box.l) / t.box.w)); return true }
 
-    private val fine get() = Keepout.mayRest(box, scene, nature, seat?.on != null)
+    private val fine get() = Keepout.mayRest(box, scene, here, seat?.on != null)
     private fun footing(dt: Float, f: Feel) {
         // text or a button came under it: leave, after a moment, because lists flicker while they load
         if (fine || hardness > .05f) badSeatFor = 0f else badSeatFor += dt
@@ -172,11 +185,11 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
         if (e == 0f || scene.keyboard != null) return                                   // the owner is typing
         while (ownMoves.isNotEmpty() && now - ownMoves.first() > 600f) ownMoves.removeFirst()
         if (!reduced && ownMoves.size < (2 * e).roundToInt() && rnd.nextFloat() < (if (scene.home) .5f else .15f) * e) {
-            val c = Keepout.seats(scene, size.x, size.y, nature).filter { (it.at - flesh.at).len > 60f }
+            val c = spots().filter { (it.at - flesh.at).len > 60f }
             if (c.isNotEmpty()) { ownMoves.addLast(now); start(c[rnd.nextInt(c.size)]); return } }
         scene.things.filter { !it.text }.randomOrNull(rnd)?.let { attend(it.box.centre, .7f + rnd.nextFloat()) }
     }
-    private fun best(near: P = flesh.at) = Keepout.seats(scene, size.x, size.y, nature).minByOrNull { (it.at - near).len * (if (it.on == null) 1.6f else 1f) }
+    private fun best(near: P = flesh.at) = spots().minByOrNull { (it.at - near).len * (if (it.on == null) 1.6f else 1f) }
     private fun start(s: Keepout.Seat) {
         if (reduced) { jumpTo(s); return }
         val d = (s.at - flesh.at).len; noticed = if (nature["curiosity"] <= 1.5f || d < 160f) null else { val mid = flesh.at + (s.at - flesh.at) * .45f
@@ -185,7 +198,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
         tripSide = if (abs(w.x) > .25f * d) sign(w.x) else if ((scene.room.centre.x - flesh.at.x) * w.y >= 0) 1f else -1f; trip = s; look = null
         lead = .1f + .15f * (nature["curiosity"] - 1f).coerceIn(0f, 1f)      // the eyes go first
         readyTo = if (doing == Doing.FLY) 0f else lead + (.06f + d / 6000f).coerceAtMost(.13f); wokeAt = now; enter(if (doing == Doing.FLY) Doing.FLY else Doing.READY_TO_GO) }
-    private fun jumpTo(s: Keepout.Seat?) { if (s == null) { enter(Doing.GONE); return }; flesh.place(s.at); seat = s; trip = null; enter(Doing.SIT) }
+    private fun jumpTo(s: Keepout.Seat?) { if (s == null) { enter(Doing.GONE); return }; resize(0f); flesh.place(s.at); seat = s; trip = null; enter(Doing.SIT) }
 
     // ---- how that looks
     private var openL = .92f; private var openR = .92f; private var gaze = P(); private var odd = 0f

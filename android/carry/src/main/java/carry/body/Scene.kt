@@ -39,7 +39,7 @@ object Keepout {
         fun add(at: P, on: Thing?, u: Float) { if (mayRest(Box(at.x - w / 2, at.y - h / 2, at.x + w / 2, at.y + h / 2), s, n, on != null)) out += Seat(at, on, u) }
         for (t in s.things) if (t.ledge && t.box.w >= w * .5f) for (u in floatArrayOf(.12f, .5f, .88f)) add(P(t.box.l + t.box.w * u, t.box.t - h / 2 - FOOT), t, u)
         val r = s.room; var y = r.t + h
-        while (y < r.b - h / 2) { for (x in floatArrayOf(r.l + w / 2 + SIDE, r.r - w / 2 - SIDE)) add(P(x, y), null, 0f); y += 48f }
+        while (y < r.b - h / 2) { for (x in floatArrayOf(r.l + w / 2 + SIDE, r.r - w / 2 - SIDE)) add(P(x, y), null, 0f); y += if (w < 48f) 8f else 48f }
         return out
     }
     /** The first edge below [at] that could hold it, as a height for the middle of the body. */
