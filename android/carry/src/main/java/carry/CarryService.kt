@@ -204,7 +204,7 @@ class CarryService : Service() {
 
     private fun execute(text: String, t0: Long, m: JSONObject) {
         val act = Reflex.parse(text, apps)
-        if (act == null) carry.body.Presence.on?.hear(text)?.let { tell(State.DONE, it); return }          // about Carry itself, and not a command: changes it at once, no model
+        if (act == null || carry.body.Words.place(text) != null) carry.body.Presence.on?.hear(text)?.let { tell(State.DONE, it); return }          // about Carry itself, and not a command: changes it at once, no model
         val hands = Hands.on ?: run { tell(State.FAILED, "Turn on Carry in Settings › Accessibility"); return }
         m.put("cmd_chars", text.length)
         Diary.add("COMMAND ${act?.javaClass?.simpleName ?: "for the model"}, ${apps.size} apps known")

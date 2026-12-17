@@ -163,7 +163,10 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { downs++; v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
                 MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { if (e.actionMasked == MotionEvent.ACTION_CANCEL) cancels++; v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { if (e.actionMasked == MotionEvent.ACTION_CANCEL) cancels++
+                    // a flick so quick, or a phone so busy, that nothing came between down and up
+                    else if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }
+                    v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
             }
             v?.addMovement(m); m.recycle(); stir(); return true } }
 

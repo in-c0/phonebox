@@ -87,7 +87,7 @@ seen = []; watch(); did = {q.get("doing") for q in seen}; check("and then holds 
 
 k = int(re.search(r"(\d+)$", sh("wm density")).group(1)) / 160; throws = []       # touch= counts: fingers down on it, taken, cancelled, cut off by us, windows made
 for i, ms in enumerate((160, 90, 300, 160, 120)):
-    sh("input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true" and s.get("ticking") == "false", 15); a = at(s); x, y = (int(v * k) for v in a); f = lambda: sh(f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250} {ms}")
+    sh("input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true" and s.get("ticking") == "false", 15); a = at(s); x, y = (int(v * k) for v in a); f = lambda: sh(f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250 if y > 600 else y + 250} {ms}")
     if i: f(); time.sleep(1)
     else: record("throw", 9, f)
     e = wait(lambda s: s.get("doing") == "SIT"); throws.append((e.get("visible") == "true" and e.get("touch", "").split("/")[1:2] > s.get("touch", "").split("/")[1:2], ms, a, at(e), s.get("touch"), e.get("touch"), s.get("doing")))
@@ -114,10 +114,10 @@ sh("input keyevent WAKEUP; wm dismiss-keyguard; input keyevent HOME"); say("go a
 say("come back"); s = wait(lambda s: s.get("display") == "0" and s.get("visible") == "true" and s.get("doing") == "SIT", 15)
 check("goes away when told to, and comes back", gone.get("display") == "-1" and gone.get("ticking") == "false" and wins.strip() == "0" and s.get("visible") == "true" and s.get("display") == "0", f"{wins} windows while away; " + s["_"])
 # The screen goes dark with a finger on Carry: it must not stay "held", which would keep it over every later screen.
-time.sleep(1); sh("wm dismiss-keyguard; svc power stayon true; input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true", 20); x, y = (int(v * k) for v in at(s))
-p = subprocess.Popen(["adb", "shell", f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250} 5000"]); time.sleep(3); held = state(); sh("input keyevent SLEEP"); time.sleep(1.5); p.wait(timeout=30)
+time.sleep(1); sh("wm dismiss-keyguard; svc power stayon true; input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true" and s.get("ticking") == "false", 20); x, y = (int(v * k) for v in at(s))
+p = subprocess.Popen(["adb", "shell", f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250 if y > 600 else y + 250} 5000"]); time.sleep(3); held = state(); sh("input keyevent SLEEP"); time.sleep(1.5); p.wait(timeout=30)
 sh("input keyevent WAKEUP; wm dismiss-keyguard"); s = wait(lambda s: s.get("visible") == "true" and s.get("ticking") == "false", 20)
-check("lets go when the screen goes dark in the hand", held.get("doing") == "HELD" and s.get("visible") == "true" and s.get("doing") == "SIT" and s.get("ticking") == "false", f"{held.get('doing')} -> " + s["_"])
+check("lets go when the screen goes dark in the hand", held.get("doing") == "HELD" and s.get("visible") == "true" and s.get("doing") == "SIT" and s.get("ticking") == "false", f"{held.get('doing')} {held.get('touch')} -> " + s["_"])
 print(sh("am start -a android.intent.action.DIAL")); time.sleep(5); s = state(); shot("06-number-pad"); t = top()
 check("hides from a number pad", "dialer" in t.lower() and s.get("visible") == "false", t + s["_"])
 check("no crash", crashes == 0, f"{crashes} crashes")
