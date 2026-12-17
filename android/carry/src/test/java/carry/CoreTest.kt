@@ -103,6 +103,13 @@ class CoreTest {
         val used = ArrayList<String>(); var first = true
         val unsure = object : Whisper { override fun lang(pcm: FloatArray) = if (first) { first = false; "" } else "ko"; override fun text(pcm: FloatArray, lang: String): String { used += lang; return "설정 열어줘." } }
         val k = reader.Session(unsure, "auto", { }) { true }; k.voice(FloatArray(5)); k.draft(35) { error("language unknown") }; k.pause(FloatArray(9), 5L); k.text(FloatArray(9), 5L); assertEquals(listOf("ko"), used)
+        // a word and a pause do not settle the language of the whole command
+        used.clear(); val guess = object : Whisper { override fun lang(pcm: FloatArray) = if (pcm.size < 8) "en" else "ko"; override fun text(pcm: FloatArray, lang: String): String { used += lang; return "설정 열어줘." } }
+        val g = reader.Session(guess, "auto") { false }; g.pause(FloatArray(5), 1L, sure = false); reader.queue { }.get(); g.voice(FloatArray(8)); assertEquals("설정 열어줘.", g.text(FloatArray(9), 2L)); assertEquals(listOf("en", "ko"), used)
+        // Stop while the words are being recognised ends the wait with nothing
+        val on = java.util.concurrent.CountDownLatch(1); val halt = java.util.concurrent.CountDownLatch(1)
+        val long = object : Whisper { override fun lang(pcm: FloatArray) = "en"; override fun drop(on: Boolean) { if (on && begun) halt.countDown() }; @Volatile var begun = false; override fun text(pcm: FloatArray, lang: String): String { begun = true; on.countDown(); halt.await(); return "half" } }
+        val q = reader.Session(long, "en") { true }; Thread { on.await(); q.cancel() }.start(); assertEquals("", q.text(FloatArray(9), 3L))
         assertFalse("dictation may go on", Reflex.whole("Type hello", apps)); assertFalse(Reflex.whole("Tap search", apps)); assertTrue(Reflex.whole("뒤로 가줘", apps)); reader.close()
     }
 }

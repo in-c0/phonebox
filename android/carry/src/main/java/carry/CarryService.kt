@@ -44,7 +44,7 @@ class CarryService : Service() {
         fun press(c: Context) { val s = self; if (s == null) { Toast.makeText(c, "Open Carry once to start it", Toast.LENGTH_LONG).show(); return }
             val t = SystemClock.elapsedRealtime(); if (t - s.pressedAt < 350) return; s.pressedAt = t
             if (s.working) Hands.on?.panel?.poke() else s.hear() }
-        fun stopCommand() { self?.let { s -> synchronized(s.turn) { if (!s.working) return; if (!s.stop) { s.stop = true; s.tell(State.STOPPING, "Finishing the current operation") } }; s.ui.removeCallbacks(s.cancelling); s.cancelling.run() } }
+        fun stopCommand() { self?.let { s -> synchronized(s.turn) { if (!s.working) return; if (!s.stop) { s.stop = true; s.tell(State.STOPPING, "Finishing the current operation") } }; s.hearing?.cancel(); s.ui.removeCallbacks(s.cancelling); s.cancelling.run() } }
         fun run(text: String) { self?.command(text, System.nanoTime(), null) }
         fun bench(args: String) { self?.bench(args) }
         fun replan() { self?.let { s -> s.work.execute { s.apply() } } }
@@ -59,6 +59,7 @@ class CarryService : Service() {
     @Volatile private var stop = false
     private val turn = Any()                          // a command's start, stop, end and what is said about it change together
     /** The engine forgets a cancel that comes just before a step begins, so it is repeated until the command has ended. */
+    @Volatile private var hearing: Reader.Session? = null
     private val cancelling = object : Runnable { override fun run() { if (working && stop) { cancelBrain(); ui.postDelayed(this, 200) } } }
     @Volatile private var brain = 0L
     private val gate = Any()                          // Stop comes from another thread than the worker that frees the model
@@ -180,6 +181,7 @@ class CarryService : Service() {
                 override fun text(pcm: FloatArray, lang: String) = Native.stt(h0, pcm, lang.toByteArray(), threads).decodeToString()
                 override fun drop(on: Boolean) = Native.sttDrop(on)
             }, prefs.getString("speech", null) ?: "auto", if (prefs.getBoolean("captions", true)) ::caption else null) { Reflex.whole(it, apps) }
+            hearing = s; if (stop) s.cancel()
             val h = Ears.listen({ stop }, s, { tell(State.LISTENING) }) ?: run { s.cancel(); if (!stop) tell(State.FAILED, "I heard nothing"); return@begin }
             buzz(25); words = told.words; tell(State.READING, "Reading your words")
             val text = s.text(h.pcm, h.speechEndNs); val sttMs = (System.nanoTime() - h.speechEndNs) / 1_000_000

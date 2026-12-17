@@ -35,7 +35,7 @@ object Ears {
                 val over = gate.feed(db); level = ((db + 60) / 40).coerceIn(0.0, 1.0).toFloat(); heard = gate.spoke
                 if (gate.loudNow) { end = System.nanoTime(); if (gate.voiced == VOICE) reader.voice(floats(all, n)); if (gate.spoke && gate.voiced >= VOICE) reader.draft(gate.voiced) { floats(all, n) } }
                 if (over) break
-                if (gate.spoke && gate.quiet == PAUSE) reader.pause(floats(all, n), end)
+                if (gate.spoke && gate.quiet == PAUSE) reader.pause(floats(all, n), end, gate.voiced >= VOICE)
                 if (gate.spoke && gate.quiet >= SURE && reader.enough(end)) break
                 if (!gate.spoke && n > RATE * 4) return null // nobody spoke
             }

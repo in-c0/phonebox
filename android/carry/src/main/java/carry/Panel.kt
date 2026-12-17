@@ -40,6 +40,7 @@ class Panel(private val service: AccessibilityService) {
 
     private val looker = Executors.newSingleThreadExecutor { Thread(it, "carry-look") }      // asks the app in front, which may take seconds to answer
     private val caption = Caption(service); private var captionUntil = 0L
+    private var under = 0                            // the panel stays above this line until the command is over, so Stop does not move under the finger
     init { drag() }
     fun poke() { ui.post { ui.removeCallbacks(tick); tick.run() } }
     fun close() { closed = true; ui.removeCallbacks(tick); hide(); looker.shutdown() }
@@ -48,7 +49,7 @@ class Panel(private val service: AccessibilityService) {
         if (closed) return
         val s = CarryService.last; val now = SystemClock.elapsedRealtime(); val over = s.over(now)
         val want = s.state != State.READY && seen != s.since && (!over || s.state.lingers)
-        if (!want) { hide(); covered = true; return }                                   // nothing to say: no more ticks until the next poke
+        if (!want) { hide(); under = 0; covered = true; return }                                   // nothing to say: no more ticks until the next poke
         ui.postDelayed(this, if (over) 1_000 else 100)
         if (looking == 0L) { looking = now; looker.execute { val c = runCatching { protectedWindow() }.getOrDefault(true); ui.postDelayed({ looking = 0 }, 200); ui.post { covered = c } } }
         if (hiding > 0 || covered || looking > 0 && now - looking > 1_000 || Update.screen != null) { hide(); return }
@@ -64,11 +65,14 @@ class Panel(private val service: AccessibilityService) {
         val area = wm.currentWindowMetrics; val safe = area.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         val w = minOf(dp(328f), area.bounds.width() - safe.left - safe.right - dp(24f)); val p = dp(if (small) 8f else 12f)
         if (box.paddingLeft != p) box.setPadding(p, p, p, p)
-        val y = (safe.top + dp(8f) + prefs.getInt("panelY", 0)).coerceIn(safe.top, maxOf(safe.top, if (caption.top > 0) caption.top - dp(8f) - maxOf(box.height, dp(96f)) else area.bounds.height() - safe.bottom - dp(96f)))     // never over the caption
+        if (caption.top > 0) under = caption.top
+        val end = area.bounds.height() - safe.bottom; val high = if (under == 0) 0 else { box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), 0); box.measuredHeight }
+        val y = (safe.top + dp(8f) + prefs.getInt("panelY", 0)).coerceIn(safe.top, maxOf(safe.top, if (under > 0) minOf(under - dp(8f) - high, end - dp(96f)) else end - dp(96f)))     // never over the caption
         if (shown && at.width == w && at.y == y) return
         at.width = w; at.y = y; at.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; at.fitInsetsTypes = 0
         if (shown) wm.updateViewLayout(box, at) else runCatching { wm.addView(box, at); shown = true }.onFailure { Diary.add("PANEL refused: $it") }
     }
+    private fun topEdge() = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top + dp(8f)
     /** How far down the panel may be dragged. */
     private fun lowest(): Int { val m = wm.currentWindowMetrics; val safe = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); return maxOf(0, m.bounds.height() - safe.bottom - safe.top - dp(104f)) }
     /** Words go to the caption while they are being said, not to the panel as well. Returns whether the caption has them. */
@@ -76,13 +80,13 @@ class Panel(private val service: AccessibilityService) {
         val talking = s.state.talking && prefs.getBoolean("captions", true)
         if (talking) captionUntil = now + 650                                   // the last words stay this long; the command does not wait for it
         else if (now >= captionUntil || s.words.isEmpty() || s.state == State.STOPPING || s.state.finished) { caption.hide(); return false }
-        caption.show(s.words.ifEmpty { if (s.state != State.LISTENING) "Reading your words" else if (Ears.heard) "Hearing you" else "Say a command" }); return true
+        return caption.show(s.words.ifEmpty { if (s.state != State.LISTENING) "Reading your words" else if (Ears.heard) "Hearing you" else "Say a command" })
     }
     private fun hide() { caption.hide(); if (shown) { shown = false; runCatching { wm.removeViewImmediate(box) } } }
     /** Up and down only. A touch that does not move dismisses a finished state. */
     private fun drag() { var y0 = 0f; var from = 0; var moved = false
         box.setOnTouchListener { v, e -> when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { y0 = e.rawY; from = minOf(prefs.getInt("panelY", 0), lowest()); moved = false }
+            MotionEvent.ACTION_DOWN -> { y0 = e.rawY; from = (at.y - topEdge()).coerceIn(0, lowest()); moved = false }
             MotionEvent.ACTION_MOVE -> { if (abs(e.rawY - y0) > ViewConfiguration.get(service).scaledTouchSlop) moved = true; if (moved) { prefs.edit().putInt("panelY", (from + (e.rawY - y0).toInt()).coerceIn(0, lowest())).apply(); if (shown) show() } }
             MotionEvent.ACTION_UP -> if (!moved) v.performClick() }; true }
         box.setOnClickListener { val s = CarryService.last; if (s.state.finished) { seen = s.since; hide() } } }

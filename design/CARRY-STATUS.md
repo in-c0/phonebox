@@ -21,9 +21,9 @@ Low means under 600 dp high: the Flip7's nearly square cover, or any phone on it
 | Asleep / Waking up / Not ready | the reason; eyes closed in all three | face: while true; panel 8 s | |
 | Ready | Tap to speak | always on the face; no panel | |
 | Starting | seconds | until the microphone is open | |
-| Listening | Say a command / Hearing you; eye height from the real level; shown once the microphone is open | while recording | |
-| Recognising | Reading your words | until the text is there | 25 ms at the end of recording |
-| Heard | "the words" | until the action starts; never delays it | |
+| Listening | Say a command / Hearing you (in the caption, if captions are on); eye height from the real level; shown once the microphone is open | while recording | |
+| Recognising | Reading your words (caption, if on) | until the text is there | 25 ms at the end of recording |
+| Heard | "the words" (caption, if on) | until the action starts; never delays it | |
 | Loading | Starting the model, seconds | until ready | |
 | Thinking | Step n, seconds | while it runs | |
 | Acting | Opening Camera | while it runs | |
@@ -44,6 +44,6 @@ Owner, 2026-12-17: "While listening, show captions on screen (bottom center 30%)
 - Over other apps while Listening, Recognising and Heard. "Say a command" until there is speech, then "Hearing you" until the first words. Then every reading replaces the text at once: no typing effect, no fade, no marks.
 - Always two lines high, so nothing jumps; longer text shows its last two lines. 20 sp medium, line 26 sp (18 / 24 on low screens), #FFF7E3 on #141414, 1 dp #414141, corners 12 dp. Width: safe width - 48 dp (32 on low screens), at most 560 dp. 40 dp above the bottom edge (16), and at least 8 dp above the navigation bar.
 - Stays 650 ms after the command starts, which does not wait for it. Gone at once on Stop, a result, a screenshot or a touch.
-- Takes no touch. Hidden wherever the panel is hidden. Switch in the settings, on by default; off also stops the extra readings. A panel that was dragged down makes room for the caption.
+- Takes no touch. Hidden wherever the panel is hidden. Switch in the settings, on by default; off also stops the extra readings. A panel that was dragged down makes room for the caption and stays there until the command is over; it only moves further up if its text grows.
 - The panel does not repeat the words meanwhile. On Carry's own face the words are in the detail line.
 - A caption is a reading of the sentence so far, at most every 0.6 s of speech. It is given up as soon as a reading that counts is needed, or on Stop. Settling the language is never given up. With automatic language the first words come after the language is known. Cost in heat and battery on the phone: not measured.

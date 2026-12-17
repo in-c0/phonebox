@@ -54,13 +54,15 @@ class FaceActivity : Activity() {
         val low = resources.configuration.screenHeightDp < LOW      // the cover screen, or on its side
         if (low != wasLow) { wasLow = low; note.textSize = if (low) 22f else 20f; note.maxLines = if (low) 2 else 4; buttons.translationY = -(if (low) 14f else 200f) * resources.displayMetrics.density }
         face.look = if (a != null && !busy) Look.ASLEEP else st.state.look
-        put(reason, st.state.word); put(note, if (a != null && !busy) listOf(a.reason, a.note).filter { it.isNotEmpty() }.joinToString("\n") else st.line(t, Ears.heard).let { if (low) it.replace("\n", " · ") else it })   // run together where the screen is low, so Stop fits under it
+        put(reason, st.state.word); put(note, if (a != null && !busy) listOf(a.reason, a.note).filter { it.isNotEmpty() }.joinToString("\n") else (if (st.state.talking) st.copy(words = tail(st.words, if (low) 24 else 80)) else st).line(t, Ears.heard).let { if (low) it.replace("\n", " · ") else it })   // run together where the screen is low, so Stop fits under it
         put(fix, if (CarryService.busy) (if (st.state.finished) "" else "Stop") else a?.fix?.label.orEmpty()); fix.isEnabled = st.state != State.STOPPING; fix.alpha = if (fix.isEnabled) 1f else 0.4f; grey.visibility = if (!busy && a?.fix == Fix.ACCESSIBILITY) View.VISIBLE else View.GONE
         val say = "Carry: ${st.state.word}. ${if (a != null && !busy) a.reason else st.detail}"; if (face.contentDescription != say) face.contentDescription = say
         if (Fetch.running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (a?.fix == Fix.RETRY && ++waits % 50 == 0) CarryService.replan()   // Android does not say when memory is free again
         ui.postDelayed(this, 100)
     } }
+    /** The newest words matter while the owner talks. */
+    private fun tail(s: String, n: Int) = if (s.length > n) "…" + s.takeLast(n) else s
     private fun put(v: TextView, s: String) { if (v.text.toString() != s) v.text = s; v.visibility = if (s.isEmpty()) View.GONE else View.VISIBLE }
     private fun act() { if (CarryService.busy) CarryService.stopCommand() else when (asleep?.fix) {
         Fix.ALLOW_MIC, Fix.ALLOW_NOTES -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO) + if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray(), 1)

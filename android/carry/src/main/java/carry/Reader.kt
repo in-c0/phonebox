@@ -40,20 +40,20 @@ class Reader {
             drafting = true; drafted = voiced; val mine = turn; val a = pcm()
             queue { try { whisper.drop(false); if (turn == mine) { val t = Reflex.clean(whisper.text(a, l)); show(t) { turn == mine } } } finally { drafting = false } }
         }
-        /** A pause after speech that ended at [end]. */
-        fun pause(pcm: FloatArray, end: Long) {
+        /** A pause after speech that ended at [end]. Not [sure]: so little speech that its language counts for this reading only. */
+        fun pause(pcm: FloatArray, end: Long, sure: Boolean = true) {
             wanted = end; turn++; whisper.drop(true)
-            asked = end to queue { whisper.drop(false); if (wanted == end) { val t = Reflex.clean(whisper.text(pcm, settle(pcm) ?: "en")); if (wanted == end) { done = end to t; show(t) { wanted == end } } } }
+            asked = end to queue { whisper.drop(false); if (!over && wanted == end) { val l = (if (sure) settle(pcm) else lang ?: whisper.lang(pcm)).orEmpty().ifEmpty { "en" }; val t = Reflex.clean(whisper.text(pcm, l)); if (!over && wanted == end) { done = end to t; show(t) { wanted == end } } } }
         }
         /** The speech that ended at [end] is a whole command already. */
         fun enough(end: Long) = done?.let { it.first == end && complete(it.second) } == true
-        /** Waits for the text of everything up to [end]. */
+        /** Waits for the text of everything up to [end]. Empty after [cancel]. */
         fun text(pcm: FloatArray, end: Long): String {
             if (asked?.first != end) pause(pcm, end)
             asked!!.second.get()
-            return done!!.second
+            return done?.takeIf { it.first == end }?.second.orEmpty()
         }
-        /** Listening ended without a command: nothing of it may be read on or shown in the next one. */
+        /** Stopped, or no command came: nothing of it may be read on or shown in the next one. Any thread. */
         fun cancel() { synchronized(this) { over = true; turn++; wanted = -1 }; whisper.drop(true) }
     }
     companion object { private const val DRAFT = 30 }     // frames of new speech between two captions: 0.6 s
