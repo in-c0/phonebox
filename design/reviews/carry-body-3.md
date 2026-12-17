@@ -42,6 +42,7 @@ Yes for a first supervised run if every emulator round passed; no for a release.
 |---|---|---|
 | dcbfe952 | 1 | 24 of 24 |
 | d6a7a261 | 1 | 23 of 24: two of five throws never reached Carry |
+| d6a7a261 | 2 | failed the same throw check; the series was stopped then |
 | d85bd354 | 1 | 23 of 24: the first throw never reached Carry |
 
 In both, no touch arrived and the touch window had been made anew around the swipe. Changed since: Carry's own captions and status no longer take it away,
@@ -74,3 +75,19 @@ So the slow emulator was only part of it. Removing the touch window by the clock
 Changed in Carry: the window stays while a look is on its way (250 ms after the last one, 800 ms in an app that never stops redrawing).
 **For the reviewer to judge:** the time limit went from 300 to 1200 ms and is now only for when no answer comes. A new button can lie under Carry until the look answers;
 a tap there in that time is lost. `worst=` gives the longest such time, to be read on the phone.
+
+## Fourth look by the same reviewer, 868407fc
+
+868407fc passed three rounds of three, 25 of 25 each (GitHub run 50039941111, attempts 1 to 3).
+
+**Yes for a first supervised run, for exactly 868407fc. No for daily use or a release.** No finding had to be fixed before a supervised run. Changed since, so the yes does not cover what follows:
+
+1. Slower checking of busy apps had no effect, a battery cost: now only one place decides when to look, and a slow look is followed by a longer pause.
+2. A window that takes no focus, such as a call banner, had no time limit: now handled like a change under Carry.
+3. "Keeping further away" said on a full screen: now says that it sits closer there.
+4. `hear()` touched Carry's clock from another thread: no longer.
+5. Changes inside Carry's own screen were not seen: now they are.
+6. It could grow over text for a moment before it moved: it now takes the new size when it leaves.
+
+Open: 7, the 48 and 28 dp sizes need the owner's eye. The reviewer's limits for the phone: 95 of 100 answers within 300 ms, also while the model runs; 500 ms at most for a release.
+Hidden by the checks, for the phone: Carry while the model works; grabbing right after Home; holding it without "play with me"; a new button under it.

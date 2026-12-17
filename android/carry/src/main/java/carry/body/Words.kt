@@ -37,7 +37,7 @@ object Words {
     /** Also said about a video, a song or small text. About Carry only right after Carry changed. */
     private val BARE = re("${BIT}(faster|slower|bigger|larger|smaller)|speed up|slow down|too fast|too slow|((좀|더|조금) )*(천천히|느리게|빨리|빠르게)( ?해)?( ?(줘|봐|주세요))?")
     enum class Place { AWAY, ASIDE, BACK }
-    private val AWAY = re("go away( now| for now)?|hide( yourself)?( now| for now)?|disappear|leave me alone|(turn|switch) yourself off|저리(로)? ?가( ?(있어|줘|줄래))?|숨어( ?(있어|줘|줄래))?|사라져( ?(줘|줄래))?|꺼져|없어져( ?줘)?")
+    private val AWAY = re("go away( now| for now)?|hide( yourself)?( now| for now)?|disappear|leave me alone|get lost|(turn|switch) yourself off|저리(로)? ?가( ?(있어|줘|줄래))?|숨어( ?(있어|줘|줄래))?|사라져( ?(줘|줄래))?|꺼져|안 보이게( ?(해|있어))?( ?줘)?|없어져( ?줘)?")
     private val ASIDE = re("(get|move|go) (out of the way|aside)|move over|(you'?re|you are) in the way|(좀 )?비켜( ?(줘|봐|주세요|줄래))?|(좀 )?옆으로 (가|비켜)( ?(줘|봐|줄래))?")
     private val BACK = re("come (back|here|out)|show yourself|돌아와( ?줘)?|(다시 )?나와( ?(줘|봐))?|이리 ?와( ?(줘|봐))?")
     private fun plain(text: String): String { var t = text.trim().replace('’', '\'').trimEnd('.', '!', '?', ' ').replace(Regex("\\s+"), " "); repeat(3) { t = t.replace(NAME, "") }; return t }

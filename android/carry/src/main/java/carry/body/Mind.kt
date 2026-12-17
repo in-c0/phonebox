@@ -14,18 +14,20 @@ enum class Work { NONE, ASLEEP, LISTENING, READING, THINKING, ACTING, DONE, REFU
  */
 class Mind(at: P, private val rnd: Random = Random.Default) {
     val flesh = Flesh(at); var doing = Doing.SIT; private set
-    var nature = Nature.DEFAULT; set(v) { field = v; fit = 0; here = v }
+    var nature = Nature.DEFAULT; set(v) { field = v; fit = 0; wants = 0; here = v }
     /** [nature] as far as this screen has room for it: closer to the text, then smaller, for as long as it has to be. Never over the text. */
-    private var here = Nature.DEFAULT; private var fit = 0
+    private var here = Nature.DEFAULT; private var fit = 0; private var wants = 0
     private fun fitted(n: Nature, i: Int) = if (i == 0) n else n.with(mapOf("distance" to minOf(n["distance"], 2f), "size" to (if (i == 1) n["size"] else minOf(n["size"], if (i == 2) 48f else 28f))))
-    private fun spots(n: Nature = nature, keep: Boolean = true): List<Keepout.Seat> {
-        for (i in 0..3) { val m = fitted(n, i); val w = m["size"]; val s = Keepout.seats(scene, w, w * .46f, m); if (s.isNotEmpty()) { if (keep) { fit = i; here = m }; return s } }
+    private fun spots(): List<Keepout.Seat> {
+        for (i in 0..3) { val m = fitted(nature, i); val w = m["size"]; val s = Keepout.seats(scene, w, w * .46f, m); if (s.isNotEmpty()) { wants = i; return s } }
         return emptyList() }
-    /** Whether a Carry like [n] would find any place on this screen. */
-    fun fits(n: Nature) = scene.secret || scene.full || spots(n, keep = false).isNotEmpty()
+    /** How a Carry like [n] would fit on this screen: 0 as it wants, higher with less room, -1 not at all. */
+    fun roomFor(n: Nature): Int { val s = scene; return if (s.secret || s.full) 0 else (0..3).firstOrNull { val m = fitted(n, it); Keepout.seats(s, m["size"], m["size"] * .46f, m).isNotEmpty() } ?: -1 }
+    /** Takes on the size and distance of the place it is leaving for, and not before. */
+    private fun take() { if (fit != wants) { fit = wants; here = fitted(nature, fit) } }
     private var wide = Nature.DEFAULT["size"]
     /** Grows or shrinks to what fits, standing on the same spot. */
-    private fun resize(dt: Float) { val to = here["size"]; if (wide == to) return; val was = wide
+    private fun resize(dt: Float) { val to = here["size"]; if (wide == to || to > wide && doing == Doing.READY_TO_GO) return; val was = wide       // grows in the air, not over what is next to it
         wide = if (reduced || dt <= 0f || abs(to - wide) < .2f) to else wide + (to - wide) * (1 - exp(-dt * 14f))
         val st = seat; if (st?.on != null && (doing == Doing.SIT || doing == Doing.LOOK)) { val d = P(0f, (was - wide) * .23f); flesh.carry(d); seat = st.copy(at = st.at + d) } }
     var reduced = false                     // the phone's "remove animations": no trips, no lean, changes place unseen
@@ -191,14 +193,14 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     }
     private fun best(near: P = flesh.at) = spots().minByOrNull { (it.at - near).len * (if (it.on == null) 1.6f else 1f) }
     private fun start(s: Keepout.Seat) {
-        if (reduced) { jumpTo(s); return }
+        take(); if (reduced) { jumpTo(s); return }
         val d = (s.at - flesh.at).len; noticed = if (nature["curiosity"] <= 1.5f || d < 160f) null else { val mid = flesh.at + (s.at - flesh.at) * .45f
             scene.things.filter { !it.text && it.id != s.on?.id && it.id != seat?.on?.id && it.box.w < 200f }.map { it.box.centre }.filter { (it - mid).len in 40f..190f }.minByOrNull { (it - mid).len } }
         tripHop = d < 120f && rnd.nextFloat() < nature["hop"]; val w = s.at - flesh.at; tripLen = d
         tripSide = if (abs(w.x) > .25f * d) sign(w.x) else if ((scene.room.centre.x - flesh.at.x) * w.y >= 0) 1f else -1f; trip = s; look = null
         lead = .1f + .15f * (nature["curiosity"] - 1f).coerceIn(0f, 1f)      // the eyes go first
         readyTo = if (doing == Doing.FLY) 0f else lead + (.06f + d / 6000f).coerceAtMost(.13f); wokeAt = now; enter(if (doing == Doing.FLY) Doing.FLY else Doing.READY_TO_GO) }
-    private fun jumpTo(s: Keepout.Seat?) { if (s == null) { enter(Doing.GONE); return }; resize(0f); flesh.place(s.at); seat = s; trip = null; enter(Doing.SIT) }
+    private fun jumpTo(s: Keepout.Seat?) { if (s == null) { enter(Doing.GONE); return }; take(); resize(0f); flesh.place(s.at); seat = s; trip = null; enter(Doing.SIT) }
 
     // ---- how that looks
     private var openL = .92f; private var openR = .92f; private var gaze = P(); private var odd = 0f

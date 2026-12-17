@@ -27,8 +27,10 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
     /** Something changed. [soon]: another window, where waiting would leave Carry on a button. */
     fun changed(soon: Boolean) { if (off) return; val now = SystemClock.uptimeMillis(); if (soon) urgent = true; val at = if (soon) now else maxOf(now + 120, restUntil)
         if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
+    /** Carry's own drawing and touch windows, as seen: their coming and going is no news. */
+    @Volatile var mine = setOf<Int>(); private set
     /** Carry may be taken hold of and something changed: look soon, [gap] after the last time, also in an app that is made to wait. */
-    fun check(gap: Long) { if (off) return; val at = maxOf(SystemClock.uptimeMillis() + 60, lastEnd + gap); if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
+    fun check(gap: Long) { if (off) return; val at = maxOf(SystemClock.uptimeMillis() + 60, lastEnd + maxOf(gap, minOf(1_000, lookMs * 4))); if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
     /** A finger went down somewhere, or a list says it moved. Android tells of scrolling up to 100 ms late, so the finger counts too. */
     fun touched() = follow(400)
     fun scrolled() { follow(400); changed(false) }
@@ -48,7 +50,7 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
     private fun box(r: Rect) = Box(r.left / d, r.top / d, r.right / d, r.bottom / d)
 
     private val look: Runnable = Runnable { val t = SystemClock.uptimeMillis(); if (!urgent && t - movedAt < 150 && t - lookedAt < 1_200 && riding != 0L) { dueAt = t + 80; again() } else { dueAt = 0; val t = SystemClock.uptimeMillis(); if (!off) {   // a full look holds up the app, and the list with it
-        urgent = false; lookedAt = t; val sc = runCatching { read() }.getOrElse { Scene("", room, secret = true) }.copy(at = t); val end = SystemClock.uptimeMillis(); lookMs = end - t; streak = if (t - lastEnd < 500) streak + 1 else 0; lastEnd = end; restUntil = if (streak < 3) 0 else end + minOf(1_000, lookMs * 4)       // only an app that never stops changing has to wait
+        urgent = false; lookedAt = t; val sc = runCatching { read() }.getOrElse { Scene("", room, secret = true) }.copy(at = t); val end = SystemClock.uptimeMillis(); lookMs = end - t; streak = if (t - maxOf(lastEnd, restUntil) < 500) streak + 1 else 0; lastEnd = end; restUntil = if (streak < 3) 0 else end + minOf(1_000, lookMs * 4)       // only an app that never stops changing has to wait
         seen = sc.things.size; out(sc) } } }
     private fun again() { h.postAtTime(look, dueAt) }
     private fun read(): Scene {
@@ -58,7 +60,7 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
         val fresh = HashMap<Long, AccessibilityNodeInfo>(); val things = ArrayList<Thing>(); var secret = false; val digits = HashSet<Char>(); var left = 2500; val r = Rect()
         val blocked = ArrayList<Box>(); val others = ArrayList<AccessibilityNodeInfo>()
         var keys: Box? = null
-        for (w in s.windowsOnAllDisplays.get(display) ?: s.windows) { val own = w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY; if (own && (w.title == "Carry" || w.title == "Carry hand")) continue
+        for (w in s.windowsOnAllDisplays.get(display) ?: s.windows) { val own = w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY; if (own && (w.title == "Carry" || w.title == "Carry hand")) { if (w.id !in mine) mine = (mine + w.id).toList().takeLast(32).toSet(); continue }
             if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) { w.getBoundsInScreen(r); if (r.height() > 40 * d) keys = box(r) }
             else if (own && (w.title == "Carry status" || w.title == "Carry caption")) { w.getBoundsInScreen(r); things += Thing(1, box(r), true, true, true) }    // its own panel: read, sat on, never covered
             // any other window, such as the second half of a split screen, a dialog's background or a call: nothing there may lose a touch, and it can hold a secret too

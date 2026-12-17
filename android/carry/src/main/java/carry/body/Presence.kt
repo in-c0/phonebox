@@ -80,27 +80,27 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** From the accessibility service. Reads the event's kind and app, not its text. */
     fun event(e: AccessibilityEvent) {
         val own = e.packageName == s.packageName      // of its own, only whole screens count: its captions and status come and go by themselves
-        if (stage == null || own && !(e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.className?.endsWith("Activity") == true)) return
+        if (stage == null || own && (if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) e.className?.endsWith("Activity") != true else under != s.packageName)) return
         when (e.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> { if (!touched) noHand("state-" + if (own) "own" else if (e.packageName?.toString() == under) "same" else "other"); another() }
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> if (e.windowChanges and (AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED) != 0) another() else sight.changed(false)       // also its own touch window coming and going: no hurry, or the two would chase each other
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> if (e.windowChanges and (AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED) != 0) another() else if (e.windowId !in sight.mine) doubt("window")       // a call, a message, a floating window: it may have come under its touch window
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> sight.scrolled()
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> if (e.className?.contains("Toast") != true) { now.notice(null); stir() }
-            else -> { if (e.packageName?.toString() == under) { if (doubtAt == 0L) { by.addLast("${e.className?.toString()?.substringAfterLast('.')}:${e.contentChangeTypes}:${SystemClock.uptimeMillis() - e.eventTime}"); if (by.size > 6) by.removeFirst() }; doubt(SystemClock.uptimeMillis()) }; sight.changed(false) }
+            else -> { if (e.packageName?.toString() == under) doubt("${e.className?.toString()?.substringAfterLast('.')}:${e.contentChangeTypes}:${SystemClock.uptimeMillis() - e.eventTime}") else sight.changed(false) }
         }
     }
     private fun secret() = Scene("", sight.room, secret = true)
     /** Another window is in front. It may be a secret one: without an answer in time Carry leaves, and comes back when it knows. */
     private fun another() { if (asked == 0L) ui.postDelayed(slow, 300); asked = SystemClock.uptimeMillis(); sight.changed(true) }
     /** A new button may have come under it. A look is on its way and decides; the time limit is only for when no answer comes. A window that comes and goes by the clock cannot be taken hold of. */
-    private fun doubt(at: Long) { if (at - newest > QUIET) busy = 0; newest = at; if (doubtAt == 0L) { doubtAt = at; if (hand != null) busy++; ui.postDelayed(tooLate, LATE) }
-        if (hand == null) return; sight.check(if (busy < BUSY) 250 else 800) }
+    private fun doubt(why: String, at: Long = SystemClock.uptimeMillis()) { if (at - newest > QUIET) busy = 0; newest = at; if (doubtAt == 0L) { by.addLast(why); if (by.size > 6) by.removeFirst(); doubtAt = at; held = hand != null; if (held) busy++; ui.postDelayed(tooLate, LATE) }
+        if (hand == null) sight.changed(false) else sight.check(if (busy < BUSY) 250 else 800) }
     private val answers = ArrayDeque<String>(); private val by = ArrayDeque<String>(); private var doubtAt = 0L; private var newest = 0L; private val tooLate = Runnable { if (doubtAt != 0L && !touched) noHand("late") }
     /** Checks in a row. An app that never stops redrawing is checked less often. [worst]: the longest time, in ms, a change lay unseen under the touch window. */
-    private var busy = 0; private var worst = 0L
+    private var busy = 0; private var worst = 0L; private var held = false
     private var under = ""; private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
     private fun hide() { now.see(secret()); noHand("hide"); place() }
-    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { answers.addLast("${sc.at - doubtAt}+${sight.lookMs}+${SystemClock.uptimeMillis() - sc.at - sight.lookMs}"); if (answers.size > 8) answers.removeFirst(); if (hand != null) worst = maxOf(worst, SystemClock.uptimeMillis() - doubtAt); doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt(newest) }
+    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { answers.addLast("${sc.at - doubtAt}+${sight.lookMs}+${SystemClock.uptimeMillis() - sc.at - sight.lookMs}"); if (answers.size > 8) answers.removeFirst(); if (held) worst = maxOf(worst, SystemClock.uptimeMillis() - doubtAt); doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt("again", newest) }
         ui.removeCallbacks(slow); typing = sc.keyboard != null
         now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.visible) noHand("gone") else if (mind.resting) touchable() else grip(0); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
@@ -117,7 +117,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
             is Words.Heard.Change -> natures.propose(h.set, h.say); Words.Heard.Undo -> natures.revert(); Words.Heard.Birth -> natures.to(natures.history.first()) }
         val said = when (v) { is Verdict.Accepted -> { use(); changedAt = SystemClock.elapsedRealtime(); log("NATURE ${v.v.id} from ${v.v.parent}: ${v.v.why}"); if (Words.hear(text, natures.now.nature) is Words.Heard.Change) v.v.why else "Back to: ${v.v.why}" }
             is Verdict.Refused -> { log("NATURE refused: ${v.why}"); "I kept it as it was: ${v.why}" } }
-        return if (v is Verdict.Accepted && !now.fits(v.v.nature)) "$said. There is no room for me on this screen, I will be back on the next one" else said
+        return if (v !is Verdict.Accepted) said else when (mind.roomFor(v.v.nature)) { -1 -> "$said. There is no room for me on this screen, I will be back on the next one"; 0 -> said; else -> "$said. This screen is full, so here I sit closer or get smaller" }
     }
     @Volatile private var changedAt = -1_000_000L
     /** For measuring: sends it near [x], [y] in dp. */
