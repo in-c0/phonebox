@@ -73,7 +73,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun params(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or flags, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0; windowAnimations = 0 }
-    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later); ui.removeCallbacks(tooLate); doubtAt = 0; busy = 0; taken = null; giving = false }
+    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later); ui.removeCallbacks(tooLate); doubtAt = 0; busy = 0; taken = null; giving = false; ui.removeCallbacks(noAnswer) }
     private fun measure() { val w = wm ?: return; val m = w.maximumWindowMetrics; val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures()).let { g -> left = g.left; right = m.bounds.width() - g.right }
         sight.d = d; sight.display = display; sight.room = Box(i.left / d, i.top / d, (m.bounds.width() - i.right) / d, (m.bounds.height() - i.bottom) / d); senses.turned = screen?.display?.rotation ?: 0; sight.changed(true) }
@@ -165,11 +165,14 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun near(x: Int, y: Int) = handAt?.let { abs(it.x - x) <= 6 * d && abs(it.y - y) <= 6 * d } == true
     private var shown = Scene("", Box(0f, 0f, 0f, 0f), secret = true); private var taken: Pair<P, Scene>? = null; private var takenAt = 0L; private var giving = false; private var given = 0
     private var leftover = 0
-    private fun tapped(at: P, before: Scene, e: MotionEvent) { if (e.eventTime - e.downTime >= 500) return; taken = at to before; takenAt = SystemClock.uptimeMillis(); sight.changed(true) }
+    private fun tapped(at: P, before: Scene, e: MotionEvent) { if (e.eventTime - e.downTime >= 500) return; taken = at to before; takenAt = SystemClock.uptimeMillis(); sight.changed(true); ui.removeCallbacks(noAnswer); ui.postDelayed(noAnswer, 600) }
+    /** No look came back in time. Android has said that something changed there, and nothing took touches there before: the tap goes to the app. Not when another window came to the front: it may be protected. */
+    private val noAnswer = Runnable { val (p, before) = taken ?: return@Runnable; taken = null; if (doubtAt != 0L && asked == 0L && !before.secret && !Keepout.takes(p, before)) { blind++; deliver(p) } }; private var blind = 0
     /** The owner tapped, and Carry's window got it. If a button had just come under Carry, the tap was meant for the button: it goes there, once, and only while it is fresh. */
     private fun giveBack(now: Scene) { val (p, before) = taken ?: return; if (now.at < takenAt) return; taken = null
         if (hiding > 0 || touched || SystemClock.uptimeMillis() - takenAt > 700 || !Keepout.owed(p, before, now)) return
-        giving = true; noHand("given"); val done = Runnable { giving = false; sight.changed(true) }
+        deliver(p) }
+    private fun deliver(p: P) { if (giving || touched || hiding > 0) return; giving = true; noHand("given"); val done = Runnable { giving = false; sight.changed(true) }
         ui.postDelayed({ if (hiding > 0 || stage == null || SystemClock.uptimeMillis() - takenAt > 800) done.run() else { given++; val path = Path().apply { moveTo(p.x * d, p.y * d) }
             val g = GestureDescription.Builder().setDisplayId(display).addStroke(GestureDescription.StrokeDescription(path, 0, 40)).build()
             if (!runCatching { s.dispatchGesture(g, null, null) }.getOrDefault(false)) given--; ui.postDelayed(done, 150) } }, 40) }       // 40 ms: until Android's touch map knows that the window is gone
@@ -211,5 +214,5 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun homeApp() = s.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
     /** For measuring: where it is, and whether a finger could take hold of it now. */
     val box get() = mind.box; val holdable get() = hand != null && mind.resting
-    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands given=$given/$leftover lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} worst=$worst up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
+    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands given=$given/$leftover/$blind lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} worst=$worst up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
 }

@@ -103,3 +103,7 @@ Still lost: a drag or a long press that begins on such a button, and a tap when 
 
 Carry received 5 of the 20 taps and gave all 5 back, each once. Four, 157 to 315 ms after the button appeared, reached neither Carry nor the button: Android had already sent them to a touch window that was just being removed.
 That loss is older than this check. Now the window first stops taking new touches and is removed 300 ms later; a tap that still arrives is given back (`given=given back/arrived late`). On screens that may be protected it is removed at once, as before.
+| 831acdd1 | 1 | 25 of 26: 19 of 20 taps arrived, two of them caught on their way to a window being removed |
+
+The lost one was the first, 0 ms after the button, on a screen that had just opened: Carry had it, but the look took longer than 0.7 s.
+**For the reviewer to judge:** with no look after 0.6 s, the tap now goes to the app unseen, if Android reported a change there, nothing took touches there before, and no other window came to the front (`given=given back/arrived late/without a look`).
