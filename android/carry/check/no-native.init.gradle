@@ -1,8 +1,0 @@
-// For checks that need no model: skips compiling llama.cpp and whisper.cpp and packages the stand-in, no-model.c.
-// Such an APK must not be released; `assemble*` still fails without the compute libraries, so use `packageDebug`.
-allprojects { p ->
-  if (p.path == ':carry') {
-    p.plugins.withId('com.android.application') { p.android.sourceSets.main.jniLibs.srcDir 'build/no-model' }
-    p.tasks.configureEach { t -> if (t.name ==~ /(configure|build)CMake.*/) t.enabled = false }
-  }
-}

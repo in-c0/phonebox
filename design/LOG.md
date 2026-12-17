@@ -6,7 +6,6 @@ Direction: Acoustic Architecture, merged with Sound Mass for 2x1 (chosen 2026-12
 | component | build | review # | verdict | notes |
 |---|---|---|---|---|
 | Carry eyes (Android test app) | android/carry | 2 | PASS for the owner's test build | round 1 PIVOT (shadow, corners, breath, THINKING too close to ACTING, shakes, asymmetry), round 2 PASS; device motion unverified; awaiting owner review. Spec: design/CARRY-EYES.md |
-| Carry body over other apps | android/carry/.../body | 1 (still picture) | look PASS, motion not reviewed | Spec: design/CARRY-BODY.md; next: frames from the running app, then motion review |
 | Carry status display | android/carry 0.4.0 | 3 | PASS for the owner's test build | PIVOT, PIVOT, PASS with three fixes made after it; not yet seen on a phone; awaiting owner review. Spec: design/CARRY-STATUS.md, review: design/reviews/carry-status.md |
 | Spectrum widget, "Boxes" shape | widgets/spectrum.js | 2 | PASS | round 1 PIVOT (peaks, outline, low-level flicker, 2x1 identity), round 2 PASS |
 
@@ -39,6 +38,3 @@ Direction: Acoustic Architecture, merged with Sound Mass for 2x1 (chosen 2026-12
   Strips: design/motion/spectrum-boxes/. Reviews: design/reviews/spectrum-boxes-*.md.
 - 2026-12-17 Carry eyes: concept fixed by the owner (RoboEyes + picture), states and copy settled in a ChatGPT temporary chat, two motion reviews.
   Strips: design/motion/carry-eyes/. Reviews: design/reviews/carry-eyes-*.md.
-- 2026-12-17 Carry body: brief, background test and one ChatGPT review of the look (PASS, with a rim). Built; Review: design/reviews/carry-body-1.md.
-  Motion: three rounds, PIVOT, PIVOT, PASS on computed poses (design/reviews/carry-body-2.md, strips in design/motion/carry-body/). Emulator check 21 of 21.
-  Open: playback on the phone, recognition without labels, owner review. Nothing has run on the phone yet.
