@@ -74,15 +74,11 @@ class CoreTest {
         assertNotNull("a pause inside a sentence is kept", ends(40 to -55.0, 30 to -24.0, 20 to -55.0, 30 to -24.0, 100 to -55.0).also { assertTrue(it!! > 120) })
     }
     @Test fun picksTheNewestCarryBuild() {
-        val sha = "a".repeat(64)
-        fun r(tag: String, draft: Boolean = false, digest: String = "sha256:$sha", host: String = "https://github.com/in-c0/phonebox/") = """{"tag_name":"$tag","name":"$tag","draft":$draft,"assets":[{"name":"x.apk","digest":"$digest","browser_download_url":"${host}x.apk"}]}"""
-        fun pick(vararg x: String) = Update.newest(x.joinToString(",", "[", "]"), 5)?.code
-        assertEquals(12L, pick(r("carry-v6"), r("carry-v12"), r("v0.99.0"), r("carry-v9")))
-        assertNull("same or older", pick(r("carry-v5"), r("carry-v4")))
-        assertNull("draft", pick(r("carry-v7", draft = true)))
-        assertNull("no checksum", pick(r("carry-v7", digest = "")))
-        assertNull("another repository", pick(r("carry-v7", host = "https://github.com/else/where/")))
-        assertNull(pick())
+        fun pick(vararg tags: String) = Update.newest(tags.joinToString("") { "<entry><id>tag:github.com,2008:Repository/1477279830/$it</id><title>carry-v99</title></entry>" }, 5)
+        assertEquals(12L, pick("carry-v6", "carry-v12", "v0.99.0", "carry-v9")); assertNull("same or older", pick("carry-v5", "carry-v4")); assertNull(pick())
+        val sha = "a".repeat(64); fun about(code: Int = 7, hash: String = sha, file: String = "carry-1.0.apk") = Update.about("""{"code":$code,"name":"Carry 1.0","file":"$file","sha256":"$hash"}""", 7)
+        assertEquals(Release(7, "Carry 1.0", "https://github.com/in-c0/phonebox/releases/download/carry-v7/carry-1.0.apk", sha), about())
+        for (bad in listOf({ about(code = 8) }, { about(hash = "") }, { about(file = "../../x/carry.apk") })) assertTrue(runCatching { bad() }.isFailure)
     }
     @Test fun readsWhileTheOwnerTalks() {
         val asked = ArrayList<String>(); val reader = Reader()

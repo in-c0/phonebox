@@ -40,7 +40,7 @@ The eyes: `design/CARRY-EYES.md`.
 - Stop also ends reading a screenshot (`hosttest/slots` cancels part way through). Owner, 2026-12-17: "Listening wont trigger, only shows 'Stopped'": the old step was still running, so every press stopped it again. "Stopped" now appears only when it has.
 - Reasoning is skipped with an empty think block, for speed. Its effect on success rate has not been measured.
 - Android can still kill the process. The service restarts and reloads, but Android may refuse the microphone until Carry is opened again.
-- Updates come from this repository's releases tagged `carry-v<versionCode>`, checked by GitHub's sha256 and Android's same-signature rule. By itself Carry looks at most hourly, when opened, when left or a minute after a command, on unmetered networks, and installs only while it is not in use. Android needs "allow installing" once and may ask to confirm the first update. The restart reads the model into memory again; nothing is downloaded again.
+- Updates come from this repository's releases tagged `carry-v<versionCode>`, found through the public release list (no API, whose hourly limit is shared by a home network), checked by the sha256 in the release's carry.json and Android's same-signature rule. By itself Carry looks at most hourly, when opened, when left or a minute after a command, on unmetered networks, and installs only while it is not in use. Android needs "allow installing" once and may ask to confirm the first update. The restart reads the model into memory again; nothing is downloaded again.
 
 ## Measured on the owner's Flip7 (SM-F766B, Android 17), from the report of 2026-12-17, version 0.3.0
 One sample each; not repeated under controlled conditions.
