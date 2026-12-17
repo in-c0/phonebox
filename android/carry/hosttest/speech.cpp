@@ -35,6 +35,8 @@ int main(int argc, char ** argv) {
         std::ifstream g(argv[k], std::ios::binary); std::vector<char> v((std::istreambuf_iterator<char>(g)), {});
         std::vector<float> a(v.size() / 2); for (size_t m = 0; m < a.size(); m++) a[m] = ((const short *) v.data())[m] / 32768.0f;
         carry::speech_drop = false; const std::string want = carry::speech_lang(c, a.data(), (int) a.size(), 5); ok = ok && !want.empty();
+        const std::string file = argv[k]; const char first = file[file.find_last_of('/') + 1];      // k1.raw is Korean, e1.raw English
+        if ((first == 'k' && want != "ko") || (first == 'e' && want != "en")) { ok = false; printf("%s: wrong language %s\n", argv[k], want.c_str()); }
         for (int wait : {-1, 10, 40, 80}) {
             carry::speech_drop = wait < 0; std::thread t([&] { if (wait >= 0) { std::this_thread::sleep_for(std::chrono::milliseconds(wait)); carry::speech_drop = true; } });
             const std::string got = carry::speech_lang(c, a.data(), (int) a.size(), 5); t.join(); if (got != want) { ok = false; printf("%s: language %s became %s\n", argv[k], want.c_str(), got.c_str()); }
