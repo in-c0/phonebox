@@ -97,3 +97,5 @@ Hidden by the checks, for the phone: Carry while the model works; grabbing right
 C06 allows no lost or redirected touch. Changed: a short tap that Carry took is given to whatever newly takes touches at that spot (`Keepout.owed`, `Presence.giveBack`).
 New check, 20 rounds: a button appears right under Carry and is tapped 0 to 600 ms later; each tap must reach the button exactly once. Debug builds have a bare screen for it (`Probe`).
 Still lost: a drag or a long press that begins on such a button, and a tap when the look takes longer than 0.7 s. afcb6918 passed one round, 25 of 25, and was then replaced.
+
+| c651227f | 1 | 25 of 26: the new check did not run one round. Its empty screen looked like a game to Carry, which then never takes a touch there. The screen now has a line of text |

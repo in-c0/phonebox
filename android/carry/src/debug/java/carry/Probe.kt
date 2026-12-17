@@ -7,8 +7,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Gravity
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.TextView
 
 /**
  * For measuring, in debug builds only: an empty screen on which a button appears right under Carry, again and again. A tap follows a moment later.
@@ -17,7 +19,10 @@ import android.widget.FrameLayout
 class Probe : Activity() {
     private val ui = Handler(Looper.getMainLooper()); private lateinit var all: FrameLayout
     private var round = 0; private var hits = 0; private val missed = ArrayList<String>(); private var waited = 0
-    override fun onCreate(b: Bundle?) { super.onCreate(b); all = FrameLayout(this); setContentView(all); ui.postDelayed({ next() }, 3_000) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); all = FrameLayout(this); setContentView(all)
+        // an empty screen looks like a game, where Carry never takes a touch: so a little text, as in any app
+        all.addView(TextView(this).apply { text = "Measuring touches" }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        ui.postDelayed({ next() }, 3_000) }
     override fun onDestroy() { super.onDestroy(); ui.removeCallbacksAndMessages(null) }
     private fun next() {
         val body = carry.body.Presence.on; val hands = Hands.on
