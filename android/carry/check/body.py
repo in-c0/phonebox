@@ -10,18 +10,23 @@ def adb(*a, t=60, raw=False):
     r = subprocess.run(["adb", *a], capture_output=True, timeout=t)
     return r.stdout if raw else (r.stdout + r.stderr).decode(errors="replace").strip()
 def sh(c, t=60): return adb("shell", c, t=t)
-def check(name, ok, seen): results.append((name, ok)); print(("PASS " if ok else "FAIL ") + name + "\n     " + str(seen)[:600], flush=True)
+crashes = 0
+def check(name, ok, seen):
+    global crashes
+    results.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name + "\n     " + str(seen)[:600], flush=True)
+    log = sh("logcat -d -b crash"); n = log.count(f"Process: {PKG}")
+    if n > crashes: crashes = n; print(f"CRASH number {n}:\n" + log[log.rfind("FATAL EXCEPTION"):][:3500], flush=True)
 def shot(name): (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True))
 def say(text=None):
     """Asks the body for its state, after saying something to it."""
-    sh("logcat -c"); sh(f"am broadcast -a {PKG}.BODY -n {PKG}/carry.Shell" + (f" --es say '{text}'" if text else ""))
+    sh("logcat -b main -c"); sh(f"am broadcast -a {PKG}.BODY -n {PKG}/carry.Shell" + (f" --es say '{text}'" if text else ""))
     for _ in range(20):
         o = sh("logcat -d -s CarryBody:I")
         if "doing=" in o or "no body" in o: break
         time.sleep(.3)
     return o
 def state(text=None):
-    o = say(text); s = dict(re.findall(r"(\w+)=(\S+)", o.split("doing=", 1)[-1] and "doing=" + o.split("doing=", 1)[-1])); s["_"] = o[-900:]; return s
+    o = say(text); s = dict(re.findall(r"(\w+)=(\S+)", o[o.index("doing="):])) if "doing=" in o else {}; s["_"] = o[-900:]; return s
 def at(s): return tuple(int(v) for v in s.get("at", "0,0").split(","))
 def top(): return sh("dumpsys activity activities | grep -m1 topResumedActivity")
 def wait(want, secs=12):
@@ -38,11 +43,11 @@ def enable():
     sh(f"settings put secure enabled_accessibility_services {PKG}/carry.Hands; settings put secure accessibility_enabled 1")
 
 print(adb("install", "-r", "-g", APK, t=300)); sh("svc power stayon true; input keyevent 82; wm dismiss-keyguard")
-tilt(0, 9.7); sh("input keyevent HOME"); time.sleep(3); sh("logcat -c -b all"); enable()
+tilt(0, 9.7); sh("input keyevent HOME"); time.sleep(3); sh("logcat -b all -c"); enable()
 s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT", 25); shot("01-home")
 check("appears on the home screen and settles", s.get("visible") == "true" and s.get("doing") == "SIT", s["_"])
 print(sh(f"run-as {PKG} sh -c 'grep -rh BODY files | tail -5'"))
-wins = sh("dumpsys window windows | grep -A12 'Window #.*Carry'"); check("its drawing window never takes touches", "NOT_TOUCHABLE" in wins, wins)
+wins = sh("dumpsys window windows | grep -A12 'Window #.* Carry}'"); check("its drawing window never takes touches", "NOT_TOUCHABLE" in wins, wins)
 
 for i, (name, start) in enumerate([("settings", "am start -a android.settings.SETTINGS"), ("clock", "am start -a android.intent.action.SHOW_ALARMS"), ("contacts", "am start -a android.intent.action.VIEW -t vnd.android.cursor.dir/contact")]):
     sh("input keyevent HOME"); time.sleep(1.5)
@@ -74,13 +79,13 @@ record("tilt", 12, watch); did = {q.get("doing") for q in seen}
 check("a strong tilt makes it lose its hold", bool(did & {"SLIP", "TUMBLE"}), f"{did} {a} -> {[at(q) for q in seen]} {seen[0]['_']}")
 wait(lambda s: s.get("doing") == "SIT", 15)
 s = state("Don't fall when I tilt my phone"); check("understands: don't fall when I tilt my phone", s.get("nature", "1") != "1" and "answer null" not in s["_"], s["_"])
-seen = []; watch(); did = {q.get("doing") for q in seen}; check("and then holds on through the same tilt", not did & {"SLIP", "TUMBLE"}, did)
+seen = []; watch(); did = {q.get("doing") for q in seen}; check("and then holds on through the same tilt", None not in did and not did & {"SLIP", "TUMBLE"}, did)
 
-before = state(); s = state("Move like a curious cat"); check("understands: move like a curious cat", s.get("nature") != before.get("nature"), s["_"])
+before = state(); s = state("Move like a curious cat"); check("understands: move like a curious cat", s.get("nature") and s.get("nature") != before.get("nature"), s["_"])
 record("cat", 12, lambda: sh("am start -a android.settings.SETTINGS")); kept = state()
 pid = sh(f"pidof {PKG}"); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(3); enable(); s = wait(lambda s: "nature" in s, 20)
-check("keeps its changes after its process dies", s.get("nature") == kept.get("nature") and sh(f"pidof {PKG}") != pid, s["_"])
-s = state("undo that"); check("can go back", s.get("nature") != kept.get("nature"), s["_"])
+check("keeps its changes after its process dies", s.get("nature") and s.get("nature") == kept.get("nature") and sh(f"pidof {PKG}") != pid, s["_"])
+s = state("undo that"); check("can go back", s.get("nature") and s.get("nature") != kept.get("nature"), s["_"])
 
 sh("input keyevent HOME"); wait(lambda s: s.get("doing") == "SIT")
 record("notification", 8, lambda: sh("cmd notification post -t Test tag 'A test note'")); check("a notification does not break it", state().get("visible") == "true", state()["_"])
@@ -93,6 +98,6 @@ else: print("SKIP permission dialog: none appeared: " + t)
 sh("input keyevent HOME"); time.sleep(2); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); s = wait(lambda s: s.get("doing") == "SIT", 15); shot("05-landscape"); check("stays when the screen turns", s.get("visible") == "true", s["_"]); sh("settings put system user_rotation 0"); time.sleep(2)
 s = wait(lambda s: s.get("ticking") == "false", 15); check("stops drawing at rest", s.get("ticking") == "false", s["_"])
 sh("svc power stayon false; input keyevent SLEEP"); time.sleep(3); s = state(); check("draws nothing with the screen off", s.get("ticking") == "false", s["_"]); sh("input keyevent WAKEUP")
-crash = sh(f"logcat -d -b crash | grep -A25 {PKG}"); check("no crash", not crash, crash or "none")
-(OUT / "log.txt").write_text(sh("logcat -d | tail -4000")); (OUT / "diary.txt").write_text(sh(f"run-as {PKG} sh -c 'grep -rhE \"BODY|NATURE\" files'"))
+check("no crash", crashes == 0, f"{crashes} crashes")
+(OUT / "log.txt").write_text(sh("logcat -d -b crash; logcat -d | tail -4000")); (OUT / "diary.txt").write_text(sh(f"run-as {PKG} sh -c 'grep -rhE \"BODY|NATURE\" files'"))
 bad = [n for n, ok in results if not ok]; print(f"\n{len(results) - len(bad)} of {len(results)} passed" + (": failed " + "; ".join(bad) if bad else "")); sys.exit(bool(bad))
