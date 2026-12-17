@@ -143,22 +143,22 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         val x = maxOf((b.l * d).toInt(), left); val wide = minOf((b.r * d).toInt(), right) - x; val y = (b.t * d).toInt(); if (hand != null && near(x, y)) return; noHand(); if (wide < 24 * d) return
         val v = View(screen ?: return).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; setOnTouchListener(Grab()) }
         val at = params(wide, (b.h * d).toInt(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).apply { this.x = x; this.y = y; title = "Carry hand" }
-        runCatching { w.addView(v, at); hand = v; handAt = at } }
+        runCatching { w.addView(v, at); hand = v; handAt = at; hands++ } }
     private fun near(x: Int, y: Int) = handAt?.let { abs(it.x - x) <= 6 * d && abs(it.y - y) <= 6 * d } == true
     /** While it moves: the window goes as soon as it is in the wrong place, and comes back at most three times a second. */
     private fun grip(t: Long) { if (touched) return; val b = mind.box; if (!mind.mayTouch || hand != null && !near(maxOf((b.l * d).toInt(), left), (b.t * d).toInt())) noHand()
         else if (hand == null && t - tried > 300_000_000L) { tried = t; touchable() } }
-    private var tried = 0L
+    private var tried = 0L; private var downs = 0; private var grabs = 0; private var cancels = 0; private var cut = 0; private var hands = 0
     /** Takes the window away. Android then ends the touch without a word, so a hold ends here too. */
-    private fun noHand() { val held = touched; touched = false; hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null
+    private fun noHand() { val held = touched; touched = false; if (held) cut++; hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null
         if (held && mind.doing == Doing.HELD) { mind.release(P()); stir() } }
     private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false
         override fun onTouch(view: View, e: MotionEvent): Boolean {
             val at = P(e.rawX / d, e.rawY / d); val m = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
-                MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
+                MotionEvent.ACTION_DOWN -> { downs++; v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
+                MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { if (e.actionMasked == MotionEvent.ACTION_CANCEL) cancels++; v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
             }
             v?.addMovement(m); m.recycle(); stir(); return true } }
 
@@ -173,5 +173,5 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         log("BODY $why: moved ${movedMs / 1000} s, rested ${restedMs / 1000} s, $frames frames, $late late, ${"%.2f".format(costNs / 1e6 / frames)} ms each; last look ${sight.lookMs} ms, ${sight.seen} things, following ${"%.1f".format(sight.rideMs)} ms")
         frames = 0; late = 0; costNs = 0; movedMs = 0; restedMs = 0 }
     private fun homeApp() = s.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
-    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
+    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
 }
