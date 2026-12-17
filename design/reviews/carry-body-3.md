@@ -91,3 +91,9 @@ a tap there in that time is lost. `worst=` gives the longest such time, to be re
 
 Open: 7, the 48 and 28 dp sizes need the owner's eye. The reviewer's limits for the phone: 95 of 100 answers within 300 ms, also while the model runs; 500 ms at most for a release.
 Hidden by the checks, for the phone: Carry while the model works; grabbing right after Home; holding it without "play with me"; a new button under it.
+
+## Track F, F-043 (S2): a lost tap is lost, however quick the next look is
+
+C06 allows no lost or redirected touch. Changed: a short tap that Carry took is given to whatever newly takes touches at that spot (`Keepout.owed`, `Presence.giveBack`).
+New check, 20 rounds: a button appears right under Carry and is tapped 0 to 600 ms later; each tap must reach the button exactly once. Debug builds have a bare screen for it (`Probe`).
+Still lost: a drag or a long press that begins on such a button, and a tap when the look takes longer than 0.7 s. afcb6918 passed one round, 25 of 25, and was then replaced.

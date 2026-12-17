@@ -76,4 +76,7 @@ When the screen has no room at its size and distance, it sits closer to the text
 even that does not fit does it leave, and if a change the owner just asked for is the reason, it says so.
 Carry sees only what an app tells accessibility services. A game that names none of its parts inside other views can still be missed.
 
+A button can appear under Carry just before a tap. Android cannot pass that tap on, so Carry looks again at once and, if something that takes touches is new at that spot, taps there itself:
+once, only for a short tap, only within 0.7 s, never on a protected screen. Not given back: a drag, a long press, and a tap whose look comes too late.
+
 "Go away" (저리 가) switches the body off until "come back" (돌아와). "Get out of the way" (비켜) makes it sit somewhere else.

@@ -128,6 +128,11 @@ sh("svc power stayon false; input keyevent SLEEP"); time.sleep(3); s = state(); 
 sh("input keyevent WAKEUP; wm dismiss-keyguard; input keyevent HOME"); say("go away"); time.sleep(1.5); gone = state(); wins = sh("dumpsys window windows | grep -cE 'Window #.* Carry( hand)?}'")
 say("come back"); s = wait(lambda s: s.get("display") == "0" and s.get("visible") == "true" and s.get("doing") == "SIT", 15)
 check("goes away when told to, and comes back", gone.get("display") == "-1" and gone.get("ticking") == "false" and wins.strip() == "0" and s.get("visible") == "true" and s.get("display") == "0", f"{wins} windows while away; " + s["_"])
+# A button appears right under Carry and is tapped 0 to 600 ms later, 20 times. Every tap must reach the button, once.
+sh(f"logcat -b main -c; am start -n {PKG}/carry.Probe"); end = time.time() + 180; o = ""
+while time.time() < end and "rounds=" not in o: time.sleep(3); o = sh("logcat -d -s CarryProbe:I")
+m = re.search(r"rounds=(\d+) hits=(\d+) missed=(\S*)", o); check("every tap on a button that just appeared under it reaches the button, once", bool(m) and m[1] == "20" and m[2] == "20", o[-900:])
+sh("input keyevent HOME")
 # The screen goes dark with a finger on Carry: it must not stay "held", which would keep it over every later screen.
 time.sleep(1); sh("wm dismiss-keyguard; svc power stayon true; input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true" and s.get("ticking") == "false", 20); x, y = (int(v * k) for v in at(s))
 p = subprocess.Popen(["adb", "shell", f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250 if y > 600 else y + 250} 5000"]); time.sleep(3); held = state(); sh("input keyevent SLEEP"); time.sleep(1.5); p.wait(timeout=30)

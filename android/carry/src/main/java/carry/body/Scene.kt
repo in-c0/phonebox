@@ -32,6 +32,10 @@ object Keepout {
     /** The owner's finger can reach Carry only where nothing of the app would lose the touch. */
     fun mayTouch(b: Box, s: Scene) = !s.secret && s.things.none { (it.tappable || it.scrolls) && it.box.hits(b) } && s.blocked.none { it.hits(b) } && s.keyboard?.hits(b) != true
 
+    /** A tap at [p] that Carry took belongs to the app: something that takes touches is there [now] and was not when the finger came down. */
+    fun owed(p: P, before: Scene, now: Scene): Boolean = !before.secret && !now.secret && !now.full && now.at > before.at && takes(p, now) && !takes(p, before)
+    private fun takes(p: P, s: Scene): Boolean = s.things.any { it.tappable && it.box.contains(p) } || s.blocked.any { it.contains(p) }
+
     data class Seat(val at: P, val on: Thing?, val u: Float)
     /** Every place to sit, for a body of [w] x [h]: on top of things first, then the empty spots at the sides. */
     fun seats(s: Scene, w: Float, h: Float, n: Nature): List<Seat> {

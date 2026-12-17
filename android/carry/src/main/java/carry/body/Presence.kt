@@ -1,12 +1,14 @@
 package carry.body
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.os.*
@@ -71,7 +73,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun params(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or flags, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0; windowAnimations = 0 }
-    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later); ui.removeCallbacks(tooLate); doubtAt = 0; busy = 0 }
+    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later); ui.removeCallbacks(tooLate); doubtAt = 0; busy = 0; taken = null; giving = false }
     private fun measure() { val w = wm ?: return; val m = w.maximumWindowMetrics; val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures()).let { g -> left = g.left; right = m.bounds.width() - g.right }
         sight.d = d; sight.display = display; sight.room = Box(i.left / d, i.top / d, (m.bounds.width() - i.right) / d, (m.bounds.height() - i.bottom) / d); senses.turned = screen?.display?.rotation ?: 0; sight.changed(true) }
@@ -100,7 +102,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private var busy = 0; private var worst = 0L; private var held = false
     private var under = ""; private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
     private fun hide() { now.see(secret()); noHand("hide"); place() }
-    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { answers.addLast("${sc.at - doubtAt}+${sight.lookMs}+${SystemClock.uptimeMillis() - sc.at - sight.lookMs}"); if (answers.size > 8) answers.removeFirst(); if (held) worst = maxOf(worst, SystemClock.uptimeMillis() - doubtAt); doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt("again", newest) }
+    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; giveBack(sc); shown = sc; if (doubtAt != 0L && sc.at >= doubtAt) { answers.addLast("${sc.at - doubtAt}+${sight.lookMs}+${SystemClock.uptimeMillis() - sc.at - sight.lookMs}"); if (answers.size > 8) answers.removeFirst(); if (held) worst = maxOf(worst, SystemClock.uptimeMillis() - doubtAt); doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt("again", newest) }
         ui.removeCallbacks(slow); typing = sc.keyboard != null
         now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.visible) noHand("gone") else if (mind.resting) touchable() else grip(0); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
@@ -152,7 +154,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
 
     // ---- being grabbed
     private var touched = false             // a finger is on it: its window must stay, or Android ends the touch
-    private fun touchable() { if (touched) return; val t = SystemClock.uptimeMillis(); if (hand == null && doubtAt != 0L && t - doubtAt > LATE) return
+    private fun touchable() { if (touched || giving) return; val t = SystemClock.uptimeMillis(); if (hand == null && doubtAt != 0L && t - doubtAt > LATE) return
         if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand("not-here"); return }
         if (mind.doing == Doing.HELD) return; val w = wm ?: return; val b = mind.box
         // the strips at the sides belong to the back gesture
@@ -161,6 +163,14 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         val at = params(wide, (b.h * d).toInt(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).apply { this.x = x; this.y = y; title = "Carry hand" }
         runCatching { w.addView(v, at); hand = v; handAt = at; hands++ } }
     private fun near(x: Int, y: Int) = handAt?.let { abs(it.x - x) <= 6 * d && abs(it.y - y) <= 6 * d } == true
+    private var shown = Scene("", Box(0f, 0f, 0f, 0f), secret = true); private var taken: Pair<P, Scene>? = null; private var takenAt = 0L; private var giving = false; private var given = 0
+    /** The owner tapped, and Carry's window got it. If a button had just come under Carry, the tap was meant for the button: it goes there, once, and only while it is fresh. */
+    private fun giveBack(now: Scene) { val (p, before) = taken ?: return; if (now.at < takenAt) return; taken = null
+        if (hiding > 0 || touched || SystemClock.uptimeMillis() - takenAt > 700 || !Keepout.owed(p, before, now)) return
+        giving = true; noHand("given"); val done = Runnable { giving = false; sight.changed(true) }
+        ui.postDelayed({ if (hiding > 0 || stage == null || SystemClock.uptimeMillis() - takenAt > 800) done.run() else { given++; val path = Path().apply { moveTo(p.x * d, p.y * d) }
+            val g = GestureDescription.Builder().setDisplayId(display).addStroke(GestureDescription.StrokeDescription(path, 0, 40)).build()
+            if (!runCatching { s.dispatchGesture(g, null, null) }.getOrDefault(false)) given--; ui.postDelayed(done, 150) } }, 40) }       // 40 ms: until Android's touch map knows that the window is gone
     /** While it moves: the window goes as soon as it is in the wrong place, and comes back at most three times a second. */
     private fun grip(t: Long) { if (touched) return; val b = mind.box; if (!mind.mayTouch || hand != null && !near(maxOf((b.l * d).toInt(), left), (b.t * d).toInt())) noHand("moving")
         else if (hand == null && t - tried > 300_000_000L) { tried = t; touchable() } }
@@ -168,16 +178,16 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** Takes the window away. Android then ends the touch without a word, so a hold ends here too. */
     private fun noHand(why: String = "end") { if (hand != null) { lost.addLast("$why@${SystemClock.uptimeMillis()}"); if (lost.size > 6) lost.removeFirst() }; val held = touched; touched = false; if (held) cut++; hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null
         if (held && mind.doing == Doing.HELD) { mind.release(P()); stir() } }
-    private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false
+    private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false; private var before = shown
         override fun onTouch(view: View, e: MotionEvent): Boolean {
             val at = P(e.rawX / d, e.rawY / d); val m = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downs++; v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
+                MotionEvent.ACTION_DOWN -> { downs++; taken = null; before = shown; v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
                 MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { if (e.actionMasked == MotionEvent.ACTION_CANCEL) cancels++
                     // a flick so quick, or a phone so busy, that nothing came between down and up
                     else if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }
-                    v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
+                    v?.addMovement(m); v?.computeCurrentVelocity(1000); if (!moved && e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime < 500) { taken = from to before; takenAt = SystemClock.uptimeMillis(); sight.changed(true) }; if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
             }
             v?.addMovement(m); m.recycle(); stir(); return true } }
 
@@ -192,5 +202,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         log("BODY $why: moved ${movedMs / 1000} s, rested ${restedMs / 1000} s, $frames frames, $late late, ${"%.2f".format(costNs / 1e6 / frames)} ms each; last look ${sight.lookMs} ms, ${sight.seen} things, following ${"%.1f".format(sight.rideMs)} ms")
         frames = 0; late = 0; costNs = 0; movedMs = 0; restedMs = 0 }
     private fun homeApp() = s.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
-    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} worst=$worst up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
+    /** For measuring: where it is, and whether a finger could take hold of it now. */
+    val box get() = mind.box; val holdable get() = hand != null && mind.resting
+    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands given=$given lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} worst=$worst up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
 }
