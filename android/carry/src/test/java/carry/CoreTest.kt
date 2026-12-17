@@ -88,6 +88,28 @@ class CoreTest {
         assertEquals("language once, text once", listOf("lang", "text 10"), asked)
         asked.clear(); val b = session("en"); b.pause(FloatArray(10), 100L); reader.queue { }.get(); assertTrue(b.enough(100L)); assertFalse("more was said", b.enough(200L))
         assertEquals("Open Settings and turn on Wi-Fi.", b.text(FloatArray(30), 200L)); assertFalse(b.enough(200L)); assertFalse("lang" in asked)
+        // captions: drafts show words, never end listening, and give way to a reading that counts
+        val said = ArrayList<String>(); val drops = ArrayList<Boolean>(); val gate = java.util.concurrent.CountDownLatch(1)
+        val slow = object : Whisper { override fun lang(pcm: FloatArray) = "en"; override fun drop(on: Boolean) { drops += on; if (on) gate.countDown() }; override fun text(pcm: FloatArray, lang: String): String { if (pcm.size == 7) gate.await(); return "Words ${pcm.size}" } }
+        val c = reader.Session(slow, "en", { said += it }) { true }; c.draft(35) { FloatArray(5) }; reader.queue { }.get(); assertEquals(listOf("Words 5"), said); assertFalse(c.enough(0L))
+        c.draft(50) { error("too soon to copy the sound again") }
+        c.draft(65) { FloatArray(7) }; c.pause(FloatArray(9), 300L); assertEquals("Words 9", c.text(FloatArray(9), 300L)); assertEquals("the dropped draft is not shown", listOf("Words 5", "Words 9"), said); assertFalse("the reading that counts is not dropped", drops.last())
+        reader.Session(slow, "en") { true }.draft(35) { error("no captions, no drafts") }
+        // after Stop nothing of the old command shows
+        said.clear(); val inside = java.util.concurrent.CountDownLatch(1); val go = java.util.concurrent.CountDownLatch(1)
+        val late = object : Whisper { override fun lang(pcm: FloatArray) = "en"; override fun text(pcm: FloatArray, lang: String): String { inside.countDown(); go.await(); return "Old words" } }
+        val old = reader.Session(late, "en", { said += it }) { true }; old.pause(FloatArray(9), 1L); inside.await(); old.cancel(); go.countDown(); reader.queue { }.get(); assertTrue(said.isEmpty())
+        // a language that could not be told is asked again, never guessed for the whole command
+        val used = ArrayList<String>(); var first = true
+        val unsure = object : Whisper { override fun lang(pcm: FloatArray) = if (first) { first = false; "" } else "ko"; override fun text(pcm: FloatArray, lang: String): String { used += lang; return "설정 열어줘." } }
+        val k = reader.Session(unsure, "auto", { }) { true }; k.voice(FloatArray(5)); k.draft(35) { error("language unknown") }; k.pause(FloatArray(9), 5L); k.text(FloatArray(9), 5L); assertEquals(listOf("ko"), used)
+        // a word and a pause do not settle the language of the whole command
+        used.clear(); val guess = object : Whisper { override fun lang(pcm: FloatArray) = if (pcm.size < 8) "en" else "ko"; override fun text(pcm: FloatArray, lang: String): String { used += lang; return "설정 열어줘." } }
+        val g = reader.Session(guess, "auto") { false }; g.pause(FloatArray(5), 1L, sure = false); reader.queue { }.get(); g.voice(FloatArray(8)); assertEquals("설정 열어줘.", g.text(FloatArray(9), 2L)); assertEquals(listOf("en", "ko"), used)
+        // Stop while the words are being recognised ends the wait with nothing
+        val on = java.util.concurrent.CountDownLatch(1); val halt = java.util.concurrent.CountDownLatch(1)
+        val long = object : Whisper { override fun lang(pcm: FloatArray) = "en"; override fun drop(on: Boolean) { if (on && begun) halt.countDown() }; @Volatile var begun = false; override fun text(pcm: FloatArray, lang: String): String { begun = true; on.countDown(); halt.await(); return "half" } }
+        val q = reader.Session(long, "en") { true }; Thread { on.await(); q.cancel() }.start(); assertEquals("", q.text(FloatArray(9), 3L))
         assertFalse("dictation may go on", Reflex.whole("Type hello", apps)); assertFalse(Reflex.whole("Tap search", apps)); assertTrue(Reflex.whole("뒤로 가줘", apps)); reader.close()
     }
 }

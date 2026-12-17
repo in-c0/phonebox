@@ -44,7 +44,7 @@ class CarryService : Service() {
         fun press(c: Context) { val s = self; if (s == null) { Toast.makeText(c, "Open Carry once to start it", Toast.LENGTH_LONG).show(); return }
             val t = SystemClock.elapsedRealtime(); if (t - s.pressedAt < 350) return; s.pressedAt = t
             if (s.working) Hands.on?.panel?.poke() else s.hear() }
-        fun stopCommand() { self?.let { s -> synchronized(s.turn) { if (!s.working) return; if (!s.stop) { s.stop = true; s.tell(State.STOPPING, "Finishing the current operation") } }; s.ui.removeCallbacks(s.cancelling); s.cancelling.run() } }
+        fun stopCommand() { self?.let { s -> synchronized(s.turn) { if (!s.working) return; if (!s.stop) { s.stop = true; s.tell(State.STOPPING, "Finishing the current operation") } }; s.hearing?.cancel(); s.ui.removeCallbacks(s.cancelling); s.cancelling.run() } }
         fun run(text: String) { self?.command(text, System.nanoTime(), null) }
         fun bench(args: String) { self?.bench(args) }
         fun replan() { self?.let { s -> s.work.execute { s.apply() } } }
@@ -59,6 +59,7 @@ class CarryService : Service() {
     @Volatile private var stop = false
     private val turn = Any()                          // a command's start, stop, end and what is said about it change together
     /** The engine forgets a cancel that comes just before a step begins, so it is repeated until the command has ended. */
+    @Volatile private var hearing: Reader.Session? = null
     private val cancelling = object : Runnable { override fun run() { if (working && stop) { cancelBrain(); ui.postDelayed(this, 200) } } }
     @Volatile private var brain = 0L
     private val gate = Any()                          // Stop comes from another thread than the worker that frees the model
@@ -142,7 +143,7 @@ class CarryService : Service() {
     private fun loadEars() { if (Model.EARS.ready(this)) { ears = Native.sttLoad(Model.EARS.at(this).path.toByteArray()); Diary.add("SPEECH loaded: ${ears != 0L}"); if (ears != 0L) warmEars(ears); earsError = if (ears == 0L) "speech model" else null } }
     private fun dropEars() { val h = ears; ears = 0; if (h != 0L) reader.queue { Native.sttFree(h) }.get() }
     /** Reads a second of silence. Android moves unused memory away, and the first reading after that took 3.5 s instead of 1.2 on the Flip7. */
-    private fun warmEars(h: Long) { val n = plan().threads; warmedAt = SystemClock.elapsedRealtime(); reader.queue { Native.stt(h, FloatArray(Ears.RATE), "en".toByteArray(), n) } }
+    private fun warmEars(h: Long) { val n = plan().threads; warmedAt = SystemClock.elapsedRealtime(); reader.queue { Native.sttDrop(false); Native.stt(h, FloatArray(Ears.RATE), "en".toByteArray(), n) } }
     private var warmedAt = 0L
     private fun dropBrain() = synchronized(gate) { val h = brain; brain = 0; if (h != 0L) Native.free(h) }
     private fun cancelBrain() = synchronized(gate) { if (engine) Native.cancel(brain) }
@@ -178,9 +179,11 @@ class CarryService : Service() {
             val s = reader.Session(object : Whisper {
                 override fun lang(pcm: FloatArray) = Native.sttLang(h0, pcm, threads).decodeToString()
                 override fun text(pcm: FloatArray, lang: String) = Native.stt(h0, pcm, lang.toByteArray(), threads).decodeToString()
-            }, prefs.getString("speech", null) ?: "auto") { Reflex.whole(it, apps) }
-            val h = Ears.listen({ stop }, s, { tell(State.LISTENING) }) ?: run { if (!stop) tell(State.FAILED, "I heard nothing"); return@begin }
-            buzz(25); tell(State.READING, "Reading your words")
+                override fun drop(on: Boolean) = Native.sttDrop(on)
+            }, prefs.getString("speech", null) ?: "auto", if (prefs.getBoolean("captions", true)) ::caption else null) { Reflex.whole(it, apps) }
+            hearing = s; if (stop) s.cancel()
+            val h = Ears.listen({ stop }, s, { tell(State.LISTENING) }) ?: run { s.cancel(); if (!stop) tell(State.FAILED, "I heard nothing"); return@begin }
+            buzz(25); words = told.words; tell(State.READING, "Reading your words")
             val text = s.text(h.pcm, h.speechEndNs); val sttMs = (System.nanoTime() - h.speechEndNs) / 1_000_000
             Diary.add("HEARD “$text” $sttMs ms after the last word")
             if (stop) return@begin
@@ -324,6 +327,8 @@ class CarryService : Service() {
         if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)) else v.vibrate(e) } }
     private fun verdict(why: String?) = if (why == null) State.DONE else if (Guard.isRefusal(why)) State.BLOCKED else State.FAILED
     /** The one place that says what Carry is doing. The face, the panel over other apps and the notification all read it from here. */
+    /** The words so far. Only the text changes, not the state. */
+    private fun caption(t: String): Unit = synchronized(turn) { val s = told; if (s.state == State.LISTENING || s.state == State.READING) told = s.copy(words = t) }
     private fun tell(state: State, detail: String = ""): Unit = synchronized(turn) {
         if (stop && working && state != State.STOPPING && state != State.STOPPED) return@synchronized          // Stop was pressed: nothing may look like it goes on
         val s = Status(state, detail, words, SystemClock.elapsedRealtime()); told = s; status = "${state.word}${if (detail.isEmpty()) "" else ": $detail"}"

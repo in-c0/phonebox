@@ -26,6 +26,9 @@ set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(whisper GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp GIT_TAG 96ec4d9823e9d0211944172da35f9f29134af990)
 FetchContent_MakeAvailable(whisper)
+# Lets a reading stop in the middle of the encoder (speech_drop.cpp).
+target_sources(whisper PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/speech_drop.cpp)
+target_compile_definitions(whisper PRIVATE ggml_backend_sched_graph_compute=carry_sched_compute)
 
 add_library(carry SHARED carry_jni.cpp engine.cpp)
 target_include_directories(carry PRIVATE ${llama_SOURCE_DIR}/tools/mtmd)

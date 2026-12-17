@@ -10,6 +10,8 @@ object Native {
     @JvmStatic external fun step(h: Long, user: ByteArray, rgb: ByteArray?, w: Int, ht: Int, prefill: ByteArray, maxTokens: Int, useCache: Boolean, result: Array<ByteArray?>): Boolean
     @JvmStatic external fun sttLoad(path: ByteArray): Long
     @JvmStatic external fun sttFree(h: Long)
+    /** True gives up the speech call that is running, from any thread. Every call needs it false again. */
+    @JvmStatic external fun sttDrop(on: Boolean)
     @JvmStatic external fun sttLang(h: Long, pcm: FloatArray, threads: Int): ByteArray
     @JvmStatic external fun stt(h: Long, pcm: FloatArray, lang: ByteArray, threads: Int): ByteArray
 }

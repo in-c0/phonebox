@@ -56,6 +56,7 @@ JNIEXPORT jboolean JNICALL Java_carry_Native_step(JNIEnv * e, jclass, jlong h, j
 JNIEXPORT jlong JNICALL Java_carry_Native_sttLoad(JNIEnv * e, jclass, jbyteArray path) {
     return (jlong) carry::speech_load(str(e, path).c_str());
 }
+JNIEXPORT void JNICALL Java_carry_Native_sttDrop(JNIEnv *, jclass, jboolean on) { carry::speech_drop = on; }
 JNIEXPORT void JNICALL Java_carry_Native_sttFree(JNIEnv *, jclass, jlong h) { if (h) whisper_free((whisper_context *) h); }
 JNIEXPORT jbyteArray JNICALL Java_carry_Native_sttLang(JNIEnv * e, jclass, jlong h, jfloatArray pcm, jint threads) {
     const jsize n = e->GetArrayLength(pcm);
