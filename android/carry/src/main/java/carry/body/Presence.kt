@@ -25,7 +25,8 @@ import kotlin.math.ceil
  * Frames are drawn only while something moves. Main thread, except [away] and [hear].
  */
 class Presence(private val s: AccessibilityService, private val closed: (String) -> Boolean, private val log: (String) -> Unit) {
-    companion object { @Volatile var on: Presence? = null; private set
+    companion object { private const val LATE = 400L; private const val QUIET = 700L; private const val BUSY = 6
+        @Volatile var on: Presence? = null; private set
         fun natures(c: Context): Natures { val f = File(c.filesDir, "nature.tsv"); return on?.natures ?: Natures({ if (f.exists()) f.readText() else null }, { t -> val n = File(f.path + ".new"); n.writeText(t); n.renameTo(f) }) } }
     val natures = natures(s)
     private val ui = Handler(Looper.getMainLooper()); private val prefs = s.getSharedPreferences("carry", Context.MODE_PRIVATE)
@@ -70,7 +71,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun params(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or flags, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0; windowAnimations = 0 }
-    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later) }
+    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later); ui.removeCallbacks(tooLate); ui.removeCallbacks(quiet); doubtAt = 0; busy = 0 }
     private fun measure() { val w = wm ?: return; val m = w.maximumWindowMetrics; val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures()).let { g -> left = g.left; right = m.bounds.width() - g.right }
         sight.d = d; sight.display = display; sight.room = Box(i.left / d, i.top / d, (m.bounds.width() - i.right) / d, (m.bounds.height() - i.bottom) / d); senses.turned = screen?.display?.rotation ?: 0; sight.changed(true) }
@@ -92,11 +93,14 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** Another window is in front. It may be a secret one: without an answer in time Carry leaves, and comes back when it knows. */
     private fun another() { if (asked == 0L) ui.postDelayed(slow, 300); asked = SystemClock.uptimeMillis(); sight.changed(true) }
     /** A new button may have come under it. The touch window stays while a look answers quickly, and goes when it does not: a window that comes and goes cannot be taken hold of. */
-    private fun doubt(at: Long) { newest = at; if (doubtAt == 0L) { doubtAt = at; ui.postDelayed(late300, 300) } }
-    private var doubtAt = 0L; private var newest = 0L; private val late300 = Runnable { if (doubtAt != 0L && !touched) noHand("late") }
+    private fun doubt(at: Long) { if (at - newest > QUIET) busy = 0; newest = at; if (doubtAt == 0L) { doubtAt = at; if (hand != null) busy++; ui.postDelayed(tooLate, LATE) }
+        if (hand == null) return; if (busy < BUSY) sight.check() else if (!touched) noHand("busy") }
+    private var doubtAt = 0L; private var newest = 0L; private val tooLate = Runnable { if (doubtAt != 0L && !touched) noHand("late") }
+    /** Checks in a row. An app that never stops changing gets its place back once, until it has been quiet: no coming and going. */
+    private var busy = 0; private val quiet = Runnable { sight.changed(false) }
     private var under = ""; private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
     private fun hide() { now.see(secret()); noHand("hide"); place() }
-    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { doubtAt = 0; ui.removeCallbacks(late300); if (newest > sc.at) doubt(newest) }
+    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt(newest) }
         ui.removeCallbacks(slow); typing = sc.keyboard != null
         now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.visible) noHand("gone") else if (mind.resting) touchable() else grip(0); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
@@ -148,7 +152,9 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
 
     // ---- being grabbed
     private var touched = false             // a finger is on it: its window must stay, or Android ends the touch
-    private fun touchable() { if (touched || hand == null && doubtAt != 0L && SystemClock.uptimeMillis() - doubtAt > 300) return; if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand("not-here"); return }
+    private fun touchable() { if (touched) return; val t = SystemClock.uptimeMillis(); if (hand == null && doubtAt != 0L && t - doubtAt > LATE) return
+        if (hand == null && busy >= BUSY && t - newest < QUIET) { ui.removeCallbacks(quiet); ui.postDelayed(quiet, QUIET); return }
+        if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand("not-here"); return }
         if (mind.doing == Doing.HELD) return; val w = wm ?: return; val b = mind.box
         // the strips at the sides belong to the back gesture
         val x = maxOf((b.l * d).toInt(), left); val wide = minOf((b.r * d).toInt(), right) - x; val y = (b.t * d).toInt(); if (hand != null && near(x, y)) return; noHand("moved"); if (wide < 24 * d) return

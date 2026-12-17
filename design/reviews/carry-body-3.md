@@ -46,3 +46,7 @@ Yes for a first supervised run if every emulator round passed; no for a release.
 
 In both, no touch arrived and the touch window had been made anew around the swipe. Changed since: Carry's own captions and status no longer take it away,
 every removal notes its reason (`lost=` in the state), and a new check wants the window to stay put while nothing happens. Whether that was the cause is open until rounds pass.
+| 56e9595e | 1 | 23 of 25: the new steadiness check and all five throws failed; every removal says `late` |
+
+Cause, from that log: a change on the home screen raised a doubt, the pause between looks made the answer later than 300 ms, the window went, and its going caused the next look.
+Now a doubt is checked within a quarter of a second while the window is there. In an app that never stops changing the window goes once and comes back after 0.7 s of quiet.

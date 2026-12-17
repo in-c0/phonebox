@@ -27,6 +27,8 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
     /** Something changed. [soon]: another window, where waiting would leave Carry on a button. */
     fun changed(soon: Boolean) { if (off) return; val now = SystemClock.uptimeMillis(); if (soon) urgent = true; val at = if (soon) now else maxOf(now + 120, restUntil)
         if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
+    /** Carry may be taken hold of and something changed: look within a quarter of a second, also in an app that is made to wait. [Presence] ends this when the app never stops. */
+    fun check() { if (off) return; val at = maxOf(SystemClock.uptimeMillis() + 60, lastEnd + 250); if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
     /** A finger went down somewhere, or a list says it moved. Android tells of scrolling up to 100 ms late, so the finger counts too. */
     fun touched() = follow(400)
     fun scrolled() { follow(400); changed(false) }
@@ -42,7 +44,7 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
             last = b; of = id; moved(id, b, t)
             if (there && now < followUntil) f.postDelayed(this, if (now - movedAt < 400) 4 else 12)
         } }
-    private val at = Rect(); private var lastEnd = 0L
+    private val at = Rect(); @Volatile private var lastEnd = 0L
     private fun box(r: Rect) = Box(r.left / d, r.top / d, r.right / d, r.bottom / d)
 
     private val look: Runnable = Runnable { val t = SystemClock.uptimeMillis(); if (!urgent && t - movedAt < 150 && t - lookedAt < 1_200 && riding != 0L) { dueAt = t + 80; again() } else { dueAt = 0; val t = SystemClock.uptimeMillis(); if (!off) {   // a full look holds up the app, and the list with it
