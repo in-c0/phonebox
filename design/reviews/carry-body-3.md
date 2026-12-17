@@ -25,3 +25,11 @@ Read-only review by a second agent of the same model family, so it does not coun
 Found while fixing: Carry could not be picked up while it looked around, the likely cause of the check that failed now and then.
 
 Still true: views that apps mark as sensitive for accessibility may be missing from what Carry can read, and then it cannot know that they are there.
+
+## Second look by the same reviewer, c6647bea
+
+Verdict: still no. Closed: 1, 5, 6, 7, 12, 14. Partly: 2, 3, 4, 8, 9, 11, 13, 15. Open: 10.
+
+- **N1, blocker, brought in by the fix for 7:** every touch Carry makes was sent twice, because "null" means success there. Changed: `once()`, with a test that counts.
+- N2 games that draw themselves, N3 late looks after a change in the same window, N4 missed sentences, N5 ambiguous short ones, N8 a rare race, N9 digit labels: changed in the same commit.
+- N6 (leaves for a moment when an app answers later than 300 ms) and N7 (a full-screen system window would make it ungrabbable): to be judged on the phone.

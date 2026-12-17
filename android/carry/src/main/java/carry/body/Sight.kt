@@ -18,7 +18,7 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
     private val quick = HandlerThread("carry-follow").apply { start() }; private val f = Handler(quick.looper)
     /** The display Carry is on: its density, and which windows to read. */
     @Volatile var d = s.resources.displayMetrics.density; @Volatile var display = 0
-    @Volatile private var dueAt = 0L; @Volatile private var riding = 0L; @Volatile private var movedAt = 0L; @Volatile private var followUntil = 0L; private var lookedAt = 0L; @Volatile private var urgent = false; private var restUntil = 0L
+    @Volatile private var dueAt = 0L; @Volatile private var riding = 0L; @Volatile private var movedAt = 0L; @Volatile private var followUntil = 0L; private var lookedAt = 0L; @Volatile private var urgent = false; private var restUntil = 0L; private var streak = 0
     @Volatile private var nodes: Map<Long, AccessibilityNodeInfo> = emptyMap(); @Volatile var room = Box(0f, 0f, 100f, 100f)
     @Volatile var lookMs = 0L; private set; @Volatile var rideMs = 0f; private set; @Volatile var seen = 0; private set
     @Volatile var off = false
@@ -42,11 +42,11 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
             last = b; of = id; moved(id, b, t)
             if (there && now < followUntil) f.postDelayed(this, if (now - movedAt < 400) 4 else 12)
         } }
-    private val at = Rect()
+    private val at = Rect(); private var lastEnd = 0L
     private fun box(r: Rect) = Box(r.left / d, r.top / d, r.right / d, r.bottom / d)
 
-    private val look: Runnable = Runnable { val t = SystemClock.uptimeMillis(); if (!urgent && t - movedAt < 150 && t - lookedAt < 1_200 && riding != 0L) { dueAt = t + 80; again() } else { dueAt = 0; if (!off) {   // a full look holds up the app, and the list with it
-        urgent = false; lookedAt = t; val sc = runCatching { read() }.getOrElse { Scene("", room, secret = true) }.copy(at = t); val end = SystemClock.uptimeMillis(); lookMs = end - t; restUntil = end + minOf(2_000, lookMs * 6)       // an app that never stops changing gets at most a seventh of its time taken
+    private val look: Runnable = Runnable { val t = SystemClock.uptimeMillis(); if (!urgent && t - movedAt < 150 && t - lookedAt < 1_200 && riding != 0L) { dueAt = t + 80; again() } else { dueAt = 0; val t = SystemClock.uptimeMillis(); if (!off) {   // a full look holds up the app, and the list with it
+        urgent = false; lookedAt = t; val sc = runCatching { read() }.getOrElse { Scene("", room, secret = true) }.copy(at = t); val end = SystemClock.uptimeMillis(); lookMs = end - t; streak = if (t - lastEnd < 500) streak + 1 else 0; lastEnd = end; restUntil = if (streak < 3) 0 else end + minOf(1_000, lookMs * 4)       // only an app that never stops changing has to wait
         seen = sc.things.size; out(sc) } } }
     private fun again() { h.postAtTime(look, dueAt) }
     private fun read(): Scene {
@@ -70,8 +70,8 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
             if (n.isPassword) { secret = true; return }
             if (b.w > 4 && b.h > 4 && b.r > rw.l && b.l < rw.r && b.b > rw.t && b.t < rw.b) {
                 val huge = b.w * b.h > rw.w * rw.h * .45f; val said = n.text; val words = !said.isNullOrEmpty() || kids == 0 && b.w < 120 && b.h < 120 && n.className?.contains("Image") == true && !n.isClickable   // an icon is as bad to cover as a word
-                (said ?: n.contentDescription)?.let { if (KEY.matches(it)) digits += it[0] }
-                if (huge && (n.isClickable || n.isLongClickable)) blocked += b                     // a game, a video, a map: all of it takes touches
+                (said ?: n.contentDescription)?.let { if (KEY.matches(it)) digits += it.first { c -> c in '0'..'9' } }
+                if (huge && (n.isClickable || n.isLongClickable || kids == 0) || n.className?.let { c -> DRAWN.any { it in c } } == true) blocked += b        // a game, a video, a map: all of it may take touches
                 val tap = (n.isClickable || n.isLongClickable || n.isEditable || n.isCheckable) && !huge
                 // something with a top edge one can stand on: a row, a card, a button, an icon
                 val edge = !huge && b.w >= 36 && b.h >= 20 && b.h < rw.h * .5f && b.t > rw.t + 24 && (tap || row)
@@ -87,6 +87,8 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
         /** More careful than [carry.Guard]: being absent from an app by mistake costs nothing. */
         private val MONEY = listOf("bank", "card", "pay", "wallet", "finance", "securities", "stock", "trading", "crypto", "kbstar", "shinhan", "nonghyup")
         /** A key of a number pad: "2", or "2 ABC". All ten on one screen are a PIN pad, a dialler or a calculator. */
-        private val KEY = Regex("[0-9]([\\s,]+[\\p{L} +,]{0,12})?") }
+        private val KEY = Regex("(숫자 |number |digit )?[0-9]( ?번)?([\\s,]+[A-Zㄱ-ㅎㅏ-ㅣ+, ]{1,9})?")
+        /** Views that draw themselves and say nothing about touches. */
+        private val DRAWN = listOf("Surface", "Texture", "GLView", "MapView", "Canvas", "PlayerView") }
     private fun shut(pkg: String) = PROTECTED.any { it in pkg } || MONEY.any { it in pkg.lowercase() } || closed(pkg)
 }

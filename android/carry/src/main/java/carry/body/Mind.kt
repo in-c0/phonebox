@@ -69,6 +69,9 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     /** The owner, or a command, wants it there. Not limited by how lively it is. */
     fun goTo(to: P) { best(to)?.let { start(it) } }
 
+    /** In the way: somewhere else, not just beside it. */
+    fun aside() { if (doing == Doing.GONE) return; Keepout.seats(scene, size.x, size.y, nature).filter { (it.at - flesh.at).len > 180f }.minByOrNull { (it.at - flesh.at).len }?.let { start(it) } }
+
     /** The owner asked to play: for a while it may be grabbed anywhere it sits, even over something that scrolls. */
     fun play(forS: Float) { playUntil = now + forS; wakeAgain() }
     private var playUntil = -1f

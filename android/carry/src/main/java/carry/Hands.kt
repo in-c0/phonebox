@@ -114,7 +114,7 @@ class Hands : AccessibilityService() {
     fun scroll(dir: String) = when (dir) { "up" -> drag(500, 400, 500, 800); "left" -> drag(500, 500, 300, 500); "right" -> drag(500, 500, 700, 500); else -> drag(500, 700, 500, 300) }
     private fun send(g: GestureDescription): String? = away { sendNow(g) }
     /** Runs [f] with nothing of Carry on screen: neither in the picture the model sees nor under its own finger. */
-    private fun <T> away(f: () -> T): T { val b = body; val g = { if (b == null) f() else b.away(f) }; return panel?.away(g) ?: g() }
+    private fun <T> away(f: () -> T): T = once(panel?.let { p -> { g -> p.away(g) } }, body?.let { b -> { g -> b.away(g) } }, f)
     private fun sendNow(g: GestureDescription): String? {
         val done = CountDownLatch(1); var ok = false
         val sent = dispatchGesture(g, object : GestureResultCallback() {
@@ -144,5 +144,7 @@ class Hands : AccessibilityService() {
         return Shot(rgb, w, h)
     }
 }
+/** Runs [f] exactly once, inside [a] and [b] where there are any. Null is an ordinary answer here: for a touch it means success. */
+internal fun <T> once(a: ((() -> T) -> T)?, b: ((() -> T) -> T)?, f: () -> T): T { val g = { if (b == null) f() else b(f) }; return if (a == null) g() else a(g) }
 const val NOT_FOUND = "not on this screen"
 const val AMBIGUOUS = "more than one match on this screen"

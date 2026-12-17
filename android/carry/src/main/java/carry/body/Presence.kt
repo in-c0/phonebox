@@ -45,7 +45,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         s.getSystemService(DisplayManager::class.java).registerDisplayListener(displays, ui)
         log("BODY starts, nature ${natures.now.id} (${natures.now.why}), senses: ${senses.found}"); if (enabled) open() }
     fun stop() { if (on !== this) return; on = null; close(); sight.stop(); senses.rate(Senses.Rate.OFF); runCatching { s.unregisterReceiver(power) }; s.getSystemService(DisplayManager::class.java).unregisterDisplayListener(displays) }
-    fun refresh() = ui.post { if (enabled) open() else close() }
+    fun refresh() = ui.post { if (enabled) open() else { keep(); close(); senses.rate(Senses.Rate.OFF) } }
 
     /** [mind], with its clock set: no frames ran while it rested, and whatever happens now happens now. */
     private val now: Mind get() { if (sleptAt != 0L) { val t = System.nanoTime(); mind.idleFor((t - sleptAt) / 1e9f); sleptAt = t }; return mind }
@@ -84,7 +84,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> if (e.windowChanges and (AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED) != 0) another() else sight.changed(true)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> sight.scrolled()
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> if (e.className?.contains("Toast") != true) { now.notice(null); stir() }
-            else -> sight.changed(false)
+            else -> { if (!touched) noHand(); sight.changed(false) }       // a new button may be under it: no touch until it has looked
         }
     }
     private fun secret() = Scene("", sight.room, secret = true)
@@ -99,6 +99,11 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** A word about Carry itself. Returns the answer, or null when it was not about Carry. Any thread. */
     fun hear(text: String): String? {
         if (Regex("^(let'?s play|play with me|놀자|같이 놀자)[.!]?$", RegexOption.IGNORE_CASE).matches(text.trim())) { ui.post { now.play(60f); stir() }; return "You can grab me for a minute" }
+        when (Words.place(text)) {
+            Words.Place.AWAY -> { prefs.edit().putBoolean("body", false).apply(); refresh(); return "I'll stay away. Say “come back” when you want me" }
+            Words.Place.BACK -> { if (enabled) return "I'm here"; prefs.edit().putBoolean("body", true).apply(); refresh(); return "Here I am" }
+            Words.Place.ASIDE -> { if (!enabled) return null; ui.post { now.aside(); stir() }; return "Moving over" }
+            null -> {} }
         val v = when (val h = Words.hear(text, natures.now.nature, SystemClock.elapsedRealtime() - changedAt < 120_000) ?: return null) {
             is Words.Heard.Change -> natures.propose(h.set, h.say); Words.Heard.Undo -> natures.revert(); Words.Heard.Birth -> natures.to(natures.history.first()) }
         return when (v) { is Verdict.Accepted -> { use(); changedAt = SystemClock.elapsedRealtime(); log("NATURE ${v.v.id} from ${v.v.parent}: ${v.v.why}"); if (Words.hear(text, natures.now.nature) is Words.Heard.Change) v.v.why else "Back to: ${v.v.why}" }

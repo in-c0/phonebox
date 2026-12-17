@@ -69,5 +69,8 @@ frame of scrolling, whichever is larger. "Before" is not a build with following 
 
 ## Where a touch on Carry counts
 
-Carry takes a touch only where the app under it would lose nothing. Not over buttons, rows, scrolling areas (most home screens count as one), games, video, the
+Carry takes a touch only where the app under it would lose nothing. Not over buttons, rows, scrolling areas (most home screens count as one), large views that draw themselves such as games and video, the
 keyboard, another window, or the side strips of the back gesture. There the touch goes to the app, as if Carry were not there. "Play with me" lifts this for a minute.
+Carry sees only what an app tells accessibility services. A game that names none of its parts inside other views can still be missed.
+
+"Go away" (저리 가) switches the body off until "come back" (돌아와). "Get out of the way" (비켜) makes it sit somewhere else.

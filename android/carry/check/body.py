@@ -110,6 +110,9 @@ sh("am start -a android.settings.SETTINGS"); time.sleep(2); sh("settings put sys
 k = int(re.search(r"(\d+)$", sh("wm density")).group(1)) / 160; w, h = sorted(map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])); check("stays on the screen when it turns", s.get("visible") == "true" and at(s)[1] < w / k and 1 == int(re.search(r"mCurrentRotation=ROTATION_(\d+)", sh("dumpsys window displays")).group(1)) // 90, s["_"]); sh("settings put system user_rotation 0"); time.sleep(2)
 s = wait(lambda s: s.get("ticking") == "false", 15); check("stops drawing at rest", s.get("ticking") == "false", s["_"])
 sh("svc power stayon false; input keyevent SLEEP"); time.sleep(3); s = state(); check("draws nothing with the screen off", s.get("ticking") == "false", s["_"]); sh("input keyevent WAKEUP")
+sh("input keyevent WAKEUP; wm dismiss-keyguard; input keyevent HOME"); say("go away"); time.sleep(1.5); gone = state(); wins = sh("dumpsys window windows | grep -cE 'Window #.* Carry( hand)?}'")
+say("come back"); s = wait(lambda s: s.get("display") == "0" and s.get("visible") == "true" and s.get("doing") == "SIT", 15)
+check("goes away when told to, and comes back", gone.get("display") == "-1" and gone.get("ticking") == "false" and wins.strip() == "0" and s.get("visible") == "true" and s.get("display") == "0", f"{wins} windows while away; " + s["_"])
 # The screen goes dark with a finger on Carry: it must not stay "held", which would keep it over every later screen.
 time.sleep(1); sh("wm dismiss-keyguard; svc power stayon true; input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true", 20); x, y = (int(v * k) for v in at(s))
 p = subprocess.Popen(["adb", "shell", f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250} 5000"]); time.sleep(3); held = state(); sh("input keyevent SLEEP"); time.sleep(1.5); p.wait(timeout=30)
