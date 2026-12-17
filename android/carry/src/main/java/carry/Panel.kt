@@ -26,7 +26,7 @@ class Panel(private val service: AccessibilityService) {
     private val ui = Handler(Looper.getMainLooper()); private val wm = service.getSystemService(WindowManager::class.java); private val d = service.resources.displayMetrics.density
     private fun dp(v: Float) = (v * d).toInt()
     private val prefs = service.getSharedPreferences("carry", Context.MODE_PRIVATE)
-    private val eyes = FaceView(service).apply { mini = true; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+    private val eyes = SmallEyes(service).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private fun text(size: Float, color: Int) = TextView(service).apply { textSize = size; setTextColor(color); typeface = Typeface.create(Typeface.DEFAULT, 600, false) }
     private val word = text(20f, WHITE); private val line = text(18f, GREY_LIGHT).apply { typeface = Typeface.DEFAULT; maxLines = 4; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum" }
     private val stop: TextView = text(16f, CYAN).apply { text = "Stop"; gravity = Gravity.CENTER; minWidth = dp(80f); minHeight = dp(56f); background = outline(d); setOnClickListener { if (CarryService.last.state.finished) box.performClick() else CarryService.stopCommand() } }
