@@ -29,14 +29,19 @@ class FaceTest {
     private class Run { val eyes = EyeMotion(); var t = 0L; var level = .4f; var now = eyes.sample(Look.ASLEEP, 0, false)
         fun to(l: Look, ms: Long, each: (Long) -> Unit = {}) { val from = t; while (t - from < ms) { t += 20; now = eyes.sample(l, t, false, level); each(t - from) } }
         /** Shapes as the panel draws them: x right, y down, lids then pupil for each eye. */
-        fun svg(cx: Double, cy: Double, scale: Double) = now.joinToString("") { e -> fun d(p: FloatArray) = p.toList().chunked(2).joinToString(" ") { (x, y) -> "%.1f,%.1f".format(cx + x * scale, cy - y * scale) }; val c = "rgb(%d,%d,%d)".format((255 * e[11]).toInt(), (247 * e[11]).toInt(), (227 * e[11]).toInt())
+        fun svg(cx: Double, cy: Double, scale: Double) = now.joinToString("") { e ->
+            fun d(p: FloatArray) = p.toList().chunked(2).joinToString(" ") { (x, y) -> "%.1f,%.1f".format(cx + x * scale, cy - y * scale) }
+            val c = "rgb(%d,%d,%d)".format((255 * e[11]).toInt(), (247 * e[11]).toInt(), (227 * e[11]).toInt())
             "<polygon points='${d(EyeMotion.lids(e))}' fill='$c'/><polygon points='${d(EyeMotion.pupil(e))}' fill='black' opacity='${EyeMotion.pupilStrength(e)}'/>" } }
     /** Limits in the eyes' own units: half the width and height of the panel's eyes, and of the narrowest face screen. */
     @Test fun eyesStayOnScreen() {
         for (l in Look.entries) { val r = Run(); r.level = 1f; r.to(Look.ACTING, 400)
             r.to(l, 1500) { for (e in r.now) { val p = EyeMotion.lids(e); for (i in p.indices step 2) { assertTrue("$l x ${p[i]}", p[i] > -.36f && p[i] < .36f); assertTrue("$l y ${p[i + 1]}", p[i + 1] > -.25f && p[i + 1] < .25f) } } } }
     }
-    @Test fun voiceMovesTheEyes() { fun high(l: Float): Float { val r = Run(); r.level = l; r.to(Look.LISTENING, 1000); return r.now[0][3] }; assertTrue(high(1f) > high(0f) * 1.3f) }
+    @Test fun voiceMovesTheEyes() {
+        fun high(l: Float): Float { val r = Run(); r.level = l; r.to(Look.LISTENING, 1000); return r.now[0][3] }
+        assertTrue(high(1f) > high(0f) * 1.3f)
+    }
     /** Pictures of the real poses for the motion review: one row per strip. */
     @Test fun drawsStrips() {
         val cell = 300; val high = 150; val out = StringBuilder(); var row = 0

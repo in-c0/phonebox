@@ -36,7 +36,7 @@ class EyeMotion {
         Look.THINKING -> pose(s,if(s>0) .95f else .62f,.50f,.015f,.96f,gazeX=.36f,gazeY=.34f,tilt=-s*.08f)
         Look.ACTING -> pose(s,.80f,.70f,0f,1f,y=-.022f,width=.78f,height=.84f,gazeX=0f,gazeY=-.20f)  // small, on the work
         Look.CHECKING -> pose(s,.50f,.46f,0f,1f,x=-s*.030f,width=.92f,height=.92f,gazeX=-s*.22f,gazeY=0f)  // drawn together
-        Look.DONE -> pose(s,.50f,0f,.42f,1f,height=1.08f,gazeX=0f,gazeY=-2f,tilt=0f)               // smiling lids, no pupils
+        Look.DONE -> pose(s,.50f,0f,.42f,1f,height=1.08f,gazeX=0f,gazeY=-1.35f,tilt=0f)               // smiling lids, no pupils
         Look.UNSURE -> pose(s,if(s>0) .98f else .46f,if(s>0) .72f else .50f,0f,1f,gazeX=-.34f,gazeY=.06f,tilt=s*.10f)
         Look.REFUSED -> pose(s,.12f,.80f,0f,.92f,gazeX=0f,gazeY=-.20f,tilt=0f)                      // a level lid
         Look.FAILED -> pose(s,.30f,.50f,-.10f,.82f,y=-.016f,gazeX=0f,gazeY=-.26f,tilt=-s*.34f)     // outer corners down
