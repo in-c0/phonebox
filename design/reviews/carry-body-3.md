@@ -99,3 +99,7 @@ New check, 20 rounds: a button appears right under Carry and is tapped 0 to 600 
 Still lost: a drag or a long press that begins on such a button, and a tap when the look takes longer than 0.7 s. afcb6918 passed one round, 25 of 25, and was then replaced.
 
 | c651227f | 1 | 25 of 26: the new check did not run one round. Its empty screen looked like a game to Carry, which then never takes a touch there. The screen now has a line of text |
+| f5669538 | 1 | 25 of 26: the 20-tap check ran for the first time, 16 of 20 arrived |
+
+Carry received 5 of the 20 taps and gave all 5 back, each once. Four, 157 to 315 ms after the button appeared, reached neither Carry nor the button: Android had already sent them to a touch window that was just being removed.
+That loss is older than this check. Now the window first stops taking new touches and is removed 300 ms later; a tap that still arrives is given back (`given=given back/arrived late`). On screens that may be protected it is removed at once, as before.

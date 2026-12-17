@@ -158,12 +158,14 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand("not-here"); return }
         if (mind.doing == Doing.HELD) return; val w = wm ?: return; val b = mind.box
         // the strips at the sides belong to the back gesture
-        val x = maxOf((b.l * d).toInt(), left); val wide = minOf((b.r * d).toInt(), right) - x; val y = (b.t * d).toInt(); if (hand != null && near(x, y)) return; noHand("moved"); if (wide < 24 * d) return
-        val v = View(screen ?: return).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; setOnTouchListener(Grab()) }
+        val x = maxOf((b.l * d).toInt(), left); val wide = minOf((b.r * d).toInt(), right) - x; val y = (b.t * d).toInt(); if (hand != null && near(x, y)) { grab?.agreed = shown; return }; noHand("moved"); if (wide < 24 * d) return
+        val g = Grab(); val v = View(screen ?: return).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; setOnTouchListener(g) }
         val at = params(wide, (b.h * d).toInt(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).apply { this.x = x; this.y = y; title = "Carry hand" }
-        runCatching { w.addView(v, at); hand = v; handAt = at; hands++ } }
+        runCatching { w.addView(v, at); hand = v; handAt = at; grab = g; hands++ } }
     private fun near(x: Int, y: Int) = handAt?.let { abs(it.x - x) <= 6 * d && abs(it.y - y) <= 6 * d } == true
     private var shown = Scene("", Box(0f, 0f, 0f, 0f), secret = true); private var taken: Pair<P, Scene>? = null; private var takenAt = 0L; private var giving = false; private var given = 0
+    private var leftover = 0
+    private fun tapped(at: P, before: Scene, e: MotionEvent) { if (e.eventTime - e.downTime >= 500) return; taken = at to before; takenAt = SystemClock.uptimeMillis(); sight.changed(true) }
     /** The owner tapped, and Carry's window got it. If a button had just come under Carry, the tap was meant for the button: it goes there, once, and only while it is fresh. */
     private fun giveBack(now: Scene) { val (p, before) = taken ?: return; if (now.at < takenAt) return; taken = null
         if (hiding > 0 || touched || SystemClock.uptimeMillis() - takenAt > 700 || !Keepout.owed(p, before, now)) return
@@ -174,20 +176,25 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** While it moves: the window goes as soon as it is in the wrong place, and comes back at most three times a second. */
     private fun grip(t: Long) { if (touched) return; val b = mind.box; if (!mind.mayTouch || hand != null && !near(maxOf((b.l * d).toInt(), left), (b.t * d).toInt())) noHand("moving")
         else if (hand == null && t - tried > 300_000_000L) { tried = t; touchable() } }
-    private val lost = ArrayDeque<String>(); private var tried = 0L; private var downs = 0; private var grabs = 0; private var cancels = 0; private var cut = 0; private var hands = 0
+    private val lost = ArrayDeque<String>(); private var grab: Grab? = null; private var tried = 0L; private var downs = 0; private var grabs = 0; private var cancels = 0; private var cut = 0; private var hands = 0
     /** Takes the window away. Android then ends the touch without a word, so a hold ends here too. */
-    private fun noHand(why: String = "end") { if (hand != null) { lost.addLast("$why@${SystemClock.uptimeMillis()}"); if (lost.size > 6) lost.removeFirst() }; val held = touched; touched = false; if (held) cut++; hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null
+    private fun noHand(why: String = "end") { if (hand != null) { lost.addLast("$why@${SystemClock.uptimeMillis()}"); if (lost.size > 6) lost.removeFirst() }; val held = touched; touched = false; if (held) cut++; val v = hand; val at = handAt; hand = null; handAt = null
+        // Android may already have sent a touch to this window. So it first stops taking new ones and goes a moment later; what still arrives is given back. Not on a screen that may be protected.
+        if (v != null) { val m = wm; if (at == null || why == "end" || why == "hide" || why == "gone" || why == "given" || !runCatching { at.flags = at.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; m?.updateViewLayout(v, at) }.isSuccess) runCatching { m?.removeViewImmediate(v) }
+            else ui.postDelayed({ runCatching { m?.removeViewImmediate(v) } }, 300) }
         if (held && mind.doing == Doing.HELD) { mind.release(P()); stir() } }
     private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false; private var before = shown
+        /** What was on screen when this touch window was last found to be in nobody's way. Each has its own: an old one can still get a tap when the next is in place. */
+        var agreed = shown
         override fun onTouch(view: View, e: MotionEvent): Boolean {
             val at = P(e.rawX / d, e.rawY / d); val m = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downs++; taken = null; before = shown; v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
-                MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { if (e.actionMasked == MotionEvent.ACTION_CANCEL) cancels++
+                MotionEvent.ACTION_DOWN -> { downs++; taken = null; before = agreed; if (view !== hand) { from = at; moved = false; leftover++; m.recycle(); return true }; v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
+                MotionEvent.ACTION_MOVE -> if (view !== hand) { if ((at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) moved = true } else { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (view !== hand) { if (!moved && e.actionMasked == MotionEvent.ACTION_UP) tapped(from, before, e); v?.recycle(); v = null } else { if (e.actionMasked == MotionEvent.ACTION_CANCEL) cancels++
                     // a flick so quick, or a phone so busy, that nothing came between down and up
                     else if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; grabs++; mind.grab(at + off) }
-                    v?.addMovement(m); v?.computeCurrentVelocity(1000); if (!moved && e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime < 500) { taken = from to before; takenAt = SystemClock.uptimeMillis(); sight.changed(true) }; if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
+                    v?.addMovement(m); v?.computeCurrentVelocity(1000); if (!moved && e.actionMasked == MotionEvent.ACTION_UP) tapped(from, before, e); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
             }
             v?.addMovement(m); m.recycle(); stir(); return true } }
 
@@ -204,5 +211,5 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun homeApp() = s.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
     /** For measuring: where it is, and whether a finger could take hold of it now. */
     val box get() = mind.box; val holdable get() = hand != null && mind.resting
-    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands given=$given lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} worst=$worst up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
+    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands given=$given/$leftover lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} worst=$worst up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
 }
