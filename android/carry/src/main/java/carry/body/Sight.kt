@@ -27,8 +27,8 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
     /** Something changed. [soon]: another window, where waiting would leave Carry on a button. */
     fun changed(soon: Boolean) { if (off) return; val now = SystemClock.uptimeMillis(); if (soon) urgent = true; val at = if (soon) now else maxOf(now + 120, restUntil)
         if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
-    /** Carry may be taken hold of and something changed: look within a quarter of a second, also in an app that is made to wait. [Presence] ends this when the app never stops. */
-    fun check() { if (off) return; val at = maxOf(SystemClock.uptimeMillis() + 60, lastEnd + 250); if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
+    /** Carry may be taken hold of and something changed: look soon, [gap] after the last time, also in an app that is made to wait. */
+    fun check(gap: Long) { if (off) return; val at = maxOf(SystemClock.uptimeMillis() + 60, lastEnd + gap); if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
     /** A finger went down somewhere, or a list says it moved. Android tells of scrolling up to 100 ms late, so the finger counts too. */
     fun touched() = follow(400)
     fun scrolled() { follow(400); changed(false) }

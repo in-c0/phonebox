@@ -25,7 +25,7 @@ import kotlin.math.ceil
  * Frames are drawn only while something moves. Main thread, except [away] and [hear].
  */
 class Presence(private val s: AccessibilityService, private val closed: (String) -> Boolean, private val log: (String) -> Unit) {
-    companion object { private const val LATE = 400L; private const val QUIET = 700L; private const val BUSY = 6
+    companion object { private const val LATE = 1_200L; private const val QUIET = 700L; private const val BUSY = 6
         @Volatile var on: Presence? = null; private set
         fun natures(c: Context): Natures { val f = File(c.filesDir, "nature.tsv"); return on?.natures ?: Natures({ if (f.exists()) f.readText() else null }, { t -> val n = File(f.path + ".new"); n.writeText(t); n.renameTo(f) }) } }
     val natures = natures(s)
@@ -71,7 +71,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun params(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or flags, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0; windowAnimations = 0 }
-    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later); ui.removeCallbacks(tooLate); ui.removeCallbacks(quiet); doubtAt = 0; busy = 0 }
+    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later); ui.removeCallbacks(tooLate); doubtAt = 0; busy = 0 }
     private fun measure() { val w = wm ?: return; val m = w.maximumWindowMetrics; val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures()).let { g -> left = g.left; right = m.bounds.width() - g.right }
         sight.d = d; sight.display = display; sight.room = Box(i.left / d, i.top / d, (m.bounds.width() - i.right) / d, (m.bounds.height() - i.bottom) / d); senses.turned = screen?.display?.rotation ?: 0; sight.changed(true) }
@@ -92,15 +92,15 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private fun secret() = Scene("", sight.room, secret = true)
     /** Another window is in front. It may be a secret one: without an answer in time Carry leaves, and comes back when it knows. */
     private fun another() { if (asked == 0L) ui.postDelayed(slow, 300); asked = SystemClock.uptimeMillis(); sight.changed(true) }
-    /** A new button may have come under it. The touch window stays while a look answers quickly, and goes when it does not: a window that comes and goes cannot be taken hold of. */
+    /** A new button may have come under it. A look is on its way and decides; the time limit is only for when no answer comes. A window that comes and goes by the clock cannot be taken hold of. */
     private fun doubt(at: Long) { if (at - newest > QUIET) busy = 0; newest = at; if (doubtAt == 0L) { doubtAt = at; if (hand != null) busy++; ui.postDelayed(tooLate, LATE) }
-        if (hand == null) return; if (busy < BUSY) sight.check() else if (!touched) noHand("busy") }
+        if (hand == null) return; sight.check(if (busy < BUSY) 250 else 800) }
     private val answers = ArrayDeque<String>(); private val by = ArrayDeque<String>(); private var doubtAt = 0L; private var newest = 0L; private val tooLate = Runnable { if (doubtAt != 0L && !touched) noHand("late") }
-    /** Checks in a row. An app that never stops changing gets its place back once, until it has been quiet: no coming and going. */
-    private var busy = 0; private val quiet = Runnable { sight.changed(false) }
+    /** Checks in a row. An app that never stops redrawing is checked less often. [worst]: the longest time, in ms, a change lay unseen under the touch window. */
+    private var busy = 0; private var worst = 0L
     private var under = ""; private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
     private fun hide() { now.see(secret()); noHand("hide"); place() }
-    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { answers.addLast("${sc.at - doubtAt}+${sight.lookMs}+${SystemClock.uptimeMillis() - sc.at - sight.lookMs}"); if (answers.size > 8) answers.removeFirst(); doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt(newest) }
+    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { answers.addLast("${sc.at - doubtAt}+${sight.lookMs}+${SystemClock.uptimeMillis() - sc.at - sight.lookMs}"); if (answers.size > 8) answers.removeFirst(); if (hand != null) worst = maxOf(worst, SystemClock.uptimeMillis() - doubtAt); doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt(newest) }
         ui.removeCallbacks(slow); typing = sc.keyboard != null
         now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.visible) noHand("gone") else if (mind.resting) touchable() else grip(0); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
@@ -153,7 +153,6 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     // ---- being grabbed
     private var touched = false             // a finger is on it: its window must stay, or Android ends the touch
     private fun touchable() { if (touched) return; val t = SystemClock.uptimeMillis(); if (hand == null && doubtAt != 0L && t - doubtAt > LATE) return
-        if (hand == null && busy >= BUSY && t - newest < QUIET) { ui.removeCallbacks(quiet); ui.postDelayed(quiet, QUIET); return }
         if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand("not-here"); return }
         if (mind.doing == Doing.HELD) return; val w = wm ?: return; val b = mind.box
         // the strips at the sides belong to the back gesture
@@ -193,5 +192,5 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         log("BODY $why: moved ${movedMs / 1000} s, rested ${restedMs / 1000} s, $frames frames, $late late, ${"%.2f".format(costNs / 1e6 / frames)} ms each; last look ${sight.lookMs} ms, ${sight.seen} things, following ${"%.1f".format(sight.rideMs)} ms")
         frames = 0; late = 0; costNs = 0; movedMs = 0; restedMs = 0 }
     private fun homeApp() = s.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
-    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
+    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} by=${by.joinToString(",")} worst=$worst up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
 }

@@ -68,3 +68,9 @@ Load 2.7 before Carry was on and 2.7 with Carry at rest, which is then not among
 The emulator had 2 cores and draws in software. The throws came about a second after Home, while the home screen was still drawing; one late answer each.
 Changed in the check, not in Carry: as many cores as the machine has, and 3 s after Home before each throw.
 **To measure on the phone:** taking hold of Carry at once after Home; how long answers take (`answers=`) and how often the touch window goes (`lost=`) in everyday apps.
+| 4e811b9f | 1 | 24 of 25: two of five throws failed, with 4 cores and 3 s after Home |
+
+So the slow emulator was only part of it. Removing the touch window by the clock was the wrong means: whether it may stay is for the next look to say.
+Changed in Carry: the window stays while a look is on its way (250 ms after the last one, 800 ms in an app that never stops redrawing).
+**For the reviewer to judge:** the time limit went from 300 to 1200 ms and is now only for when no answer comes. A new button can lie under Carry until the look answers;
+a tap there in that time is lost. `worst=` gives the longest such time, to be read on the phone.
