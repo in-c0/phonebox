@@ -2,7 +2,7 @@ package carry.body
 
 import org.junit.Assert.*
 import org.junit.Test
-import kotlin.math.sin
+import kotlin.math.*
 import kotlin.random.Random
 
 class BodyTest {
@@ -112,4 +112,10 @@ class BodyTest {
     @Test fun `notices while resting that something came under it`() { val m = mind(scene()); assertTrue(m.resting); m.idleFor(30f)
         val b = m.box; m.see(scene(Thing(9, b, true, false, false))); assertFalse(m.resting); m.run(6f); assertFalse(m.box.hits(b)); assertEquals(Doing.SIT, m.doing) }
     @Test fun `glances at a notification after a long rest`() { val m = mind(scene()); m.idleFor(60f); m.notice(null); assertEquals(Doing.LOOK, m.doing); m.run(.5f); assertEquals(Doing.LOOK, m.doing); m.run(3f); assertEquals(Doing.SIT, m.doing) }
+    @Test fun `is where a scrolling row is, not where it was seen`() {
+        val c = card(700f); val m = mind(scene(c)); m.goTo(P(206f, 680f)); m.run(3f); assertEquals(c.id, m.sitsOn); val pace = Pace(); var worst = 0f
+        for (i in 0..40) { val t = i * 16_667_000L; val y = { k: Int -> 700f - k.coerceIn(0, 30) * 12f }                                  // the app moves it every frame; its answer comes half a frame later
+            if (i > 0) { val b = Box(20f, y(i - 1), 392f, y(i - 1) + 80f); pace.saw(c.id, P(b.l, b.t), t - 8_300_000); m.moved(c.id, b) }
+            m.ahead = pace.since(t); m.step(1 / 60f, Feel()); if (i in 4..30 || i > 34) worst = maxOf(worst, abs(m.box.b + Keepout.FOOT - y(i))) }
+        assertTrue("$worst", worst < 3f) }
 }

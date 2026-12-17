@@ -8,6 +8,16 @@ data class Scene(val app: String, val room: Box, val things: List<Thing> = empty
     fun find(id: Long) = things.firstOrNull { it.id == id }
 }
 
+/** Guesses where a moving thing is now from where it was seen: an answer from the app is a frame old when it can be drawn. Times in ns. */
+class Pace { private val seen = ArrayDeque<Pair<Long, P>>(); private var of = 0L
+    fun saw(id: Long, at: P, t: Long) { if (id != of) { seen.clear(); of = id }; seen.addLast(t to at); while (seen.size > 2 && t - seen.first().first > 50_000_000) seen.removeFirst() }
+    /** How far it has gone since it was last seen. Nothing after 60 ms of silence: better late than somewhere it never was. */
+    fun since(t: Long): P { val (t1, b) = seen.lastOrNull() ?: return P(); val (t0, a) = seen.first(); val age = (t - t1 + LEAD) / 1e9f; val span = (t1 - t0) / 1e9f
+        if (span < .008f || age > .06f || age <= 0f || seen.size > 2 && seen[seen.size - 2].second == b && seen[seen.size - 3].second == b) return P(); return (b - a) * (age / span) }
+    fun forget() = seen.clear()
+    companion object { const val LEAD = 8_000_000L }        // it was in that place since the app's last frame, not since the answer
+}
+
 /** Where Carry may be. Runs after everything else and no [Nature] value can relax it, only ask for more space. */
 object Keepout {
     /** At rest: no words or pictures, no button, not the keyboard. Standing on an edge is fine: that is above the thing. [standing] on one, it may
@@ -28,7 +38,7 @@ object Keepout {
         fun add(at: P, on: Thing?, u: Float) { if (mayRest(Box(at.x - w / 2, at.y - h / 2, at.x + w / 2, at.y + h / 2), s, n, on != null)) out += Seat(at, on, u) }
         for (t in s.things) if (t.ledge && t.box.w >= w * .5f) for (u in floatArrayOf(.12f, .5f, .88f)) add(P(t.box.l + t.box.w * u, t.box.t - h / 2 - FOOT), t, u)
         val r = s.room; var y = r.t + h
-        while (y < r.b - h / 2) { for (x in floatArrayOf(r.l + w / 2 + 2, r.r - w / 2 - 2)) add(P(x, y), null, 0f); y += 48f }
+        while (y < r.b - h / 2) { for (x in floatArrayOf(r.l + w / 2 + SIDE, r.r - w / 2 - SIDE)) add(P(x, y), null, 0f); y += 48f }
         return out
     }
     /** The first edge below [at] that could hold it, as a height for the middle of the body. */
@@ -37,4 +47,5 @@ object Keepout {
         return minOf(y ?: s.keyboard?.t ?: s.room.b, s.keyboard?.t ?: s.room.b) - h / 2 - if (y == null) 0f else FOOT
     }
     const val FOOT = .75f
+    const val SIDE = 8f            // leaning moves the outer eye this much further out
 }

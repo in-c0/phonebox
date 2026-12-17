@@ -14,33 +14,40 @@ import android.view.accessibility.AccessibilityWindowInfo
  * A full look takes tens of ms, so while a list moves only the thing Carry sits on is asked again, as fast as Android answers.
  * Works on its own thread.
  */
-class Sight(private val s: AccessibilityService, private val closed: (String) -> Boolean, private val home: () -> String, private val out: (Scene) -> Unit) {
+class Sight(private val s: AccessibilityService, private val closed: (String) -> Boolean, private val home: () -> String, private val moved: (Long, Box?, Long) -> Unit, private val out: (Scene) -> Unit) {
     private val thread = HandlerThread("carry-sight").apply { start() }; private val h = Handler(thread.looper)
+    private val quick = HandlerThread("carry-follow").apply { start() }; private val f = Handler(quick.looper)
     private val d get() = s.resources.displayMetrics.density
-    @Volatile private var dueAt = 0L; @Volatile private var riding = 0L; @Volatile private var movedAt = 0L
-    private var nodes = HashMap<Long, AccessibilityNodeInfo>(); private var scene: Scene? = null; @Volatile var room = Box(0f, 0f, 100f, 100f)
+    @Volatile private var dueAt = 0L; @Volatile private var riding = 0L; @Volatile private var movedAt = 0L; @Volatile private var followUntil = 0L; private var lookedAt = 0L
+    @Volatile private var nodes: Map<Long, AccessibilityNodeInfo> = emptyMap(); @Volatile var room = Box(0f, 0f, 100f, 100f)
     @Volatile var lookMs = 0L; private set; @Volatile var rideMs = 0f; private set; @Volatile var seen = 0; private set
     @Volatile var off = false
 
-    fun stop() { off = true; thread.quitSafely() }
+    fun stop() { off = true; thread.quitSafely(); quick.quitSafely() }
     /** Something changed. [soon]: another window, where waiting would leave Carry on a button. */
     fun changed(soon: Boolean) { if (off) return; val now = SystemClock.uptimeMillis(); val at = now + if (soon) 0 else 120
         if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
-    fun scrolled() { movedAt = SystemClock.uptimeMillis(); if (riding != 0L && !off) { h.removeCallbacks(ride); h.post(ride) }; changed(false) }
+    /** A finger went down somewhere, or a list says it moved. Android tells of scrolling up to 100 ms late, so the finger counts too. */
+    fun touched() = follow(1_500)
+    fun scrolled() { follow(400); changed(false) }
     fun rideOn(id: Long) { riding = id }
 
-    private val ride = object : Runnable { override fun run() {
-        val id = riding; val n = nodes[id]; val sc = scene; if (off || id == 0L || n == null || sc == null) return
-        val t0 = System.nanoTime(); val r = Rect(); val there = n.refresh() && n.isVisibleToUser; n.getBoundsInScreen(r); rideMs = (System.nanoTime() - t0) / 1e6f
-        val old = sc.find(id); if (old == null) return
-        val next = if (there) sc.copy(things = sc.things.map { if (it.id == id) it.copy(box = box(r)) else it }) else sc.copy(things = sc.things.filter { it.id != id })
-        if (there && box(r) != old.box) movedAt = SystemClock.uptimeMillis()
-        scene = next; out(next)
-        if (there && SystemClock.uptimeMillis() - movedAt < 400) h.postDelayed(this, 4)
-    } }
+    private fun follow(ms: Long) { if (off || riding == 0L) return; followUntil = maxOf(followUntil, SystemClock.uptimeMillis() + ms); f.removeCallbacks(ride); f.post(ride) }
+    private val ride = object : Runnable { private var last: Box? = null; private var of = 0L
+        override fun run() {
+            val id = riding; val n = nodes[id]; if (off || id == 0L || n == null) return
+            val t0 = System.nanoTime(); val there = n.refresh() && n.isVisibleToUser; val t = System.nanoTime(); n.getBoundsInScreen(at); rideMs = (t - t0) / 1e6f
+            val b = if (there) box(at) else null; val now = SystemClock.uptimeMillis()
+            if (of == id && b != last) { movedAt = now; followUntil = maxOf(followUntil, now + 400) }
+            last = b; of = id; moved(id, b, t)
+            if (there && now < followUntil) f.postDelayed(this, 4)
+        } }
+    private val at = Rect()
     private fun box(r: Rect) = Box(r.left / d, r.top / d, r.right / d, r.bottom / d)
 
-    private val look = Runnable { dueAt = 0; if (!off) { val t = SystemClock.uptimeMillis(); val sc = runCatching { read() }.getOrElse { Scene("", room, secret = true) }; scene = sc; lookMs = SystemClock.uptimeMillis() - t; seen = sc.things.size; out(sc) } }
+    private val look: Runnable = Runnable { val t = SystemClock.uptimeMillis(); if (t - movedAt < 150 && t - lookedAt < 1_200 && riding != 0L) { dueAt = t + 80; again() } else { dueAt = 0; if (!off) {   // a full look holds up the app, and the list with it
+        lookedAt = t; val sc = runCatching { read() }.getOrElse { Scene("", room, secret = true) }; lookMs = SystemClock.uptimeMillis() - t; seen = sc.things.size; out(sc) } } }
+    private fun again() { h.postAtTime(look, dueAt) }
     private fun read(): Scene {
         val root = s.rootInActiveWindow ?: return Scene("", room, secret = true)                 // unreadable counts as protected
         val pkg = root.packageName?.toString().orEmpty()

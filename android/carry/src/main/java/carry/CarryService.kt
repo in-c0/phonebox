@@ -354,7 +354,7 @@ class Shell : BroadcastReceiver() {
         "com.inc0.carry.RUN" -> CarryService.run(i.getStringExtra("text") ?: return)
         "com.inc0.carry.BENCH" -> CarryService.bench(i.getStringExtra("args").orEmpty())
         "com.inc0.carry.STOP" -> CarryService.stopCommand()
-        "com.inc0.carry.BODY" -> { i.getStringExtra("say")?.let { Log.i("CarryBody", "answer ${carry.body.Presence.on?.hear(it)}") }; Log.i("CarryBody", carry.body.Presence.on?.dump() ?: "no body") }
+        "com.inc0.carry.BODY" -> { i.getStringExtra("go")?.split(",")?.let { carry.body.Presence.on?.go(it[0].toFloat(), it[1].toFloat()) }; i.getStringExtra("say")?.let { Log.i("CarryBody", "answer ${carry.body.Presence.on?.hear(it)}") }; Log.i("CarryBody", carry.body.Presence.on?.dump() ?: "no body") }
         "com.inc0.carry.SAVER" -> { c.getSharedPreferences("carry", Context.MODE_PRIVATE).edit().putBoolean("saver", i.getBooleanExtra("on", false)).commit(); CarryService.replan() }
     } }
 }

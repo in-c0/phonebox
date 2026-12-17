@@ -30,7 +30,8 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private val ui = Handler(Looper.getMainLooper()); private val prefs = s.getSharedPreferences("carry", Context.MODE_PRIVATE)
     private val mind = Mind(P(prefs.getFloat("bodyX", 200f), prefs.getFloat("bodyY", 300f)))
     private val senses = Senses(s, ui) { stir() }
-    private val sight = Sight(s, closed, ::homeApp) { sc -> ui.post { saw(sc) } }
+    private val pace = Pace()
+    private val sight: Sight = Sight(s, closed, ::homeApp, { id, b, t -> ui.post { if (stage != null && id == mind.sitsOn) { if (b == null) pace.forget() else pace.saw(id, P(b.l, b.t), t); now.moved(id, b); if (!mind.resting) stir() } } }) { sc -> ui.post { saw(sc) } }
     private var wm: WindowManager? = null; private var screen: Context? = null; private var display = -1
     private var stage: FrameLayout? = null; private var eyes: Eyes? = null; private var hand: View? = null; private var handAt: WindowManager.LayoutParams? = null
     private var ticking = false; private var lastFrame = 0L; private var hiding = 0; private var awake = true; private var d = 1f; private var pad = 0
@@ -57,9 +58,11 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         val on = lit() ?: return; if (stage != null && display == on.displayId) { measure(); return }; close()
         val c = runCatching { s.createDisplayContext(on).createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null) }.getOrDefault(s); screen = c; display = on.displayId
         val w = c.getSystemService(WindowManager::class.java); wm = w; d = c.resources.displayMetrics.density
-        val e = Eyes(c); val f = object : FrameLayout(c) { override fun onConfigurationChanged(n: android.content.res.Configuration?) { senses.ignoreAMoment(); ui.post { measure() } } }
+        val e = Eyes(c); val f = object : FrameLayout(c) { override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) sight.touched(); return false }
+            override fun onConfigurationChanged(n: android.content.res.Configuration?) { senses.ignoreAMoment(); ui.post { measure() } } }
         pad = (28 * d).toInt(); f.addView(e, FrameLayout.LayoutParams(1, 1)); f.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        val at = params(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { title = "Carry" }
+        // told that a finger went down, not where; the touch itself goes to the app
+        val at = params(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH).apply { title = "Carry" }
         runCatching { w.addView(f, at); stage = f; eyes = e }.onFailure { log("BODY window refused on display $display: $it"); return }
         log("BODY on display $display"); measure(); sight.changed(true); stir()
     }
@@ -92,6 +95,8 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         return when (v) { is Verdict.Accepted -> { use(); log("NATURE ${v.v.id} from ${v.v.parent}: ${v.v.why}"); if (Words.hear(text, natures.now.nature) is Words.Heard.Change) v.v.why else "Back to: ${v.v.why}" }
             is Verdict.Refused -> { log("NATURE refused: ${v.why}"); "I kept it as it was: ${v.why}" } }
     }
+    /** For measuring: sends it near [x], [y] in dp. */
+    fun go(x: Float, y: Float) { ui.post { now.goTo(P(x, y)); stir() } }
     /** After any change of the nature, from here or from the settings. Takes effect on the next frame. */
     fun use() { ui.post { mind.nature = natures.now.nature; size(); stir() } }
 
@@ -111,7 +116,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         if (sleptAt != 0L) { mind.idleFor((t - sleptAt) / 1e9f); sleptAt = 0 }
         val dt = if (lastFrame == 0L) 1 / 120f else (t - lastFrame) / 1e9f; val due = (screen?.display?.refreshRate ?: 60f).let { 1f / it }
         if (lastFrame != 0L) { frames++; if (dt > due * 1.5f) late++ }; lastFrame = t
-        mind.reduced = !ValueAnimator.areAnimatorsEnabled(); mind.step(dt, senses.feel); sight.rideOn(mind.sitsOn); place(); costNs += System.nanoTime() - t0
+        mind.reduced = !ValueAnimator.areAnimatorsEnabled(); mind.ahead = pace.since(t); mind.step(dt, senses.feel); sight.rideOn(mind.sitsOn); place(); costNs += System.nanoTime() - t0
         if (mind.resting) { halt(); sleptAt = t; senses.rate(if (mind.visible && !senses.covered) Senses.Rate.REST else Senses.Rate.OFF); touchable(); ui.postDelayed(later, (mind.nextWake() * 1000).toLong()) } else { if (mind.doing != Doing.SIT) touchable(); Choreographer.getInstance().postFrameCallback(this) }
     } }
     private fun size() { val e = eyes ?: return; e.wide = mind.size.x; val w = ceil(mind.size.x * d).toInt() + 2 * pad; val h = ceil(mind.size.y * d).toInt() + 2 * pad

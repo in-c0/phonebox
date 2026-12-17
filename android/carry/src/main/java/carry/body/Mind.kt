@@ -44,9 +44,9 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
         if (st?.on != null && was.app == s.app && (doing == Doing.SIT || doing == Doing.LOOK || doing == Doing.LAND)) {
             val t = s.find(st.on.id)
             if (t == null) { seat = null } else {
-                val to = P(t.box.l + t.box.w * st.u, t.box.t - size.y / 2 - Keepout.FOOT); val d = to - flesh.at
+                val to = P(t.box.l + t.box.w * st.u, t.box.t - size.y / 2 - Keepout.FOOT); val d = to - (flesh.at - ahead)
                 if (d.len > 160f) { seat = null; enter(Doing.SLIP) }                                   // a list reused this row for something else: let go of it
-                else if (d.len > .01f) { flesh.carry(d); hardness = minOf(1f, hardness + d.len / 60f) }       // rides it exactly; only the eyes brace
+                else if (d.len > .01f) { flesh.carry(d); hardness = minOf(1f, hardness + d.len / 60f); wakeAgain() }       // rides it exactly; only the eyes brace
                 if (seat != null) seat = st.copy(at = to, on = t)
             }
         }
@@ -55,6 +55,11 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
         if ((doing == Doing.SIT || doing == Doing.LOOK) && !fine) wakeAgain()       // something came under it while it was still
         if (doing == Doing.GONE) { enter(Doing.SIT); if (!settledHere()) jumpTo(best()) }
     }
+    /** The thing it sits on was seen at [b], or is gone. Everything else is taken to be where it was, until the next full look. */
+    fun moved(id: Long, b: Box?) { if (id != sitsOn || scene.find(id) == null || scene.find(id)?.box == b) return
+        see(scene.copy(things = if (b == null) scene.things.filter { it.id != id } else scene.things.map { if (it.id == id) it.copy(box = b) else it })) }
+    /** How far the thing under it must have moved since it was seen. Set before each step. */
+    var ahead = P(); set(v) { val riding = seat?.on != null && (doing == Doing.SIT || doing == Doing.LOOK || doing == Doing.LAND); val to = if (riding) v else P(); if (to != field) { if (riding) flesh.carry(to - field); field = to } }
     /** [from]: where it appeared, if known. A glance; never a trip. */
     fun notice(from: P?) { if (now - lastNotice < 15f / maxOf(.3f, nature["curiosity"]) || nature["curiosity"] == 0f || asleep || doing == Doing.GONE) return
         lastNotice = now; attend(from ?: P(scene.room.centre.x, scene.room.t - 20f), 1.1f) }
@@ -77,13 +82,13 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
         now += dt; hardness *= exp(-dt * 5f)
         if (doing == Doing.GONE) return
         shaken(f)
-        val w = size.x; val h = size.y; val room = scene.room.grow(-w / 2, -h / 2)
+        val w = size.x; val h = size.y; val room = scene.room.grow(-w / 2 - Keepout.SIDE, -h / 2)
         val aim: Aim = when (doing) {
             Doing.HELD -> Aim.Held(finger)
             Doing.READY_TO_GO -> Aim.Rest(seat?.at)
             Doing.FLY -> trip?.let { Aim.Go(it.at, tripHop) } ?: Aim.Fall
             Doing.TUMBLE, Doing.SLIP -> Aim.Fall
-            else -> Aim.Rest(seat?.at)
+            else -> Aim.Rest(seat?.at?.let { it + ahead })
         }
         val floor = if (aim == Aim.Fall) Keepout.floor(flesh.at, scene, w, h) else null
         if (!(reduced && aim !is Aim.Held)) flesh.step(dt, aim, f, nature, room, floor)
@@ -126,7 +131,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     private val fine get() = Keepout.mayRest(box, scene, nature, seat?.on != null)
     private fun footing(dt: Float, f: Feel) {
         // text or a button came under it: leave, after a moment, because lists flicker while they load
-        if (fine) badSeatFor = 0f else badSeatFor += dt
+        if (fine || hardness > .05f) badSeatFor = 0f else badSeatFor += dt
         val patience = if (now - opened < 1.5f) .35f else if (hardness > .05f) .5f else .2f
         if (badSeatFor > patience) { badSeatFor = 0f; val s = best(); if (s == null) { enter(Doing.GONE) } else start(s); return }
         if (seat == null) settledHere()
