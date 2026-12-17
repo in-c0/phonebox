@@ -26,11 +26,12 @@ class CarryService : Service() {
         private const val TAG = "Carry"
         @Volatile private var self: CarryService? = null
         val busy get() = self?.working == true
+        val loadingModel get() = self?.loading == true
         @Volatile var status = "not started"; private set
         /** The first failed check, or null when Carry is ready to talk. */
         fun asleep(c: Context): Asleep? { val s = self; val models = Model.entries.all { it.ready(c) }
             return Health.asleep(Facts(c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED, c.getSystemService(NotificationManager::class.java).areNotificationsEnabled(), Hands.on != null, models, Fetch.running, Fetch.line,
-                s != null && s.brain != 0L, s != null && s.ears != 0L, s == null || s.loading, s?.let { it.loadError ?: it.earsError }, s?.plan() ?: Plan(Mode.IDLE, true, true, true, 5, ""))) }
+                s != null && s.brain != 0L, s != null && s.ears != 0L, s == null || s.loading, s?.let { it.loadError ?: it.earsError }, s?.plan() ?: Plan(Mode.IDLE, true, true, true, 5, ""), s?.let { (SystemClock.elapsedRealtime() - it.loadSince) / 1000 } ?: 0)) }
         /** What is happening right now. A result shows for a moment, then the eyes are just ready. */
         val look: Look get() { val s = self ?: return Look.READY; val l = s.feeling
             return if (l.holdMs > 0) { if (SystemClock.elapsedRealtime() - s.feltAt < l.holdMs) l else Look.READY } else if (s.working) l else Look.READY }
@@ -61,6 +62,7 @@ class CarryService : Service() {
     @Volatile private var feltAt = 0L
     @Volatile private var resultAt = -8_000L         // a result stays in the notification for 8 s
     private var earsError: String? = null
+    @Volatile private var loadSince = SystemClock.elapsedRealtime()
     private var engine = false                        // ggml's libraries are registered once per process
     private var loaded = Triple(false, 0, 0)          // gpu, threads, image tokens the model was loaded with
     private var lastLoad = JSONObject()
@@ -72,7 +74,12 @@ class CarryService : Service() {
 
     override fun onBind(i: Intent?) = null
     override fun onCreate() {
-        super.onCreate(); prefs = getSharedPreferences("carry", MODE_PRIVATE)
+        super.onCreate(); prefs = getSharedPreferences("carry", MODE_PRIVATE); Diary.open(this)
+        val before = prefs.getString("stage", "").orEmpty(); Diary.add("START ${packageManager.getPackageInfo(packageName, 0).versionName}" + if (before.isEmpty()) "" else ", last run ended during: $before")
+        // Loading ended the app last time. Trying again by itself would do it again, for ever; the owner presses Retry.
+        if (before == "model") { val e = Diary.exits(this, 1).firstOrNull()
+            if (e == null || e.reason !in setOf(ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED, 16 /* updated */)) loadError = "The app was ended while loading: " + (e?.let { Diary.why(it) } ?: "unknown reason") }
+        prefs.edit().remove("stage").commit()
         lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "carry:command").apply { setReferenceCounted(false) }
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("carry", "Carry", NotificationManager.IMPORTANCE_LOW))
         registerReceiver(changes, IntentFilter().apply { addAction(Intent.ACTION_BATTERY_LOW); addAction(Intent.ACTION_BATTERY_OKAY); addAction(Intent.ACTION_POWER_CONNECTED)
@@ -93,7 +100,7 @@ class CarryService : Service() {
             if (!talk || apps.isEmpty()) scanApps()
             apply()
         }
-        if (talk) toggle(this)
+        if (talk) toggle(this) else Update.check(this)
         return START_STICKY
     }
     override fun onDestroy() { self = null; stop = true; cancelBrain(); unregisterReceiver(changes); loader.execute { brainLock.withLock { dropBrain() } }; work.execute { dropEars() }; work.shutdown(); loader.shutdown(); super.onDestroy() }
@@ -108,7 +115,7 @@ class CarryService : Service() {
     }
     private fun plan() = Policy.plan(conditions(), prefs.getInt("threads", 5))
     private fun apply() {
-        if (!engine) { engine = true; Log.i(TAG, "ENGINE " + Native.backends(applicationInfo.nativeLibraryDir.toByteArray()).decodeToString()) }
+        if (!engine) { engine = true; stage("engine") { Diary.add("ENGINE " + Native.backends(applicationInfo.nativeLibraryDir.toByteArray()).decodeToString()) } }
         if (woken && SystemClock.elapsedRealtime() - lastCommand >= Policy.ACTIVE_MS) woken = false
         val p = plan()
         if (!p.keepSpeech) dropEars() else if (ears == 0L) loadEars()
@@ -123,22 +130,26 @@ class CarryService : Service() {
         } else return@withLock
         show(plan())
     } finally { loading = false } }
-    private fun loadEars() { if (Model.EARS.ready(this)) { ears = Native.sttLoad(Model.EARS.at(this).path.toByteArray()); earsError = if (ears == 0L) "speech model" else null } }
+    private fun loadEars() { if (Model.EARS.ready(this)) { ears = Native.sttLoad(Model.EARS.at(this).path.toByteArray()); Diary.add("SPEECH loaded: ${ears != 0L}"); earsError = if (ears == 0L) "speech model" else null } }
     private fun dropEars() { if (ears != 0L) Native.sttFree(ears); ears = 0 }
     private fun dropBrain() = synchronized(gate) { val h = brain; brain = 0; if (h != 0L) Native.free(h) }
     private fun cancelBrain() = synchronized(gate) { Native.cancel(brain) }
-    private fun loadBrain(p: Plan, gpu: Boolean = prefs.getString("backend", "cpu") == "gpu", imageTokens: Int = prefs.getInt("imageTokens", 512)): String? { loading = true; try {
+    private fun loadBrain(p: Plan, gpu: Boolean = prefs.getString("backend", "cpu") == "gpu", imageTokens: Int = prefs.getInt("imageTokens", 512)): String? { loading = true; loadSince = SystemClock.elapsedRealtime(); try {
         dropBrain(); val t0 = SystemClock.elapsedRealtimeNanos(); val r = arrayOfNulls<ByteArray>(2)
         if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit()
         val sys = assets.open("sico-system.txt").readBytes()
-        val h = Native.load(Model.BRAIN.at(this).path.toByteArray(), Model.EYES.at(this).path.toByteArray(), sys, gpu, p.threads, imageTokens, r)
+        Diary.add("MODEL loading, gpu $gpu, ${p.threads} threads")
+        val h = stage("model") { Native.load(Model.BRAIN.at(this).path.toByteArray(), Model.EYES.at(this).path.toByteArray(), sys, gpu, p.threads, imageTokens, r) }
         if (gpu) prefs.edit().putBoolean("gpuTrying", false).commit()
         val said = r[0]?.decodeToString().orEmpty()
-        if (h == 0L) { Log.w(TAG, "load failed: $said"); loadError = said.ifEmpty { "no reason given" }; return said }
+        if (h == 0L) { Log.w(TAG, "load failed: $said"); Diary.add("MODEL failed: $said"); loadError = said.ifEmpty { "no reason given" }; return said }
         loadError = null
         brain = h; loaded = Triple(gpu, p.threads, imageTokens)
-        lastLoad = JSONObject(said).put("wall_ms", ms(t0)).put("gpu", gpu).put("threads", p.threads).put("devices", r[1]?.decodeToString()); Log.i(TAG, "LOAD $lastLoad"); return null } finally { loading = false }
+        lastLoad = JSONObject(said).put("wall_ms", ms(t0)).put("gpu", gpu).put("threads", p.threads).put("devices", r[1]?.decodeToString()); Log.i(TAG, "LOAD $lastLoad"); Diary.add("MODEL $lastLoad"); return null } finally { loading = false }
     }
+
+    /** Remembers on disk what is running, because a native crash or a kill leaves no other trace for the next start. */
+    private fun <T> stage(name: String, f: () -> T): T { prefs.edit().putString("stage", name).commit(); try { return f() } finally { prefs.edit().remove("stage").commit() } }
 
     // ---- one command
     private fun hear() {
@@ -153,6 +164,7 @@ class CarryService : Service() {
             val h = Ears.listen({ stop }) ?: run { if (!stop) say("I heard nothing", Look.FAILED); return@begin }
             feel(Look.TRANSCRIBING); val t0 = SystemClock.elapsedRealtimeNanos()
             val text = Reflex.clean(Native.stt(ears, h.pcm, (prefs.getString("speech", null) ?: "auto").toByteArray(), plan().threads).decodeToString())
+            Diary.add("HEARD “$text” in ${ms(t0)} ms")
             if (stop) return@begin
             val m = JSONObject().put("stt_ms", ms(t0)).put("audio_ms", h.pcm.size / 16)
             if (text.isEmpty()) say("I did not catch that", Look.FAILED) else execute(text, h.speechEndNs, m)
@@ -168,7 +180,7 @@ class CarryService : Service() {
             finally { lastCommand = SystemClock.elapsedRealtime(); working = false; lock.release(); apply(); ui.removeCallbacks(idle); ui.postDelayed(idle, Policy.ACTIVE_MS + 500) }
         }
     }
-    private val idle = Runnable { if (!working) work.execute { apply() } }
+    private val idle = Runnable { if (!working) { work.execute { apply() }; Update.check(this) } }
 
     private fun execute(text: String, t0: Long, m: JSONObject) {
         val hands = Hands.on ?: run { say("Turn on Carry in Settings › Accessibility", Look.FAILED); return }
@@ -246,7 +258,7 @@ class CarryService : Service() {
     private fun record(m: JSONObject) {
         val mi = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }; val c = conditions()
         m.put("pss_mb", mi.totalPss / 1024).put("swap_pss_mb", (mi.getMemoryStat("summary.total-swap")?.toIntOrNull() ?: 0) / 1024).put("battery", c.batteryPct).put("thermal", c.thermal).put("at", System.currentTimeMillis())
-        Log.i(TAG, "RESULT $m"); runCatching { File(getExternalFilesDir(null), "results.jsonl").appendText("$m\n") }
+        Log.i(TAG, "RESULT $m"); Diary.add("RESULT $m"); runCatching { File(getExternalFilesDir(null), "results.jsonl").appendText("$m\n") }
     }
     /** Loads each backend cold, then times warm steps on the current screen with and without the prompt slot. Takes no action. */
     private fun bench(args: String) = begin { brainLock.withLock { measure(args) } }
@@ -296,11 +308,11 @@ class CarryService : Service() {
         ui.post { was = toast != null; toast?.cancel(); toast = null; done.countDown() }
         if (done.await(1, TimeUnit.SECONDS) && was) Thread.sleep(300)
     }
-    private fun say(s: String, l: Look? = null) { l?.let { feel(it); if (it.holdMs > 0) resultAt = SystemClock.elapsedRealtime() }; status = s; showToast(s); getSystemService(NotificationManager::class.java).notify(1, note(s)) }
+    private fun say(s: String, l: Look? = null) { l?.let { feel(it); if (it.holdMs > 0) resultAt = SystemClock.elapsedRealtime() }; status = s; Diary.add("SAID $s"); showToast(s); getSystemService(NotificationManager::class.java).notify(1, note(s)) }
     /** A toast for the first step only: Android drops toasts from a background app after about three in 20 s, and the result needs one. */
     private fun progress(s: String, toast: Boolean) { status = s; if (toast) showToast(s); getSystemService(NotificationManager::class.java).notify(1, note(s)) }
     private fun show(p: Plan) { val mode = when (p.mode) { Mode.ACTIVE -> "Active"; Mode.IDLE -> "Idle"; Mode.SAVER -> "Battery Saver" }; if (SystemClock.elapsedRealtime() - resultAt < 8_000) return; status = "$mode: ${p.why}. Model ${if (brain != 0L) "loaded" else "not loaded"}, speech ${if (ears != 0L) "loaded" else "not loaded"}."
-        Log.i(TAG, "MODE $status"); getSystemService(NotificationManager::class.java).notify(1, note(status)) }
+        Log.i(TAG, "MODE $status"); Diary.add("MODE $status"); getSystemService(NotificationManager::class.java).notify(1, note(status)) }
     private fun note(s: String) = Notification.Builder(this, "carry").setSmallIcon(R.drawable.ic_carry).setContentText(s).setOngoing(true).setOnlyAlertOnce(true)
         .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, FaceActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         .addAction(Notification.Action.Builder(null, if (working) "Stop" else "Talk", PendingIntent.getBroadcast(this, 1, Intent(this, Tap::class.java), PendingIntent.FLAG_IMMUTABLE)).build()).build()

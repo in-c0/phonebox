@@ -39,8 +39,9 @@ class FaceActivity : Activity() {
         setContentView(FrameLayout(this).apply { addView(face); addView(words, FrameLayout.LayoutParams(-1, -2)) })
     }
     override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (on) window.insetsController?.run { systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsets.Type.systemBars()) } }
-    override fun onResume() { super.onResume(); CarryService.start(this); tick.run() }
+    override fun onResume() { super.onResume(); Update.screen = this; CarryService.start(this); tick.run() }
     override fun onPause() { ui.removeCallbacks(tick); super.onPause() }
+    override fun onStop() { super.onStop(); if (Update.screen === this) { Update.screen = null; Update.check(this) } }
     private val tick = object : Runnable { override fun run() {
         val a = CarryService.asleep(this@FaceActivity); asleep = a
         face.look = if (a != null) Look.ASLEEP else CarryService.look

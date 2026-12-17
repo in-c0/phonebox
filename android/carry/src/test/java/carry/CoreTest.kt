@@ -59,4 +59,26 @@ class CoreTest {
         fun s(since: Long, woken: Boolean, low: Boolean = false) = Policy.plan(Conditions(15, false, false, 0, low, false, since, Choice.AUTO, woken)).keepModel
         assertTrue(s(5_000, true)); assertFalse(s(61_000, true)); assertFalse(s(5_000, false)); assertFalse("memory wins", s(5_000, true, low = true))
     }
+    /** Frames until listening ends, or null when it never does. Levels in dB, one per 20 ms. */
+    private fun ends(vararg parts: Pair<Int, Double>): Int? { val g = Endpoint(30); var n = 0; val r = kotlin.random.Random(3)
+        for ((len, db) in parts) repeat(len) { n++; if (g.feed(if (db < -90) db else db + r.nextDouble(-3.0, 3.0))) return n }; return null }
+    @Test fun stopsListeningAfterSpeech() {
+        for (room in listOf(-70.0, -55.0, -48.0, -40.0)) for (start in listOf(0, 1, 10)) {       // phones often deliver pure zeros first
+            val end = ends(start to -100.0, 40 to room, 60 to -24.0, 300 to room); assertNotNull("room $room, $start silent frames: never ends", end)
+            assertTrue("room $room, $start: $end", end!! - (start + 100) in 25..45)
+            assertNull("room $room, $start: nobody spoke", ends(start to -100.0, 400 to room))
+        }
+        assertNotNull("a pause inside a sentence is kept", ends(40 to -55.0, 30 to -24.0, 20 to -55.0, 30 to -24.0, 100 to -55.0).also { assertTrue(it!! > 120) })
+    }
+    @Test fun picksTheNewestCarryBuild() {
+        val sha = "a".repeat(64)
+        fun r(tag: String, draft: Boolean = false, digest: String = "sha256:$sha", host: String = "https://github.com/in-c0/phonebox/") = """{"tag_name":"$tag","name":"$tag","draft":$draft,"assets":[{"name":"x.apk","digest":"$digest","browser_download_url":"${host}x.apk"}]}"""
+        fun pick(vararg x: String) = Update.newest(x.joinToString(",", "[", "]"), 5)?.code
+        assertEquals(12L, pick(r("carry-v6"), r("carry-v12"), r("v0.99.0"), r("carry-v9")))
+        assertNull("same or older", pick(r("carry-v5"), r("carry-v4")))
+        assertNull("draft", pick(r("carry-v7", draft = true)))
+        assertNull("no checksum", pick(r("carry-v7", digest = "")))
+        assertNull("another repository", pick(r("carry-v7", host = "https://github.com/else/where/")))
+        assertNull(pick())
+    }
 }

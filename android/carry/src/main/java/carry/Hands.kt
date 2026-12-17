@@ -22,7 +22,8 @@ class Hands : AccessibilityService() {
     private val button = object : AccessibilityButtonController.AccessibilityButtonCallback() {
         override fun onClicked(c: AccessibilityButtonController) { CarryService.toggle(this@Hands) }
     }
-    override fun onServiceConnected() { on = this; accessibilityButtonController.registerAccessibilityButtonCallback(button) }
+    override fun onServiceConnected() { on = this; accessibilityButtonController.registerAccessibilityButtonCallback(button)
+        runCatching { CarryService.start(this) } }      // Android restarts this service by itself after an update or a reboot; bring the rest back with it
     override fun onUnbind(i: Intent?): Boolean { on = null; return super.onUnbind(i) }
     override fun onDestroy() { on = null; super.onDestroy() }
     override fun onInterrupt() {}
