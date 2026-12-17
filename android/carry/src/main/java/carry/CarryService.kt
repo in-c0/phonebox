@@ -49,6 +49,7 @@ class CarryService : Service() {
     private val work = Executors.newSingleThreadExecutor { Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY); it.run() }, "carry") }
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "carry-model") }
     private val brainLock = ReentrantLock()           // held while the model loads, runs or is freed
+    private val reader = Reader()
     private val ui = Handler(Looper.getMainLooper())
     @Volatile private var working = false
     @Volatile private var stop = false
@@ -103,7 +104,7 @@ class CarryService : Service() {
         if (talk) toggle(this) else Update.check(this)
         return START_STICKY
     }
-    override fun onDestroy() { self = null; stop = true; cancelBrain(); unregisterReceiver(changes); loader.execute { brainLock.withLock { dropBrain() } }; work.execute { dropEars() }; work.shutdown(); loader.shutdown(); super.onDestroy() }
+    override fun onDestroy() { self = null; stop = true; cancelBrain(); unregisterReceiver(changes); loader.execute { brainLock.withLock { dropBrain() } }; work.execute { dropEars(); reader.close() }; work.shutdown(); loader.shutdown(); super.onDestroy() }
     private val changes = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { work.execute { apply() } } }
     override fun onTrimMemory(level: Int) { if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) work.execute { apply() } }
 
@@ -130,19 +131,22 @@ class CarryService : Service() {
         } else return@withLock
         show(plan())
     } finally { loading = false } }
-    private fun loadEars() { if (Model.EARS.ready(this)) { ears = Native.sttLoad(Model.EARS.at(this).path.toByteArray()); Diary.add("SPEECH loaded: ${ears != 0L}"); earsError = if (ears == 0L) "speech model" else null } }
-    private fun dropEars() { if (ears != 0L) Native.sttFree(ears); ears = 0 }
+    private fun loadEars() { if (Model.EARS.ready(this)) { ears = Native.sttLoad(Model.EARS.at(this).path.toByteArray()); Diary.add("SPEECH loaded: ${ears != 0L}"); if (ears != 0L) warmEars(ears); earsError = if (ears == 0L) "speech model" else null } }
+    private fun dropEars() { val h = ears; ears = 0; if (h != 0L) reader.queue { Native.sttFree(h) }.get() }
+    /** Reads a second of silence. Android moves unused memory away, and the first reading after that took 3.5 s instead of 1.2 on the Flip7. */
+    private fun warmEars(h: Long) { val n = plan().threads; warmedAt = SystemClock.elapsedRealtime(); reader.queue { Native.stt(h, FloatArray(Ears.RATE), "en".toByteArray(), n) } }
+    private var warmedAt = 0L
     private fun dropBrain() = synchronized(gate) { val h = brain; brain = 0; if (h != 0L) Native.free(h) }
-    private fun cancelBrain() = synchronized(gate) { Native.cancel(brain) }
+    private fun cancelBrain() = synchronized(gate) { if (engine) Native.cancel(brain) }
     private fun loadBrain(p: Plan, gpu: Boolean = prefs.getString("backend", "cpu") == "gpu", imageTokens: Int = prefs.getInt("imageTokens", 512)): String? { loading = true; loadSince = SystemClock.elapsedRealtime(); try {
         dropBrain(); val t0 = SystemClock.elapsedRealtimeNanos(); val r = arrayOfNulls<ByteArray>(2)
         if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit()
         val sys = assets.open("sico-system.txt").readBytes()
         Diary.add("MODEL loading, gpu $gpu, ${p.threads} threads")
-        val h = stage("model") { Native.load(Model.BRAIN.at(this).path.toByteArray(), Model.EYES.at(this).path.toByteArray(), sys, gpu, p.threads, imageTokens, r) }
+        val h = stage("model") { Native.load(Model.BRAIN.at(this).path.toByteArray(), Model.EYES.at(this).path.toByteArray(), sys, File(noBackupFilesDir, "prompt-${Model.BRAIN.sha.take(12)}-${if (gpu) "gpu" else "cpu"}-1.2.0").path.toByteArray(), gpu, p.threads, imageTokens, r) }
         if (gpu) prefs.edit().putBoolean("gpuTrying", false).commit()
         val said = r[0]?.decodeToString().orEmpty()
-        if (h == 0L) { Log.w(TAG, "load failed: $said"); Diary.add("MODEL failed: $said"); loadError = said.ifEmpty { "no reason given" }; return said }
+        if (h == 0L) { Log.w(TAG, "load failed: $said"); Diary.add("MODEL failed: $said"); if (said != "cancelled") loadError = said.ifEmpty { "no reason given" }; return said.ifEmpty { "no reason given" } }
         loadError = null
         brain = h; loaded = Triple(gpu, p.threads, imageTokens)
         lastLoad = JSONObject(said).put("wall_ms", ms(t0)).put("gpu", gpu).put("threads", p.threads).put("devices", r[1]?.decodeToString()); Log.i(TAG, "LOAD $lastLoad"); Diary.add("MODEL $lastLoad"); return null } finally { loading = false }
@@ -160,13 +164,19 @@ class CarryService : Service() {
         begin {
             if (ears == 0L) loadEars()
             if (ears == 0L) { say("The speech model is not downloaded yet. Open Carry.", Look.FAILED); return@begin }
+            val h0 = ears; val threads = plan().threads
+            if (SystemClock.elapsedRealtime() - maxOf(warmedAt, lastCommand) > 30_000) warmEars(h0)      // while the owner starts to talk
+            val s = reader.Session(object : Whisper {
+                override fun lang(pcm: FloatArray) = Native.sttLang(h0, pcm, threads).decodeToString()
+                override fun text(pcm: FloatArray, lang: String) = Native.stt(h0, pcm, lang.toByteArray(), threads).decodeToString()
+            }, prefs.getString("speech", null) ?: "auto") { Reflex.whole(it, apps) }
             say("Listening", Look.LISTENING)
-            val h = Ears.listen({ stop }) ?: run { if (!stop) say("I heard nothing", Look.FAILED); return@begin }
-            feel(Look.TRANSCRIBING); val t0 = SystemClock.elapsedRealtimeNanos()
-            val text = Reflex.clean(Native.stt(ears, h.pcm, (prefs.getString("speech", null) ?: "auto").toByteArray(), plan().threads).decodeToString())
-            Diary.add("HEARD “$text” in ${ms(t0)} ms")
+            val h = Ears.listen({ stop }, s) ?: run { if (!stop) say("I heard nothing", Look.FAILED); return@begin }
+            buzz(); feel(Look.TRANSCRIBING)               // felt, not only seen: people pressed again here, which stopped the command
+            val text = s.text(h.pcm, h.speechEndNs); val sttMs = (System.nanoTime() - h.speechEndNs) / 1_000_000
+            Diary.add("HEARD “$text” $sttMs ms after the last word")
             if (stop) return@begin
-            val m = JSONObject().put("stt_ms", ms(t0)).put("audio_ms", h.pcm.size / 16)
+            val m = JSONObject().put("heard_ms", sttMs).put("audio_ms", h.pcm.size / 16)
             if (text.isEmpty()) say("I did not catch that", Look.FAILED) else execute(text, h.speechEndNs, m)
         }
     }
@@ -260,38 +270,37 @@ class CarryService : Service() {
         m.put("pss_mb", mi.totalPss / 1024).put("swap_pss_mb", (mi.getMemoryStat("summary.total-swap")?.toIntOrNull() ?: 0) / 1024).put("battery", c.batteryPct).put("thermal", c.thermal).put("at", System.currentTimeMillis())
         Log.i(TAG, "RESULT $m"); Diary.add("RESULT $m"); runCatching { File(getExternalFilesDir(null), "results.jsonl").appendText("$m\n") }
     }
-    /** Loads each backend cold, then times warm steps on the current screen with and without the prompt slot. Takes no action. */
+    /** Times one step on the current screen, GPU then CPU, and keeps the faster. Takes no action. Each gets [STEP_LIMIT_MS]; Stop ends it. */
     private fun bench(args: String) = begin { brainLock.withLock { measure(args) } }
     private fun measure(args: String) {
         val hands = Hands.on ?: run { say("Turn on Carry in Accessibility first", Look.FAILED); return }
-        val task = "Task:\nDescribe nothing; open the first item on this screen.\n\nHistory:"; val best = HashMap<Boolean, Double>(); val kinds = HashMap<Boolean, String?>()
-        val b = getSystemService(BatteryManager::class.java)
-        val runs = if (args == "gpu") listOf(Triple(true, 5, 512)) else listOf(Triple(false, 3, 512), Triple(false, 5, 512), Triple(false, 8, 512), Triple(false, 5, 256), Triple(true, 5, 512), Triple(true, 5, 256))
-        var threads = 5; var cpuBest = Double.MAX_VALUE
-        for ((gpu, th, img) in runs) {
+        val task = "Task:\nDescribe nothing; open the first item on this screen.\n\nHistory:"; val took = HashMap<Boolean, Double>(); val img = 256
+        for (gpu in if (args == "gpu") listOf(true) else listOf(true, false)) {
             if (stop) break
-            feel(Look.THINKING); say("Measuring ${if (gpu) "GPU" else "CPU, $th threads"}, $img image tokens")
-            val err = loadBrain(plan().copy(threads = th), gpu, img)
-            if (err != null) { record(JSONObject().put("path", "bench").put("gpu", gpu).put("error", err)); continue }
-            val shot = hands.shot(img * 32 * 32) ?: break
+            val name = if (gpu) "GPU" else "CPU"
+            feel(Look.THINKING); say("Measuring the $name: loading")
+            val err = loadBrain(plan(), gpu, img); if (stop) break
+            if (err != null) { loadError = null; record(JSONObject().put("path", "bench").put("gpu", gpu).put("error", err)); continue }
+            val shot = hands.shot(img * 32 * 32) ?: run { say("This screen cannot be read. Try from another app.", Look.FAILED); null } ?: break
+            say("Measuring the $name: one screen, at most ${STEP_LIMIT_MS / 1000} s")
             if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit()
-            val steps = org.json.JSONArray(); var warm = Double.MAX_VALUE; var kind: String? = null; val q0 = b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
-            for ((k, cache) in listOf(false, true, true, true).withIndex()) {
-                val r = arrayOfNulls<ByteArray>(3); val ok = Native.step(brain, task.toByteArray(), shot.rgb, shot.w, shot.h, PREFILL, 120, cache, r)
-                val s = JSONObject(r[1]?.decodeToString() ?: "{}").put("slot", cache).put("ok", ok); kind = r[0]?.decodeToString()?.let { Action.parse(it) }?.kind; steps.put(s.put("action", kind))
-                if (ok && k > 0) warm = minOf(warm, s.getDouble("total_ms")); if (stop) break
-            }
+            val late = Runnable { cancelBrain() }; ui.postDelayed(late, STEP_LIMIT_MS)
+            val r = arrayOfNulls<ByteArray>(3); val t0 = SystemClock.elapsedRealtimeNanos()
+            val ok = Native.step(brain, task.toByteArray(), shot.rgb, shot.w, shot.h, PREFILL, 120, true, r); ui.removeCallbacks(late)
             if (gpu) prefs.edit().putBoolean("gpuTrying", false).commit()
-            record(JSONObject().put("path", "bench").put("load", lastLoad).put("image_tokens_max", img).put("steps", steps).put("charge_uah", q0 - b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)))
-            if (img == 512) { if (!gpu && warm < cpuBest) { cpuBest = warm; threads = th }; if (warm < (best[gpu] ?: Double.MAX_VALUE)) best[gpu] = warm; kinds[gpu] = kind }
+            val kind = r[0]?.decodeToString()?.let { Action.parse(it) }?.kind
+            if (ok && kind != null) took[gpu] = ms(t0).toDouble()
+            record(JSONObject().put("path", "bench").put("load", lastLoad).put("image_tokens_max", img).put("step", JSONObject(r[1]?.decodeToString() ?: "{}")).put("ok", ok).put("action", kind).put("wall_ms", ms(t0)).put("error", r[2]?.decodeToString()))
         }
-        if (!stop && args != "gpu") {
-            val gpuWins = kinds[true] != null && (best[true] ?: Double.MAX_VALUE) < cpuBest
-            prefs.edit().putInt("threads", threads).putString("backend", if (gpuWins) "gpu" else "cpu").apply()
-            say("Using ${if (gpuWins) "GPU" else "CPU with $threads threads"}")
+        if (!stop && took.isEmpty()) say("Neither finished one screen in ${STEP_LIMIT_MS / 1000} s", Look.FAILED)
+        else if (!stop) {
+            val gpu = took.minBy { it.value }.key
+            prefs.edit().putString("backend", if (gpu) "gpu" else "cpu").putInt("imageTokens", img).putInt("threads", 5).apply()
+            say("Using the ${if (gpu) "GPU" else "CPU"}: ${(took[gpu]!! / 1000).toInt()} s for one screen", Look.DONE)
         }
-        dropBrain()
+        dropBrain()                                     // loaded again the normal way afterwards
     }
+    private val STEP_LIMIT_MS = 90_000L
     private val PREFILL = "<think>\n\n</think>\n\n".toByteArray()
     private fun ms(t0: Long) = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000
 

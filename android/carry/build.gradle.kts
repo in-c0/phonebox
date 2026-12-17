@@ -14,11 +14,11 @@ android {
         applicationId = "com.inc0.carry"
         minSdk = 30            // accessibility screenshots and IME Enter
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "0.3.1"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake {
-            arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+            arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g0", "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g0", "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
             (project.findProperty("carryLlama") as String?)?.let { arguments += "-DFETCHCONTENT_SOURCE_DIR_LLAMA=$it" }
             (project.findProperty("carryWhisper") as String?)?.let { arguments += "-DFETCHCONTENT_SOURCE_DIR_WHISPER=$it" }
             // ggml opens these by name at run time. Nothing links them, so the plugin packages only the ones listed here.

@@ -10,12 +10,15 @@ inline whisper_context * speech_load(const char * path) {
     p.use_gpu = false; p.flash_attn = true;
     return whisper_init_from_file_with_params(path, p);
 }
-// lang: "ko", "en", or "auto" to pick the likelier of the two.
+// Korean or English, whichever is likelier. Costs as much as reading the clip, so the app asks while the owner still talks.
+// Before the first speech_text of a context this looks at 30 s instead of 10 (whisper keeps the last size), so warm up first.
+inline std::string speech_lang(whisper_context * c, const float * pcm, int n, int threads) {
+    std::vector<float> p(whisper_lang_max_id() + 1);
+    return whisper_pcm_to_mel(c, pcm, n, threads) == 0 && whisper_lang_auto_detect(c, 0, threads, p.data()) >= 0 && p[whisper_lang_id("ko")] > p[whisper_lang_id("en")] ? "ko" : "en";
+}
+// lang: "ko", "en", or "auto" to find out first.
 inline std::string speech_text(whisper_context * c, const float * pcm, int n, std::string lang, int threads) {
-    if (lang != "ko" && lang != "en") {
-        std::vector<float> p(whisper_lang_max_id() + 1);
-        lang = whisper_pcm_to_mel(c, pcm, n, threads) == 0 && whisper_lang_auto_detect(c, 0, threads, p.data()) >= 0 && p[whisper_lang_id("ko")] > p[whisper_lang_id("en")] ? "ko" : "en";
-    }
+    if (lang != "ko" && lang != "en") lang = speech_lang(c, pcm, n, threads);
     whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     p.print_progress = p.print_realtime = p.print_timestamps = p.print_special = false;
     p.language = lang.c_str(); p.n_threads = threads; p.no_timestamps = true; p.single_segment = true; p.no_context = true;

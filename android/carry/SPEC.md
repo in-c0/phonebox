@@ -32,9 +32,23 @@ The eyes: `design/CARRY-EYES.md`.
 - Owner, 2026-12-17: "Shouldnt be "listening" when model isnt available". While any readiness check fails, no way of talking to Carry opens the microphone; it says why instead.
 - The model loads on its own thread, so the eyes and Stop keep working meanwhile.
 - Speech: whisper base. On synthetic voices with light noise on a Mac, English commands were all usable (30 of 30). Korean was right for one voice on the hinted commands and unreliable for the other voices and for words outside the hint. whisper small was not better there. No human voice has been measured.
+- Speech is read while the owner talks (`Reader.kt`): the language is settled during the sentence, reading starts at each 0.2 s pause, and a whole open / home / back / scroll command ends listening without the full 0.6 s of silence.
+- The evaluated system prompt is kept on disk, so only the first start after a new prompt or model reads it again. `hosttest/slots` checks that replies are the same.
+- "Measure speed" times one screen on the GPU and one on the CPU, at most 90 s each, with 256 image tokens, and keeps the faster. The effect of 256 instead of 512 on success rate has not been measured.
 - Reasoning is skipped with an empty think block, for speed. Its effect on success rate has not been measured.
 - Android can still kill the process. The service restarts and reloads, but Android may refuse the microphone until Carry is opened again.
 - Updates come from this repository's releases tagged `carry-v<versionCode>`, checked by GitHub's sha256 and Android's same-signature rule. By itself Carry looks at most hourly, when opened, when left or a minute after a command, on unmetered networks, and installs only while it is not in use. Android needs "allow installing" once and may ask to confirm the first update. The restart reads the model into memory again; nothing is downloaded again.
+
+## Measured on the owner's Flip7 (SM-F766B, Android 17), from the report of 2026-12-17, version 0.3.0
+One sample each; not repeated under controlled conditions.
+| What | Result |
+|---|---|
+| Model load | 4.6 to 7.3 s, plus 33 to 48 s reading the system prompt |
+| Last word to text, first command in a process / later ones | 3.5 s / 1.2 to 1.3 s, plus 0.6 s of silence |
+| "Open Settings.", last word to done, first command | 4.1 s |
+| One screen on the CPU (3 threads, 512 image tokens, no prompt slot) | 256 s; image encoding alone 142 s. Not usable |
+| Memory (PSS / swapped) | 3.8 GB / 1.7 GB |
+| GPU | not measured yet |
 
 ## Not in this build
 - Saying "stop" while a command runs. Volume down, the accessibility button or the notification stops it.
