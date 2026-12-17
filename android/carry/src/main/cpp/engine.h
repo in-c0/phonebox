@@ -63,6 +63,7 @@ private:
     std::string info_;
     std::atomic<bool> cancel_{false};
     std::atomic<bool> loading_{true};
+    int nodes_ = 0;
 };
 
 } // namespace carry

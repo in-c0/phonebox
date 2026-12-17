@@ -8,8 +8,9 @@ sealed interface Act {
     data class Scroll(val dir: String) : Act
     data class Global(val what: String) : Act   // home, back, recents, notifications
     data object Stop : Act
+    data class NoApp(val name: String) : Act    // "open X" where X is not an installed app
 }
-data class App(val label: String, val pkg: String)
+data class App(val label: String, val pkg: String, val system: Boolean = false)
 
 /**
  * Direct commands, English and Korean. Returns null for anything not plainly one action, and the model takes it.
@@ -62,6 +63,9 @@ object Reflex {
         TYPE.forEach { r -> r.find(said.trim().trimEnd('.'))?.let { return Act.Type(it.groupValues[1].trim('"', '\'', '“', '”', ' ')) } }
         if (COMPOUND.containsMatchIn(t)) return null
         for (r in OPEN) r.find(t)?.let { m -> app(m.groupValues[1], apps)?.let { return Act.Open(it) } }
+        // A short name that fits no app is answered at once. The model would spend minutes to find the same.
+        OPEN[0].find(t)?.let { m -> if (m.groupValues[1].split(" ").size <= 2) return Act.NoApp(m.groupValues[1]) }
+        OPEN[1].find(t)?.let { m -> if (m.groupValues[1].split(" ").size <= 2) return Act.NoApp(m.groupValues[1]) }
         for (r in TAP) r.find(t)?.let { return Act.Tap(it.groupValues[1].trim()) }
         return null
     }
@@ -69,12 +73,21 @@ object Reflex {
     /** Safe to act on without waiting for more words. Dictation and names to tap may go on after a pause. */
     fun whole(said: String, apps: List<App>) = when (parse(said, apps)) { is Act.Open, is Act.Global, is Act.Scroll, Act.Stop -> true; else -> false }
 
-    /** Exact name, then alias, then one unambiguous prefix. Two candidates mean the model decides. */
+    /**
+     * Exact name, then alias, then a name that starts with it, then one that sounds nearly the same ("camara"). Several apps
+     * of the same name: the one that came with the phone. Otherwise two candidates mean none.
+     */
     fun app(name: String, apps: List<App>): App? {
-        val q = norm(name); val names = listOfNotNull(q, ALIAS[q])
-        for (n in names) apps.filter { key(it.label) == key(n) }.let { if (it.size == 1) return it[0] }
-        for (n in names) if (n.length >= 3) apps.filter { key(it.label).startsWith(key(n)) }.let { if (it.size == 1) return it[0] }
+        val q = norm(name); val names = listOfNotNull(q, ALIAS[q]).map { key(it) }.filter { it.isNotEmpty() }
+        fun one(l: List<App>) = l.singleOrNull() ?: l.filter { it.system }.singleOrNull()
+        for (n in names) apps.filter { key(it.label) == n }.let { l -> if (l.isNotEmpty()) return one(l) ?: l.first() }
+        for (n in names) if (n.length >= 3) apps.filter { key(it.label).startsWith(n) }.let { l -> one(l)?.let { return it } }
+        for (n in names) if (n.length >= 5) apps.filter { far(key(it.label), n) <= if (n.length >= 8) 2 else 1 }.let { l -> one(l)?.let { return it } }
         return null
     }
+    /** Edit distance. */
+    private fun far(a: String, b: String): Int { var row = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) { val next = IntArray(b.length + 1); next[0] = i; for (k in 1..b.length) next[k] = minOf(row[k] + 1, next[k - 1] + 1, row[k - 1] + if (a[i - 1] == b[k - 1]) 0 else 1); row = next }
+        return row[b.length] }
     fun key(s: String) = norm(s).replace(" ", "")
 }
