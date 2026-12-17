@@ -1,7 +1,6 @@
 package carry
 
 import android.Manifest
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -15,7 +14,7 @@ import android.widget.*
 
 /** Carry's face. Tap talks or stops; while asleep, tap does the one thing that is missing. Hold opens the settings. */
 class FaceActivity : Activity() {
-    private lateinit var face: FaceView; private lateinit var words: LinearLayout
+    private lateinit var face: ExpressiveFaceView; private lateinit var words: LinearLayout
     private lateinit var reason: TextView; private lateinit var note: TextView; private lateinit var fix: TextView; private lateinit var grey: TextView
     private val ui = Handler(Looper.getMainLooper()); private var asleep: Asleep? = null; private var waits = 0
 
@@ -29,7 +28,7 @@ class FaceActivity : Activity() {
         grey = text(12f, GREY) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }.apply { text = "Switch greyed out?"
             contentDescription = "Switch greyed out? Opens App info. In its menu, choose Allow restricted settings." }
         words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; for (v in listOf(reason, note, fix, grey)) addView(v) }
-        face = FaceView(this).apply {
+        face = ExpressiveFaceView(this).apply {
             setOnClickListener { if (asleep == null || CarryService.busy) CarryService.toggle(this@FaceActivity) else act() }
             setOnLongClickListener { startActivity(Intent(this@FaceActivity, CarryActivity::class.java)); true }
             accessibilityDelegate = object : View.AccessibilityDelegate() { override fun onInitializeAccessibilityNodeInfo(v: View, i: AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(v, i)
@@ -39,8 +38,8 @@ class FaceActivity : Activity() {
         setContentView(FrameLayout(this).apply { addView(face); addView(words, FrameLayout.LayoutParams(-1, -2)) })
     }
     override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (on) window.insetsController?.run { systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsets.Type.systemBars()) } }
-    override fun onResume() { super.onResume(); CarryService.start(this); tick.run() }
-    override fun onPause() { ui.removeCallbacks(tick); super.onPause() }
+    override fun onResume() { super.onResume(); CarryService.start(this); tick.run(); face.onResume() }
+    override fun onPause() { ui.removeCallbacks(tick); face.onPause(); super.onPause() }
     private val tick = object : Runnable { override fun run() {
         val a = CarryService.asleep(this@FaceActivity); asleep = a
         face.look = if (a != null) Look.ASLEEP else CarryService.look
@@ -68,25 +67,6 @@ class FaceActivity : Activity() {
         if (no.isNotEmpty() && no.none { shouldShowRequestPermissionRationale(it) }) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
     }
     private companion object { const val CYAN = 0xFF1FFAFF.toInt(); const val GREY = 0xFFB0B0B0.toInt() }
-}
-
-/** Draws the eyes: each one twice, first as a hard blue shadow, then in cyan. */
-class FaceView(c: Context) : View(c) {
-    var look = Look.ASLEEP; var placed: (Float) -> Unit = {}
-    private val face = Face(); private val path = Path(); private val blue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0000F0.toInt() }; private val cyan = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1FFAFF.toInt() }
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { val side = w > h; face.size(side); placed(centre() + minOf(w, h) * (if (side) 0.16f else 0.2f)) }
-    private fun centre() = height * (if (width > height) 0.46f else 0.42f)
-    override fun onDraw(c: Canvas) {
-        val now = SystemClock.uptimeMillis(); face.reduced = !ValueAnimator.areAnimatorsEnabled(); val part = face.step(look, now); val s = minOf(width, height).toFloat()
-        // the whole face moves a little every minute, so the same pixels are not lit for hours
-        val m = now / 60_000; val dx = (m % 3 - 1) * 0.012f * s; val dy = (m / 3 % 3 - 1) * 0.012f * s
-        for (left in listOf(true, false)) {
-            val p = face.eyes.outline(left, part); path.rewind()
-            for (i in p.indices step 2) { val x = width / 2f + dx + p[i] * s; val y = centre() + dy + p[i + 1] * s; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-            path.close(); c.save(); c.translate(face.shadowX * s, face.shadowY * s); c.drawPath(path, blue); c.restore(); c.drawPath(path, cyan)
-        }
-        if (face.eyes.still) postInvalidateDelayed(40) else postInvalidateOnAnimation()
-    }
 }
 
 /** What the phone opens as its digital assistant (side button, corner swipe). No window of its own, so the app underneath stays the one Carry works on. */

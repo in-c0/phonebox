@@ -1,3 +1,16 @@
+# Carry's expressive eyes (owner-approved visual update)
+
+Owner, verbatim: “Much better. Lets use it rn in Carry Mobile”.
+
+This replaces the active RoboEyes visual renderer with the approved Shadertoy eye anatomy: solid pearl-white organic silhouettes, dark pupils, no face, no flames, no cyan shadow. The earlier readiness, touch, settings and accessibility contracts below remain unchanged. The old RoboEyes implementation is retained for now; this change does not alter the licensing assessment.
+
+- OpenGL ES 3 fragment shader (`android/carry/src/main/assets/eyes.frag`), 12 continuous values per eye. GPU shader has no timing logic; `EyeMotion` supplies authored trajectories as a replaceable controller. No neural model is trained yet.
+- Real readiness selects ASLEEP; no looping demo. On wake, independent squeeze, peek, stretch and recoil (about 1.1 s). On failed readiness, immediately show the actual reason and finish independent upper/lower-lid close within 120 ms as in the previous acceptance contract. Reduced motion snaps to the target. Normal ready and acting states blink occasionally.
+- Preserves the existing portrait/landscape placement, OLED pixel shift, tap/stop, settings long press and state accessibility description. Uses on-demand frames and pauses the GL surface when the Activity is paused.
+- Verification: shader compiled, linked and rendered under headless Mesa OpenGL ES 3; eight poses visually inspected. Closed endpoints pixel-identical. Host visual test uses mirrored controller values, not the actual Kotlin execution. Android build, JVM tests, device screen/lifecycle/touch verification and battery measurement remain pending. No APK release yet.
+
+## Previous visual specification (historical; superseded for appearance and motion only)
+
 # Carry's eyes
 
 Owner's order (2026-12-17, verbatim): "Give Carry Eyes with FluxGarage RoboEyes and make it reflect status. Its eyes should be sleeping if any system check doesnt pass (not fully ready to have a convo) e.g. the model not loaded". The owner's picture (flat cyan domes on black, hard blue shadow, phone sideways on a small base) is the concept art. Lengths are fractions of S, the screen's shorter side. USH policy rev 6d19eb9305d9.
