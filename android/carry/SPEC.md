@@ -58,4 +58,4 @@ One sample each; not repeated under controlled conditions.
 - A designed settings screen; it is plain system widgets behind a long press on the face.
 
 ## License
-`RoboEyes.kt` is a port of FluxGarage RoboEyes, GPL-3.0-or-later (text in `COPYING.RoboEyes`). An APK that contains it is distributed under GPL-3.0; the other files here stay under the repository's MIT license.
+The files here are under the repository's MIT license. Versions up to 0.4.1 also contained `RoboEyes.kt`, a port of FluxGarage RoboEyes (GPL-3.0-or-later); it was removed in 0.5.0.
