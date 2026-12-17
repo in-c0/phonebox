@@ -138,7 +138,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** Runs [f] on a worker thread while no pixel of Carry is on screen: for the picture the model sees, and for touches. */
     fun <T> away(f: () -> T): T { val gone = CountDownLatch(1); var was = false
         ui.post { hiding++; was = mind.visible && stage != null; halt(); noHand(); stage?.visibility = View.GONE; stage?.viewTreeObserver?.registerFrameCommitCallback { }; gone.countDown() }
-        try { gone.await(1, TimeUnit.SECONDS); if (was) Thread.sleep(60); return f() } finally { ui.post { hiding--; if (hiding == 0) { stage?.visibility = View.VISIBLE; stir() } } } }
+        try { check(gone.await(2, TimeUnit.SECONDS)) { "the phone was too busy" }; if (was) Thread.sleep(100); return f() } finally { ui.post { hiding--; if (hiding == 0) { stage?.visibility = View.VISIBLE; stir() } } } }
 
     private fun keep() { val p = mind.flesh.at; prefs.edit().putFloat("bodyX", p.x).putFloat("bodyY", p.y).apply() }
     private fun report(why: String) { if (frames == 0) return; count(ticking)

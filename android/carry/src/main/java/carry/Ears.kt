@@ -12,23 +12,27 @@ object Ears {
     private const val VOICE = 35    // frames of speech that tell the language: 0.7 s
     private const val PAUSE = 10    // quiet frames before reading starts: 0.2 s
     private const val SURE = 15     // quiet frames before a whole command may end listening: 0.3 s
+    /** How loud the microphone is right now, 0 to 1, and whether it has heard speech in this command. */
+    @Volatile var level = 0f; private set
+    @Volatile var heard = false; private set
     data class Heard(val pcm: FloatArray, val speechEndNs: Long)
 
     @SuppressLint("MissingPermission")
-    fun listen(stopped: () -> Boolean, reader: Reader.Session, maxMs: Int = 10_000, quietMs: Int = 600): Heard? {
+    fun listen(stopped: () -> Boolean, reader: Reader.Session, open: () -> Unit = {}, maxMs: Int = 10_000, quietMs: Int = 600): Heard? {
         val frame = RATE / 50 // 20 ms
         val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
             maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE))
         if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return null }
         val all = ShortArray(RATE / 1000 * maxMs); var n = 0
         val gate = Endpoint(quietMs / 20); var end = 0L; var peak = -100.0; var low = 0.0
+        level = 0f; heard = false
         try {
-            rec.startRecording()
+            rec.startRecording(); open()
             while (n + frame <= all.size && !stopped()) {
                 val k = rec.read(all, n, frame); if (k <= 0) break
                 n += k
                 val db = level(all, n - k, k); peak = maxOf(peak, db); if (db > -95) low = minOf(low, db)
-                val over = gate.feed(db)
+                val over = gate.feed(db); level = ((db + 60) / 40).coerceIn(0.0, 1.0).toFloat(); heard = gate.spoke
                 if (gate.loudNow) { end = System.nanoTime(); if (gate.voiced == VOICE) reader.voice(floats(all, n)) }
                 if (over) break
                 if (gate.spoke && gate.quiet == PAUSE) reader.pause(floats(all, n), end)
