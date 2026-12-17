@@ -22,7 +22,11 @@ class CarryActivity : Activity() {
         button("2. Turn on Carry in Accessibility") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         get = button("3. Download models (3.4 GB)") { Fetch.start(this) }
         button("4. Use the side button: choose Carry as digital assistant") { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } }
+        button("5. Let Carry update itself: allow installing") { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))) }
+        button("Update now") { if (Update.allowed(this)) Update.check(this, now = true) else Toast.makeText(this, "Allow installing first (button 5)", Toast.LENGTH_LONG).show() }
+        v.addView(Switch(this).apply { text = "Update by itself on Wi-Fi"; isChecked = Update.on(this@CarryActivity); setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("updates", on).apply() } })
         button("Talk / Stop") { CarryService.toggle(this) }
+        button("Share a report (includes what you said to Carry)") { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Diary.report(this)), null)) }
         button("Measure speed on this phone") { CarryService.bench("") }
         v.addView(Switch(this).apply { text = "Battery Saver: unload the model after each use"; isChecked = prefs.getBoolean("saver", false); setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("saver", on).commit(); CarryService.replan() } })
         val langs = listOf("auto" to "Language: Korean or English, automatic", "ko" to "Language: Korean only", "en" to "Language: English only")
@@ -30,13 +34,14 @@ class CarryActivity : Activity() {
         lang.text = langs.first { it.first == (prefs.getString("speech", null) ?: "auto") }.second
         setContentView(ScrollView(this).apply { addView(v) })
     }
-    override fun onResume() { super.onResume(); CarryService.start(this); tick.run() }
+    override fun onResume() { super.onResume(); Update.screen = this; CarryService.start(this); tick.run() }
     override fun onPause() { ui.removeCallbacks(tick); super.onPause() }
+    override fun onStop() { super.onStop(); if (Update.screen === this) { Update.screen = null; Update.check(this) } }
     override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) { CarryService.start(this) }
     private val tick = object : Runnable { override fun run() {
         val have = Model.entries.filter { it.ready(this@CarryActivity) }
         get.isEnabled = have.size < Model.entries.size && !Fetch.running
-        state.text = listOf(CarryService.status, "Accessibility: ${if (Hands.on != null) "on" else "off"}", "Models: ${have.size} of ${Model.entries.size}", Fetch.line).filter { it.isNotEmpty() }.joinToString("\n")
+        state.text = listOf(CarryService.status, "Accessibility: ${if (Hands.on != null) "on" else "off"}", "Models: ${have.size} of ${Model.entries.size}", Fetch.line, Update.line).filter { it.isNotEmpty() }.joinToString("\n")
         ui.postDelayed(this, 500)
     } }
 }

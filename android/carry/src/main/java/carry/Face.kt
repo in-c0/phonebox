@@ -8,7 +8,7 @@ enum class Look(val holdMs: Long = 0) { ASLEEP, READY, LISTENING, TRANSCRIBING, 
 
 /** Everything that has to be true before Carry can hold a conversation. */
 data class Facts(val mic: Boolean, val notes: Boolean, val hands: Boolean, val models: Boolean, val fetching: Boolean, val fetchLine: String, val brain: Boolean, val ears: Boolean,
-                 val loading: Boolean, val loadError: String?, val plan: Plan)
+                 val loading: Boolean, val loadError: String?, val plan: Plan, val loadSeconds: Long = 0)
 enum class Fix(val label: String) { ALLOW_MIC("Allow microphone"), ALLOW_NOTES("Allow notifications"), ACCESSIBILITY("Enable accessibility"), DOWNLOAD("Download models (3.4 GB)"), WAKE("Wake up"), RETRY("Retry") }
 data class Asleep(val reason: String, val note: String = "", val fix: Fix? = null)
 
@@ -21,7 +21,7 @@ object Health {
         !f.models && f.fetching -> Asleep("Downloading models", f.fetchLine)
         !f.models -> Asleep("Models not downloaded", f.fetchLine, Fix.DOWNLOAD)
         !f.plan.mayThink -> Asleep("Phone is too hot", "Waiting until it cools")
-        f.loading -> Asleep("Model loading", "Open, back, home and scroll already work")
+        f.loading -> Asleep("Model loading", "Carry wakes up when it is ready · ${f.loadSeconds} s")
         f.loadError != null -> Asleep("Model failed to load", f.loadError, Fix.RETRY)
         !f.brain && f.plan.mode == Mode.SAVER && !f.plan.keepModel -> if (f.plan.lowMemory) Asleep("Other apps need the memory", fix = Fix.RETRY) else Asleep("Model unloaded by battery saver", fix = Fix.WAKE)
         !f.brain || !f.ears -> Asleep("Model not loaded", fix = Fix.RETRY)

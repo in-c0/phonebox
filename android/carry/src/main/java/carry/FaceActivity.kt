@@ -39,8 +39,9 @@ class FaceActivity : Activity() {
         setContentView(FrameLayout(this).apply { addView(face); addView(words, FrameLayout.LayoutParams(-1, -2)) })
     }
     override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (on) window.insetsController?.run { systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsets.Type.systemBars()) } }
-    override fun onResume() { super.onResume(); CarryService.start(this); tick.run() }
+    override fun onResume() { super.onResume(); Update.screen = this; CarryService.start(this); tick.run() }
     override fun onPause() { ui.removeCallbacks(tick); super.onPause() }
+    override fun onStop() { super.onStop(); if (Update.screen === this) { Update.screen = null; Update.check(this) } }
     private val tick = object : Runnable { override fun run() {
         val a = CarryService.asleep(this@FaceActivity); asleep = a
         face.look = if (a != null) Look.ASLEEP else CarryService.look
@@ -59,7 +60,7 @@ class FaceActivity : Activity() {
         Fix.DOWNLOAD -> Fetch.start(this)
         Fix.WAKE -> CarryService.wake()
         Fix.RETRY -> CarryService.retry()
-        null -> if (!Fetch.running) CarryService.toggle(this)        // loading or hot: simple commands work
+        null -> {}                                        // nothing to press: the text says what it is waiting for
     } }
     override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) {
         CarryService.start(this)
@@ -94,7 +95,8 @@ class AssistActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val a = CarryService.asleep(this)
-        if (a?.fix in listOf(Fix.ALLOW_MIC, Fix.ALLOW_NOTES, Fix.ACCESSIBILITY, Fix.DOWNLOAD) || Fetch.running) startActivity(Intent(this, FaceActivity::class.java)) else CarryService.talk(this)
+        if (a == null || CarryService.busy) CarryService.talk(this)
+        else { if (a.fix == Fix.WAKE) CarryService.wake(); startActivity(Intent(this, FaceActivity::class.java)) }   // asleep: show why
         finish()
     }
 }

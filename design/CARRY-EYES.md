@@ -21,7 +21,7 @@ Owner's order (2026-12-17, verbatim): "Give Carry Eyes with FluxGarage RoboEyes 
 
 Waking (only when every check passes): 0 ms peek at 35%, 260 ms dip to 8%, 400 ms open, 620 ms domes, 800 ms blinking starts. A check that fails closes the eyes at once. Talking works from the first moment.
 
-Asleep, first failed check wins. Text 14sp medium, "Switch greyed out?" 12sp, targets 48dp. Tapping the face does the same as the cyan line; where there is none (loading, hot) it listens, because simple commands work.
+Asleep, first failed check wins. Text 14sp medium, "Switch greyed out?" 12sp, targets 48dp. Tapping the face does the same as the cyan line; where there is none (loading, downloading, hot) it does nothing. Asleep never listens.
 
 | Reason | Line under it |
 |---|---|
@@ -30,7 +30,7 @@ Asleep, first failed check wins. Text 14sp medium, "Switch greyed out?" 12sp, ta
 | Accessibility is off | Enable accessibility · Switch greyed out? (App info, for Allow restricted settings) |
 | Models not downloaded / Downloading models | Download models (3.4 GB) / progress |
 | Phone is too hot | Waiting until it cools |
-| Model loading | Open, back, home and scroll already work |
+| Model loading | Carry wakes up when it is ready |
 | Model failed to load / Model not loaded | Retry; also retried every 5 s while the face is open |
 | Model unloaded by battery saver | Wake up (stays until a minute without use) |
 | Other apps need the memory | Retry |

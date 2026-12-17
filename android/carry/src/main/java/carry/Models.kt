@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** Model files: downloaded once, resumable, checked by sha256. This is the only code in Carry that opens a connection. */
+/** Model files: downloaded once, resumable, checked by sha256. Only this and Update.kt open connections. */
 enum class Model(val file: String, val url: String, val sha: String, val bytes: Long) {
     // Q4_0: llama.cpp repacks it for i8mm/SVE2, its fastest path on this CPU
     BRAIN("sico-gui-4b-q4_0.gguf", "https://huggingface.co/bartowski/Sico-GUI-4B-GGUF/resolve/main/Sico-GUI-4B-Q4_0.gguf", "5038943f1ac81f928b3a99428bff791c9549200ff920a20d4bd98b93cb67cdc4", 2_634_000_000),

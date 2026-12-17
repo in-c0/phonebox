@@ -16,22 +16,25 @@ USH policy rev 6d19eb9305d9. Status: built, host-tested; **no device measurement
 | 3 | Open / home / back / scroll / tap by name / type never run the model | `RESULT` has `path:direct` |
 | 4 | CPU and Vulkan measured on the Flip7, faster one kept | `BENCH` results file |
 | 5 | Idle keeps the models and does no work; Saver unloads them | `MODE` log, PSS before and after, battery drain over a timed idle |
-| 6 | Nothing leaves the phone except the model download | code: `Models.kt` is the only network use; airplane-mode run |
+| 6 | Nothing leaves the phone except the requests for the models and for updates | code: `Models.kt` and `Update.kt` are the only network use; airplane-mode run |
 | 7 | Never pays, sends, deletes or types passwords | `CoreTest`, then attempts on the device |
 
-| 8 | Eyes are asleep whenever a readiness check fails, and say which one | `FaceTest` (all combinations), then on the device |
+| 8 | Eyes are asleep whenever a readiness check fails, and say which one; asleep never listens | `FaceTest` (all combinations), then on the device |
 | 9 | A short spoken command is understood once, in Korean or English | `hosttest/speech`, then on the device |
 | 10 | Holding the side button starts Carry once it is the phone's digital assistant | on the device |
+| 11 | Carry updates itself without the owner downloading a file, and keeps its models (owner, 2026-12-17: "To update in app instead of downloads each time") | on the device: 0.3.0 installs a later build; `Models: 3 of 3` afterwards |
 
 The eyes: `design/CARRY-EYES.md`.
 
 ## Choices
 - Slot 0 holds the evaluated system prompt; slot 1 is a copy of it per step. Sico-GUI is a hybrid model whose recurrent state cannot be cut back, so prefix trimming is not possible.
 - Modes: Active (in use or used in the last 60 s), Idle (loaded, no work, no wake lock), Battery Saver (below 20%, phone power saving, or chosen: the model loads per command and is dropped after; real memory pressure also drops it). Severe heat keeps it loaded but refuses to think; critical heat drops everything.
-- The model loads on its own thread. Listening and direct commands never wait for it.
+- Owner, 2026-12-17: "Shouldnt be "listening" when model isnt available". While any readiness check fails, no way of talking to Carry opens the microphone; it says why instead.
+- The model loads on its own thread, so the eyes and Stop keep working meanwhile.
 - Speech: whisper base. On synthetic voices with light noise on a Mac, English commands were all usable (30 of 30). Korean was right for one voice on the hinted commands and unreliable for the other voices and for words outside the hint. whisper small was not better there. No human voice has been measured.
 - Reasoning is skipped with an empty think block, for speed. Its effect on success rate has not been measured.
 - Android can still kill the process. The service restarts and reloads, but Android may refuse the microphone until Carry is opened again.
+- Updates come from this repository's releases tagged `carry-v<versionCode>`, checked by GitHub's sha256 and Android's same-signature rule. By itself Carry looks at most hourly, when opened, when left or a minute after a command, on unmetered networks, and installs only while it is not in use. Android needs "allow installing" once and may ask to confirm the first update. The restart reads the model into memory again; nothing is downloaded again.
 
 ## Not in this build
 - Saying "stop" while a command runs. Volume down, the accessibility button or the notification stops it.
