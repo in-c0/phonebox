@@ -102,6 +102,13 @@ sh("am start -a android.settings.SETTINGS"); time.sleep(2); sh("settings put sys
 k = int(re.search(r"(\d+)$", sh("wm density")).group(1)) / 160; w, h = sorted(map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])); check("stays on the screen when it turns", s.get("visible") == "true" and at(s)[1] < w / k and 1 == int(re.search(r"mCurrentRotation=ROTATION_(\d+)", sh("dumpsys window displays")).group(1)) // 90, s["_"]); sh("settings put system user_rotation 0"); time.sleep(2)
 s = wait(lambda s: s.get("ticking") == "false", 15); check("stops drawing at rest", s.get("ticking") == "false", s["_"])
 sh("svc power stayon false; input keyevent SLEEP"); time.sleep(3); s = state(); check("draws nothing with the screen off", s.get("ticking") == "false", s["_"]); sh("input keyevent WAKEUP")
+# The screen goes dark with a finger on Carry: it must not stay "held", which would keep it over every later screen.
+time.sleep(1); sh("wm dismiss-keyguard; svc power stayon true; input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true", 20); x, y = (int(v * k) for v in at(s))
+p = subprocess.Popen(["adb", "shell", f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250} 5000"]); time.sleep(3); held = state(); sh("input keyevent SLEEP"); time.sleep(1.5); p.wait(timeout=30)
+sh("input keyevent WAKEUP; wm dismiss-keyguard"); s = wait(lambda s: s.get("visible") == "true" and s.get("ticking") == "false", 20)
+check("lets go when the screen goes dark in the hand", held.get("doing") == "HELD" and s.get("visible") == "true" and s.get("doing") == "SIT" and s.get("ticking") == "false", f"{held.get('doing')} -> " + s["_"])
+print(sh("am start -a android.intent.action.DIAL")); time.sleep(5); s = state(); shot("06-number-pad"); t = top()
+check("hides from a number pad", "dialer" in t.lower() and s.get("visible") == "false", t + s["_"])
 check("no crash", crashes == 0, f"{crashes} crashes")
 (OUT / "log.txt").write_text(sh("logcat -d -b crash; logcat -d | tail -4000")); (OUT / "diary.txt").write_text(sh(f"run-as {PKG} sh -c 'grep -rhE \"BODY|NATURE\" no_backup'"))
 bad = [n for n, ok in results if not ok]; print(f"\n{len(results) - len(bad)} of {len(results)} passed" + (": failed " + "; ".join(bad) if bad else "")); sys.exit(bool(bad))

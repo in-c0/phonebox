@@ -3,8 +3,9 @@ package carry.body
 /** One thing on screen, in dp of the display. [id] stays the same while it scrolls. [text]: words or a small picture, kept only as a place. */
 data class Thing(val id: Long, val box: Box, val text: Boolean, val tappable: Boolean, val ledge: Boolean, val scrolls: Boolean = false)
 
-/** What is on screen. [secret]: a window Carry cannot read or must not cover; Carry leaves the screen until it is gone. */
-data class Scene(val app: String, val room: Box, val things: List<Thing> = emptyList(), val home: Boolean = false, val keyboard: Box? = null, val secret: Boolean = false, val full: Boolean = false) {
+/** What is on screen. [blocked]: places whose touches belong to something Carry cannot judge: a game, another window. [at]: when the look began.
+ *  [secret]: a window Carry cannot read or must not cover; Carry leaves the screen until it is gone. */
+data class Scene(val app: String, val room: Box, val things: List<Thing> = emptyList(), val home: Boolean = false, val keyboard: Box? = null, val secret: Boolean = false, val full: Boolean = false, val blocked: List<Box> = emptyList(), val at: Long = 0) {
     fun find(id: Long) = things.firstOrNull { it.id == id }
 }
 
@@ -29,7 +30,7 @@ object Keepout {
         return s.things.none { (it.text && it.box.grow(gap, gap / 4).hits(b)) || (it.tappable && it.box.hits(b) && !(standing && it.box.w >= b.w * 2.2f && it.box.h >= b.h * 1.4f)) }
     }
     /** The owner's finger can reach Carry only where nothing of the app would lose the touch. */
-    fun mayTouch(b: Box, s: Scene) = !s.secret && s.things.none { (it.tappable || it.scrolls) && it.box.hits(b) } && s.keyboard?.hits(b) != true
+    fun mayTouch(b: Box, s: Scene) = !s.secret && s.things.none { (it.tappable || it.scrolls) && it.box.hits(b) } && s.blocked.none { it.hits(b) } && s.keyboard?.hits(b) != true
 
     data class Seat(val at: P, val on: Thing?, val u: Float)
     /** Every place to sit, for a body of [w] x [h]: on top of things first, then the empty spots at the sides. */

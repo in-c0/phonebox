@@ -40,5 +40,6 @@ Direction: Acoustic Architecture, merged with Sound Mass for 2x1 (chosen 2026-12
 - 2026-12-17 Carry eyes: concept fixed by the owner (RoboEyes + picture), states and copy settled in a ChatGPT temporary chat, two motion reviews.
   Strips: design/motion/carry-eyes/. Reviews: design/reviews/carry-eyes-*.md.
 - 2026-12-17 Carry body: brief, background test and one ChatGPT review of the look (PASS, with a rim). Built; Review: design/reviews/carry-body-1.md.
-  Motion: three rounds, PIVOT, PIVOT, PASS on computed poses (design/reviews/carry-body-2.md, strips in design/motion/carry-body/). Emulator check 21 of 21.
+  Motion: three rounds, PIVOT, PIVOT, PASS on computed poses (design/reviews/carry-body-2.md, strips in design/motion/carry-body/). Emulator check: 21 of 21 in one run, 20 of 21 in another on the same commit (being picked up).
+  Independent code review of 4c83afd8 (2026-12-17): not fit for the phone; 4 blockers, 7 major. design/reviews/carry-body-3.md.
   Open: playback on the phone, recognition without labels, owner review. Nothing has run on the phone yet.

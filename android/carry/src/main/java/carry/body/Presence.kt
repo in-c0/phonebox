@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
@@ -34,7 +35,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private val sight: Sight = Sight(s, closed, ::homeApp, { id, b, t -> ui.post { if (stage != null && id == mind.sitsOn) { if (b == null) pace.forget() else pace.saw(id, P(b.l, b.t), t); now.moved(id, b); if (!mind.resting) stir() } } }) { sc -> ui.post { saw(sc) } }
     private var wm: WindowManager? = null; private var screen: Context? = null; private var display = -1
     private var stage: FrameLayout? = null; private var eyes: Eyes? = null; private var hand: View? = null; private var handAt: WindowManager.LayoutParams? = null
-    private var ticking = false; private var lastFrame = 0L; private var hiding = 0; private var awake = true; private var d = 1f; private var pad = 0
+    private var ticking = false; private var lastFrame = 0L; private var hiding = 0; private var awake = true; private var d = 1f; private var pad = 0; private var left = 0; private var right = 0; private var typing = false
     private val enabled get() = prefs.getBoolean("body", true) && Build.VERSION.SDK_INT >= 33
     // measured, not guessed: shown in the report
     private var frames = 0; private var late = 0; private var costNs = 0L; private var restedMs = 0L; private var movedMs = 0L; private var stateAt = SystemClock.elapsedRealtime()
@@ -58,50 +59,59 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         val on = lit() ?: return; if (stage != null && display == on.displayId) { measure(); return }; close()
         val c = runCatching { s.createDisplayContext(on).createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null) }.getOrDefault(s); screen = c; display = on.displayId
         val w = c.getSystemService(WindowManager::class.java); wm = w; d = c.resources.displayMetrics.density
-        val e = Eyes(c); val f = object : FrameLayout(c) { override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) sight.touched(); return false }
+        val e = Eyes(c); val f = object : FrameLayout(c) { override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_OUTSIDE && !typing) sight.touched(); return false }
             override fun onConfigurationChanged(n: android.content.res.Configuration?) { senses.ignoreAMoment(); ui.post { measure() } } }
         pad = (28 * d).toInt(); f.addView(e, FrameLayout.LayoutParams(1, 1)); f.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         // told that a finger went down, not where; the touch itself goes to the app
         val at = params(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH).apply { title = "Carry" }
         runCatching { w.addView(f, at); stage = f; eyes = e }.onFailure { log("BODY window refused on display $display: $it"); return }
-        log("BODY on display $display"); measure(); sight.changed(true); stir()
+        log("BODY on display $display"); now.see(secret()); measure(); sight.changed(true); stir()
     }
     private fun params(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or flags, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0; windowAnimations = 0 }
     private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later) }
     private fun measure() { val w = wm ?: return; val m = w.maximumWindowMetrics; val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        sight.room = Box(i.left / d, i.top / d, (m.bounds.width() - i.right) / d, (m.bounds.height() - i.bottom) / d); senses.turned = screen?.display?.rotation ?: 0; sight.changed(true) }
+        m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures()).let { g -> left = g.left; right = m.bounds.width() - g.right }
+        sight.d = d; sight.display = display; sight.room = Box(i.left / d, i.top / d, (m.bounds.width() - i.right) / d, (m.bounds.height() - i.bottom) / d); senses.turned = screen?.display?.rotation ?: 0; sight.changed(true) }
 
     // ---- what comes in
     /** From the accessibility service. Reads the event's kind and app, not its text. */
     fun event(e: AccessibilityEvent) {
         if (stage == null || e.packageName == s.packageName && e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         when (e.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED -> sight.changed(true)
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> { if (!touched) noHand(); another() }
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> if (e.windowChanges and (AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED) != 0) another() else sight.changed(true)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> sight.scrolled()
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> if (e.className?.contains("Toast") != true) { now.notice(null); stir() }
             else -> sight.changed(false)
         }
     }
-    private fun saw(sc: Scene) { if (stage == null) return; now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.resting) stir() else place() }
+    private fun secret() = Scene("", sight.room, secret = true)
+    /** Another window is in front. It may be a secret one: without an answer in time Carry leaves, and comes back when it knows. */
+    private fun another() { if (asked == 0L) ui.postDelayed(slow, 300); asked = SystemClock.uptimeMillis(); sight.changed(true) }
+    private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
+    private fun hide() { now.see(secret()); noHand(); place() }
+    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; ui.removeCallbacks(slow); typing = sc.keyboard != null
+        now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.visible) noHand() else if (mind.resting) touchable() else grip(0); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
     fun work(w: Work) { if (w != mind.work) ui.post { now.work = w; stir() } }
     /** A word about Carry itself. Returns the answer, or null when it was not about Carry. Any thread. */
     fun hear(text: String): String? {
         if (Regex("^(let'?s play|play with me|놀자|같이 놀자)[.!]?$", RegexOption.IGNORE_CASE).matches(text.trim())) { ui.post { now.play(60f); stir() }; return "You can grab me for a minute" }
-        val v = when (val h = Words.hear(text, natures.now.nature) ?: return null) {
+        val v = when (val h = Words.hear(text, natures.now.nature, SystemClock.elapsedRealtime() - changedAt < 120_000) ?: return null) {
             is Words.Heard.Change -> natures.propose(h.set, h.say); Words.Heard.Undo -> natures.revert(); Words.Heard.Birth -> natures.to(natures.history.first()) }
-        return when (v) { is Verdict.Accepted -> { use(); log("NATURE ${v.v.id} from ${v.v.parent}: ${v.v.why}"); if (Words.hear(text, natures.now.nature) is Words.Heard.Change) v.v.why else "Back to: ${v.v.why}" }
+        return when (v) { is Verdict.Accepted -> { use(); changedAt = SystemClock.elapsedRealtime(); log("NATURE ${v.v.id} from ${v.v.parent}: ${v.v.why}"); if (Words.hear(text, natures.now.nature) is Words.Heard.Change) v.v.why else "Back to: ${v.v.why}" }
             is Verdict.Refused -> { log("NATURE refused: ${v.why}"); "I kept it as it was: ${v.why}" } }
     }
+    @Volatile private var changedAt = -1_000_000L
     /** For measuring: sends it near [x], [y] in dp. */
     fun go(x: Float, y: Float) { ui.post { now.goTo(P(x, y)); stir() } }
     /** After any change of the nature, from here or from the settings. Takes effect on the next frame. */
     fun use() { ui.post { mind.nature = natures.now.nature; size(); stir() } }
 
     private val power = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { awake = i.action != Intent.ACTION_SCREEN_OFF
-        if (awake) { if (enabled) open(); sight.changed(true); stir() } else { report("screen off"); senses.rate(Senses.Rate.OFF); noHand(); keep(); halt() } } }
+        if (awake) { if (enabled) open(); sight.changed(true); stir() } else { report("screen off"); hide(); senses.rate(Senses.Rate.OFF); keep(); halt() }       // hidden until the next look: what comes up may be the lock screen } }
     private val displays = object : DisplayManager.DisplayListener { override fun onDisplayAdded(i: Int) = moved(); override fun onDisplayRemoved(i: Int) = moved(); override fun onDisplayChanged(i: Int) = moved()
         private fun moved() { val l = lit() ?: return; if (enabled && l.displayId != display) { log("BODY moves to display ${l.displayId}"); senses.ignoreAMoment(); open() } else if (stage != null && senses.turned != l.rotation) measure() } }
 
@@ -117,7 +127,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         val dt = if (lastFrame == 0L) 1 / 120f else (t - lastFrame) / 1e9f; val due = (screen?.display?.refreshRate ?: 60f).let { 1f / it }
         if (lastFrame != 0L) { frames++; if (dt > due * 1.5f) late++ }; lastFrame = t
         mind.reduced = !ValueAnimator.areAnimatorsEnabled(); mind.ahead = pace.since(t); mind.step(dt, senses.feel); sight.rideOn(mind.sitsOn); place(); costNs += System.nanoTime() - t0
-        if (mind.resting) { halt(); sleptAt = t; senses.rate(if (mind.visible && !senses.covered) Senses.Rate.REST else Senses.Rate.OFF); touchable(); ui.postDelayed(later, (mind.nextWake() * 1000).toLong()) } else { if (mind.doing != Doing.SIT) touchable(); Choreographer.getInstance().postFrameCallback(this) }
+        if (mind.resting) { halt(); sleptAt = t; senses.rate(if (mind.visible && !senses.covered) Senses.Rate.REST else Senses.Rate.OFF); touchable(); ui.postDelayed(later, (mind.nextWake() * 1000).toLong()) } else { grip(t); Choreographer.getInstance().postFrameCallback(this) }
     } }
     private fun size() { val e = eyes ?: return; e.wide = mind.size.x; val w = ceil(mind.size.x * d).toInt() + 2 * pad; val h = ceil(mind.size.y * d).toInt() + 2 * pad
         if (e.layoutParams.width != w || e.layoutParams.height != h) e.layoutParams = FrameLayout.LayoutParams(w, h) }
@@ -129,11 +139,19 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     private var touched = false             // a finger is on it: its window must stay, or Android ends the touch
     private fun touchable() { if (touched) return; if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand(); return }
         if (mind.doing == Doing.HELD) return; val w = wm ?: return; val b = mind.box
-        val x = (b.l * d).toInt(); val y = (b.t * d).toInt(); val cur = handAt; if (hand != null && cur != null && cur.x == x && cur.y == y) return; noHand()
+        // the strips at the sides belong to the back gesture
+        val x = maxOf((b.l * d).toInt(), left); val wide = minOf((b.r * d).toInt(), right) - x; val y = (b.t * d).toInt(); if (hand != null && near(x, y)) return; noHand(); if (wide < 24 * d) return
         val v = View(screen ?: return).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; setOnTouchListener(Grab()) }
-        val at = params((b.w * d).toInt(), (b.h * d).toInt(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).apply { this.x = x; this.y = y; title = "Carry hand" }
+        val at = params(wide, (b.h * d).toInt(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).apply { this.x = x; this.y = y; title = "Carry hand" }
         runCatching { w.addView(v, at); hand = v; handAt = at } }
-    private fun noHand() { hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null; touched = false }
+    private fun near(x: Int, y: Int) = handAt?.let { abs(it.x - x) <= 6 * d && abs(it.y - y) <= 6 * d } == true
+    /** While it moves: the window goes as soon as it is in the wrong place, and comes back at most three times a second. */
+    private fun grip(t: Long) { if (touched) return; val b = mind.box; if (!mind.mayTouch || hand != null && !near(maxOf((b.l * d).toInt(), left), (b.t * d).toInt())) noHand()
+        else if (hand == null && t - tried > 300_000_000L) { tried = t; touchable() } }
+    private var tried = 0L
+    /** Takes the window away. Android then ends the touch without a word, so a hold ends here too. */
+    private fun noHand() { val held = touched; touched = false; hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null
+        if (held && mind.doing == Doing.HELD) { mind.release(P()); stir() } }
     private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false
         override fun onTouch(view: View, e: MotionEvent): Boolean {
             val at = P(e.rawX / d, e.rawY / d); val m = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
@@ -146,8 +164,9 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
 
     /** Runs [f] on a worker thread while no pixel of Carry is on screen: for the picture the model sees, and for touches. */
     fun <T> away(f: () -> T): T { val gone = CountDownLatch(1); var was = false
-        ui.post { hiding++; was = mind.visible && stage != null; halt(); noHand(); stage?.visibility = View.GONE; stage?.viewTreeObserver?.registerFrameCommitCallback { }; gone.countDown() }
-        try { check(gone.await(2, TimeUnit.SECONDS)) { "the phone was too busy" }; if (was) Thread.sleep(100); return f() } finally { ui.post { hiding--; if (hiding == 0) { stage?.visibility = View.VISIBLE; stir() } } } }
+        ui.post { hiding++; val e = eyes; was = e != null && e.visibility == View.VISIBLE; halt(); noHand()
+            if (e == null || !was) gone.countDown() else { e.visibility = View.INVISIBLE; e.viewTreeObserver.registerFrameCommitCallback { gone.countDown() }; stage?.invalidate() } }       // counted when the frame without it is out
+        try { check(gone.await(2, TimeUnit.SECONDS)) { "the phone was too busy" }; if (was) Thread.sleep(50); return f() } finally { ui.post { hiding--; stir() } } }
 
     private fun keep() { val p = mind.flesh.at; prefs.edit().putFloat("bodyX", p.x).putFloat("bodyY", p.y).apply() }
     private fun report(why: String) { if (frames == 0) return; count(ticking)

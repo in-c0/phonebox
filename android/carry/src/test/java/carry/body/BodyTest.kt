@@ -92,6 +92,24 @@ class BodyTest {
     }
     @Test fun koreanToo() { for (t in listOf("고양이처럼 움직여", "글자 가리지 마", "좀 얌전히 있어", "기울여도 떨어지지 마", "설정을 더 쉽게 만들어줘")) assertTrue(t, Words.hear(t, Nature.DEFAULT) is Words.Heard.Change) }
     @Test fun commandsAreNotFeedback() { for (t in listOf("Open Camera", "open settings", "설정 열어", "type be less energetic", "scroll down", "go back", "go home", "Open YouTube and search for cats", "take a picture", "turn down the volume")) assertNull(t, Words.hear(t, Nature.DEFAULT)) }
+    /** What goes to the rules about Carry after the direct commands had their turn, as in CarryService.execute. */
+    private fun heard(t: String, recent: Boolean = false) = if (carry.Reflex.parse(t, emptyList()) != null) null else Words.hear(t, Nature.DEFAULT, recent)
+    @Test fun ordinaryRequestsStayRequests() { for (t in listOf(
+        "고양이 눌러줘", "빨리 감기 눌러줘", "select smaller", "press faster", "tap all settings", "천천히 오라고 써줘", "빨리 와라고 입력해줘", "고양이 영상 틀어줘", "조용한 음악 틀어줘", "open the hardware settings",
+        "소리 크게 해줘", "크게 해줘", "작게 해줘", "글자 크게 해줘", "설정에서 글자 크게 해줘", "화면 가로막는 광고 닫아줘", "open settings and clear the cache", "show all settings", "make the text bigger", "scroll down slower", "don't drop the call",
+        "don't fall asleep", "find a video of a cat", "고양이 사진 보여줘", "be quiet", "조용히 해줘", "빨리 답장해줘", "화면 밝게 해줘", "취소해", "undo", "되돌려줘", "play a calm song", "move less important mail to the archive", "slow down the video", "make it bigger"))
+        for (p in listOf("", "please ")) assertNull(p + t, heard(p + t)) }
+    @Test fun directCommandsNeverChangeCarry() { for (t in listOf("home", "go home", "홈으로 가 줘", "뒤로 가 줘", "back", "최근 앱 보여 줘", "알림 보여 줘", "stop", "cancel", "멈춰", "그만", "취소", "scroll down", "아래로 내려 줘", "위로 올려 줘", "page up", "왼쪽으로 스크롤",
+        "open camera", "카메라 열어 줘", "유튜브 켜 줘", "tap OK", "확인 버튼 눌러 줘", "type move like a cat", "고양이처럼 움직여라고 써 줘")) { assertNotNull(t, carry.Reflex.parse(t, listOf(carry.App("Camera", "c"), carry.App("YouTube", "y")))); assertNull(t, heard(t, true)) } }
+    @Test fun stillHearsWhatIsAboutCarry() { for (t in listOf("Move like a curious cat.", "Stop covering text.", "Be less energetic.", "Don't fall when I tilt my phone.", "Make your settings easier to use.", "Carry, calm down please", "be calmer and move slower", "You're too fast", "undo that", "Don’t cover the text",
+        "고양이처럼 움직여 줘", "글자 가리지 마", "좀 얌전히 있어", "폰을 기울여도 떨어지지 마", "설정을 더 쉽게 만들어줘", "더 천천히 움직여줘", "눈 좀 더 크게 해줘", "캐리야, 더 빨리 움직여", "원래대로 해줘", "be yourself again")) assertNotNull(t, heard(t)); assertEquals(Words.Heard.Undo, heard("취소해", true)) }
+    @Test fun aSecretScreenTakesItOutOfTheHand() { val m = mind(scene(card(500f))); m.grab(P(100f, 300f)); m.run(.5f); m.see(scene(secret = true)); assertFalse(m.visible); assertTrue(m.resting)
+        m.release(P(400f, 0f)); m.drag(P(9f, 9f)); m.run(1f); assertFalse(m.visible); m.see(scene(card(500f))); m.run(5f); assertTrue(m.visible && m.resting) }
+    @Test fun hiddenWhileMovingStillStopsDrawing() { for (go in listOf<(Mind) -> Unit>({ it.goTo(P(300f, 800f)) }, { it.attend(P(1f, 1f), 99f) }, { it.grab(P(50f, 50f)); it.release(P(900f, -300f)) })) { val m = mind(scene(card(500f))); go(m); m.run(.25f); m.see(scene(secret = true)); m.step(1 / 120f, Feel()); assertTrue(m.resting) } }
+    @Test fun sleepingForHoursDoesNotWakeItAllTheTime() { for (v in listOf(Work.ASLEEP, Work.NONE)) { val m = mind(scene(card(500f))); m.work = v; m.idleFor(3 * 3600f); m.run(3f); assertTrue("$v ${m.nextWake()}", m.nextWake() > if (v == Work.ASLEEP) 500f else .5f) } }
+    @Test fun animationsSwitchedOffInTheMiddleOfAFallStopDrawing() { val m = mind(scene(card(500f))); m.grab(P(100f, 100f)); m.release(P(900f, 0f)); m.run(.1f); m.reduced = true; m.run(8f); assertTrue(m.resting) }
+    @Test fun canBeTakenWhileItLooksAround() { val m = mind(scene(card(500f))); assertTrue(m.mayTouch); m.attend(P(300f, 300f), 2f); m.run(.3f); assertEquals(Doing.LOOK, m.doing); assertTrue(m.mayTouch) }
+    @Test fun neverTakesTouchesFromWhatItCannotJudge() { val m = mind(scene(card(500f))); assertTrue(m.mayTouch); m.see(scene(card(500f)).copy(blocked = listOf(room))); assertFalse(m.mayTouch); assertTrue(m.visible) }
     @Test fun survivesRestartAndGoesBack() {
         val (a, file) = store(); a.propose(mapOf("energy" to .4f), "calmer"); a.propose(mapOf("size" to 80f), "bigger")
         val b = Natures(file, {}); assertEquals(a.now.id, b.now.id); assertEquals(80f, b.now.nature["size"], 0f)

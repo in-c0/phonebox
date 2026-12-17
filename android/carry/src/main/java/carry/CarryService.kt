@@ -203,10 +203,11 @@ class CarryService : Service() {
     private val idle = Runnable { if (!working) { work.execute { apply() }; Update.check(this) } }
 
     private fun execute(text: String, t0: Long, m: JSONObject) {
-        carry.body.Presence.on?.hear(text)?.let { tell(State.DONE, it); return }          // about Carry itself: changes it at once, no model
+        val act = Reflex.parse(text, apps)
+        if (act == null) carry.body.Presence.on?.hear(text)?.let { tell(State.DONE, it); return }          // about Carry itself, and not a command: changes it at once, no model
         val hands = Hands.on ?: run { tell(State.FAILED, "Turn on Carry in Settings › Accessibility"); return }
         m.put("cmd_chars", text.length)
-        val act = Reflex.parse(text, apps); Diary.add("COMMAND ${act?.javaClass?.simpleName ?: "for the model"}, ${apps.size} apps known")
+        Diary.add("COMMAND ${act?.javaClass?.simpleName ?: "for the model"}, ${apps.size} apps known")
         var why: String? = null
         if (act != null) {
             if (stop) return
@@ -338,7 +339,7 @@ class CarryService : Service() {
         if (panel != null) panel.poke() else if (state.finished && Update.screen == null) ui.post { Toast.makeText(this, status, Toast.LENGTH_LONG).show() }   // no accessibility, no panel
         getSystemService(NotificationManager::class.java).notify(1, note(status))
     }
-    private fun show(p: Plan) { val mode = when (p.mode) { Mode.ACTIVE -> "Active"; Mode.IDLE -> "Idle"; Mode.SAVER -> "Battery Saver" }; if (working || now.state != State.READY) return; status = "$mode: ${p.why}. Model ${if (brain != 0L) "loaded" else "not loaded"}, speech ${if (ears != 0L) "loaded" else "not loaded"}."
+    private fun show(p: Plan) { val mode = when (p.mode) { Mode.ACTIVE -> "Active"; Mode.IDLE -> "Idle"; Mode.SAVER -> "Battery Saver" }; showBody(); if (working || now.state != State.READY) return; status = "$mode: ${p.why}. Model ${if (brain != 0L) "loaded" else "not loaded"}, speech ${if (ears != 0L) "loaded" else "not loaded"}."
         Log.i(TAG, "MODE $status"); Diary.add("MODE $status"); getSystemService(NotificationManager::class.java).notify(1, note(status)) }
     private fun note(s: String) = Notification.Builder(this, "carry").setSmallIcon(R.drawable.ic_carry).setContentText(s).setOngoing(true).setOnlyAlertOnce(true)
         .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, FaceActivity::class.java), PendingIntent.FLAG_IMMUTABLE))

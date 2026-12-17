@@ -66,3 +66,8 @@ Emulator (Android 15, 60 Hz), Settings list, six slow swipes, recorded from the 
 
 The computer was busy (load 60 to 110), so frames were dropped and rows jumped further than they would on an idle one. Limit (C04): 12 px or one
 frame of scrolling, whichever is larger. "Before" is not a build with following switched off, so C04's negative control is still open.
+
+## Where a touch on Carry counts
+
+Carry takes a touch only where the app under it would lose nothing. Not over buttons, rows, scrolling areas (most home screens count as one), games, video, the
+keyboard, another window, or the side strips of the back gesture. There the touch goes to the app, as if Carry were not there. "Play with me" lifts this for a minute.

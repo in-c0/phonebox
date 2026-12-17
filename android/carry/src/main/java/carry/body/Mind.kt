@@ -30,16 +30,16 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     /** Time passed without frames: plans and blinks move on, the body was still. */
     fun idleFor(s: Float) { now += s.coerceAtLeast(0f); since = minOf(since, now) }
     /** Nothing to draw until something happens: no frames at all. */
-    val resting get() = (doing == Doing.SIT || doing == Doing.GONE) && flesh.still && now - blinkAt > .4f && now - since > 1.4f && (look == null) && now - wokeAt > .6f
+    val resting get() = doing == Doing.GONE || doing == Doing.SIT && flesh.still && now - blinkAt > .4f && now - since > 1.4f && (look == null) && now - wokeAt > .6f
     /** When to look again although nothing happened. */
-    fun nextWake(): Float = if (doing == Doing.GONE) 60f else maxOf(.05f, minOf(if (asleep) 600f else nextBlink, if (asleep || nature["energy"] == 0f) 600f else nextIdle) - now)
+    fun nextWake(): Float = if (doing == Doing.GONE) 60f else maxOf(.05f, minOf(if (asleep) 600f else minOf(nextBlink, if (nature["energy"] == 0f) nextBlink else nextIdle) - now, if (playUntil > now) playUntil - now + .05f else 600f))
     private val asleep get() = work == Work.ASLEEP
     private fun enter(d: Doing) { if (doing != d) { doing = d; since = now } }
 
     // ---- what happens around it
     fun see(s: Scene) {
         val was = scene; scene = s
-        if (s.secret || s.full) { if (doing != Doing.HELD) enter(Doing.GONE); return }
+        if (s.secret || s.full) { flesh.place(flesh.at); trip = null; look = null; looks.clear(); enter(Doing.GONE); return }       // also out of the hand that holds it
         val st = seat
         if (st?.on != null && was.app == s.app && (doing == Doing.SIT || doing == Doing.LOOK || doing == Doing.LAND)) {
             val t = s.find(st.on.id)
@@ -72,7 +72,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     /** The owner asked to play: for a while it may be grabbed anywhere it sits, even over something that scrolls. */
     fun play(forS: Float) { playUntil = now + forS; wakeAgain() }
     private var playUntil = -1f
-    val mayTouch get() = doing == Doing.HELD || doing == Doing.SIT && flesh.body.vel.len < 2f && (Keepout.mayTouch(box, scene) || now < playUntil && !scene.secret)
+    val mayTouch get() = doing == Doing.HELD || (doing == Doing.SIT || doing == Doing.LOOK) && flesh.body.vel.len < 2f && (Keepout.mayTouch(box, scene) || now < playUntil && !scene.secret)
     fun grab(at: P) { if (doing == Doing.GONE) return; finger = at; seat = null; trip = null; look = null; enter(Doing.HELD) }
     fun drag(to: P) { finger = to }
     fun release(speed: P) { if (doing != Doing.HELD) return; if (reduced || speed.len < 60f) { seat = null; enter(Doing.SLIP); if (reduced) jumpTo(best()) } else { flesh.throwAt(speed); enter(Doing.TUMBLE) } }
@@ -91,7 +91,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
             else -> Aim.Rest(seat?.at?.let { it + ahead })
         }
         val floor = if (aim == Aim.Fall) Keepout.floor(flesh.at, scene, w, h) else null
-        hold(); if (!(reduced && aim !is Aim.Held)) flesh.step(dt, aim, f, nature, room, floor)
+        hold(); if (!(reduced && aim !is Aim.Held)) flesh.step(dt, aim, f, nature, room, floor) else if (!flesh.still) flesh.place(flesh.at)
         when (doing) {
             Doing.READY_TO_GO -> if (now - since > readyTo) { if (trip == null) enter(Doing.SIT) else { seat = null; enter(Doing.FLY) } }
             Doing.FLY -> { val t = trip

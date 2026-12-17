@@ -1,0 +1,27 @@
+# Carry body: independent code review of 4c83afd8 (2026-12-17)
+
+Read-only review by a second agent of the same model family, so it does not count as C16. Verdict: "Would I let this run on a person's only phone today? No."
+
+| # | finding | state |
+|---|---|---|
+| 1 | blocker: stays "held" for good when its touch window is removed, then no longer hides | changed, JVM test, emulator check added |
+| 2 | blocker: touch window stays over new content | changed: judged again on every look, removed when a window opens or it moves away |
+| 3 | blocker: games, other windows and silent parts count as free | changed: their touches are blocked; other app windows are read for secrets too |
+| 4 | blocker: hiding waits for a slow look | changed: 300 ms without an answer hides it; hidden from screen-off until the first look |
+| 5 | asleep, it woke 20 times a second after 10 minutes | changed, JVM test |
+| 6 | frames went on while hidden | changed, JVM test |
+| 7 | Carry's own taps could land on Carry | changed |
+| 8 | ordinary commands taken as feedback | changed: direct commands first, then only whole sentences about Carry; JVM tests with the collisions found |
+| 9 | heavy accessibility traffic | reduced: shorter following after a touch, pause after each full look; not measured on a phone |
+| 10 | no off switch | OPEN, comes with the settings after 0.5.0; no release before it |
+| 11 | gaps for PIN pads and card apps | changed: ten digit keys anywhere, more app names; real Korean bank apps not tried |
+| 12 | screenshot waited a fixed time | changed: waits until the frame without Carry is out |
+| 13 | cover display: wrong density and windows | changed, not tried: the emulator has one display |
+| 14 | back gesture strips | changed: the touch window stays out of them |
+| 15 | documents claimed more than shown | corrected |
+
+"Changed" is not "verified": none of this has run on the phone.
+
+Found while fixing: Carry could not be picked up while it looked around, the likely cause of the check that failed now and then.
+
+Still true: views that apps mark as sensitive for accessibility may be missing from what Carry can read, and then it cannot know that they are there.

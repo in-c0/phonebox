@@ -112,7 +112,9 @@ class Hands : AccessibilityService() {
     }
     /** Same mapping as the Sico-GUI harness. */
     fun scroll(dir: String) = when (dir) { "up" -> drag(500, 400, 500, 800); "left" -> drag(500, 500, 300, 500); "right" -> drag(500, 500, 700, 500); else -> drag(500, 700, 500, 300) }
-    private fun send(g: GestureDescription): String? { val p = panel ?: return sendNow(g); return p.away { sendNow(g) } }
+    private fun send(g: GestureDescription): String? = away { sendNow(g) }
+    /** Runs [f] with nothing of Carry on screen: neither in the picture the model sees nor under its own finger. */
+    private fun <T> away(f: () -> T): T { val b = body; val g = { if (b == null) f() else b.away(f) }; return panel?.away(g) ?: g() }
     private fun sendNow(g: GestureDescription): String? {
         val done = CountDownLatch(1); var ok = false
         val sent = dispatchGesture(g, object : GestureResultCallback() {
@@ -124,7 +126,7 @@ class Hands : AccessibilityService() {
 
     class Shot(val rgb: ByteArray, val w: Int, val h: Int)
     /** The screen, shrunk before it reaches the model. Null when the app forbids screenshots. Never written to disk. */
-    fun shot(maxPixels: Int): Shot? { val p = panel; val b = body; val f = { if (b == null) photo(maxPixels) else b.away { photo(maxPixels) } }; return if (p == null) f() else p.away(f) }
+    fun shot(maxPixels: Int): Shot? = away { photo(maxPixels) }
     private fun photo(maxPixels: Int): Shot? {
         var bmp: Bitmap? = null
         repeat(3) { if (bmp == null) { val l = CountDownLatch(1); var early = false
