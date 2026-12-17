@@ -42,7 +42,7 @@ jobs:
           M="$ANDROID_HOME/cmdline-tools/latest/bin"; IMG="system-images;android-35;google_apis;x86_64"
           (yes || true) | "$M/sdkmanager" --install emulator platform-tools "$IMG" > /dev/null
           echo no | "$M/avdmanager" create avd -n body -k "$IMG" -d pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd body -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd body -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores "$(nproc)" > emulator.log 2>&1 &
           timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
       - name: Check the body
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" python3 android/carry/check/body.py "$(find android/carry/build/outputs/apk/debug -name '*.apk')" out

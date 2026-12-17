@@ -62,3 +62,9 @@ Not decided: slow test machine, or something Carry does. The 0.4 s limit stays u
 
 Measured in that run: load 36. Starting a look took up to 304 ms, reading up to 997 ms, handing the answer to Carry's idle main thread up to 1042 ms, and Android delivered some events 2 s late.
 No single part is slow; everything waits for the processor. Next: is the load there without Carry? The check now waits for a calm device before Carry is switched on and prints the load and the busiest programs before and after.
+| 884765a8 | 1 | 24 of 25: steadiness passed with no removal in 6 s; three of five throws failed |
+
+Load 2.7 before Carry was on and 2.7 with Carry at rest, which is then not among the busiest programs: the load was Android starting up, not Carry.
+The emulator had 2 cores and draws in software. The throws came about a second after Home, while the home screen was still drawing; one late answer each.
+Changed in the check, not in Carry: as many cores as the machine has, and 3 s after Home before each throw.
+**To measure on the phone:** taking hold of Carry at once after Home; how long answers take (`answers=`) and how often the touch window goes (`lost=`) in everyday apps.

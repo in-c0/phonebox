@@ -101,7 +101,8 @@ check("can be taken hold of all the time while nothing happens", a.get("hand") =
 
 k = int(re.search(r"(\d+)$", sh("wm density")).group(1)) / 160; throws = []       # touch= counts: fingers down on it, taken, cancelled, cut off by us, windows made
 for i, ms in enumerate((160, 90, 300, 160, 120)):
-    sh("input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true" and s.get("ticking") == "false", 15); a = at(s); x, y = (int(v * k) for v in a); f = lambda: sh(f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250 if y > 600 else y + 250} {ms}")
+    # 3 s for the home screen to settle: whether it can be taken hold of at once after Home is a question for a phone, not for a software-drawn screen
+    sh("input keyevent HOME"); say("play with me"); time.sleep(3); s = wait(lambda s: s.get("hand") == "true" and s.get("ticking") == "false", 15); time.sleep(1); a = at(s); x, y = (int(v * k) for v in a); f = lambda: sh(f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250 if y > 600 else y + 250} {ms}")
     if i: f(); time.sleep(1)
     else: record("throw", 9, f)
     e = wait(lambda s: s.get("doing") == "SIT"); throws.append((e.get("visible") == "true" and e.get("touch", "").split("/")[1:2] > s.get("touch", "").split("/")[1:2], ms, a, at(e), s.get("touch"), e.get("touch"), ",".join(x.split("@")[0] for x in e.get("lost", "").split(","))))
