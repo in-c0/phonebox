@@ -1,6 +1,6 @@
 package carry.body
 
-/** One thing on screen, in dp of the display. [id] stays the same while it scrolls. No text is kept, only its place. */
+/** One thing on screen, in dp of the display. [id] stays the same while it scrolls. [text]: words or a small picture, kept only as a place. */
 data class Thing(val id: Long, val box: Box, val text: Boolean, val tappable: Boolean, val ledge: Boolean, val scrolls: Boolean = false)
 
 /** What is on screen. [secret]: a window Carry cannot read or must not cover; Carry leaves the screen until it is gone. */
@@ -10,12 +10,13 @@ data class Scene(val app: String, val room: Box, val things: List<Thing> = empty
 
 /** Where Carry may be. Runs after everything else and no [Nature] value can relax it, only ask for more space. */
 object Keepout {
-    /** At rest: no text, nothing tappable, not the keyboard. Standing on an edge is fine: that is above the thing. */
-    fun mayRest(b: Box, s: Scene, n: Nature): Boolean {
+    /** At rest: no words or pictures, no button, not the keyboard. Standing on an edge is fine: that is above the thing. [standing] on one, it may
+     *  hide the empty part of a large tappable thing, because in a list the row above is always there. Touches reach that row: only [mayTouch] allows taking one. */
+    fun mayRest(b: Box, s: Scene, n: Nature, standing: Boolean): Boolean {
         if (s.secret || s.full || b.l < s.room.l || b.t < s.room.t || b.r > s.room.r || b.b > s.room.b) return false
         if (s.keyboard?.hits(b) == true) return false
         val gap = n["distance"]
-        return s.things.none { (it.text && it.box.grow(gap, gap / 4).hits(b)) || (it.tappable && it.box.hits(b)) }
+        return s.things.none { (it.text && it.box.grow(gap, gap / 4).hits(b)) || (it.tappable && it.box.hits(b) && !(standing && it.box.w >= b.w * 2.2f && it.box.h >= b.h * 1.4f)) }
     }
     /** The owner's finger can reach Carry only where nothing of the app would lose the touch. */
     fun mayTouch(b: Box, s: Scene) = !s.secret && s.things.none { (it.tappable || it.scrolls) && it.box.hits(b) } && s.keyboard?.hits(b) != true
@@ -24,7 +25,7 @@ object Keepout {
     /** Every place to sit, for a body of [w] x [h]: on top of things first, then the empty spots at the sides. */
     fun seats(s: Scene, w: Float, h: Float, n: Nature): List<Seat> {
         val out = ArrayList<Seat>()
-        fun add(at: P, on: Thing?, u: Float) { if (mayRest(Box(at.x - w / 2, at.y - h / 2, at.x + w / 2, at.y + h / 2), s, n)) out += Seat(at, on, u) }
+        fun add(at: P, on: Thing?, u: Float) { if (mayRest(Box(at.x - w / 2, at.y - h / 2, at.x + w / 2, at.y + h / 2), s, n, on != null)) out += Seat(at, on, u) }
         for (t in s.things) if (t.ledge && t.box.w >= w * .5f) for (u in floatArrayOf(.12f, .5f, .88f)) add(P(t.box.l + t.box.w * u, t.box.t - h / 2 - FOOT), t, u)
         val r = s.room; var y = r.t + h
         while (y < r.b - h / 2) { for (x in floatArrayOf(r.l + w / 2 + 2, r.r - w / 2 - 2)) add(P(x, y), null, 0f); y += 48f }

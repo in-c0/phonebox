@@ -45,6 +45,9 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     fun stop() { if (on !== this) return; on = null; close(); sight.stop(); senses.rate(Senses.Rate.OFF); runCatching { s.unregisterReceiver(power) }; s.getSystemService(DisplayManager::class.java).unregisterDisplayListener(displays) }
     fun refresh() = ui.post { if (enabled) open() else close() }
 
+    /** [mind], with its clock set: no frames ran while it rested, and whatever happens now happens now. */
+    private val now: Mind get() { if (sleptAt != 0L) { val t = System.nanoTime(); mind.idleFor((t - sleptAt) / 1e9f); sleptAt = t }; return mind }
+
     // ---- windows
     private fun lit(): Display? { val all = s.getSystemService(DisplayManager::class.java).displays; return all.firstOrNull { it.displayId == Display.DEFAULT_DISPLAY && it.state == Display.STATE_ON } ?: all.firstOrNull { it.state == Display.STATE_ON && it.flags and Display.FLAG_PRIVATE == 0 } }
     private fun open() {
@@ -71,16 +74,16 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         when (e.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED -> sight.changed(true)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> sight.scrolled()
-            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> if (e.className?.contains("Toast") != true) { mind.notice(null); stir() }
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> if (e.className?.contains("Toast") != true) { now.notice(null); stir() }
             else -> sight.changed(false)
         }
     }
-    private fun saw(sc: Scene) { if (stage == null) return; mind.see(sc); sight.rideOn(mind.sitsOn); if (!mind.resting) stir() else place() }
+    private fun saw(sc: Scene) { if (stage == null) return; now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
-    fun work(w: Work) { if (w != mind.work) ui.post { mind.work = w; stir() } }
+    fun work(w: Work) { if (w != mind.work) ui.post { now.work = w; stir() } }
     /** A word about Carry itself. Returns the answer, or null when it was not about Carry. Any thread. */
     fun hear(text: String): String? {
-        if (Regex("^(let'?s play|play with me|놀자|같이 놀자)[.!]?$", RegexOption.IGNORE_CASE).matches(text.trim())) { ui.post { mind.play(60f); stir() }; return "You can grab me for a minute" }
+        if (Regex("^(let'?s play|play with me|놀자|같이 놀자)[.!]?$", RegexOption.IGNORE_CASE).matches(text.trim())) { ui.post { now.play(60f); stir() }; return "You can grab me for a minute" }
         val v = when (val h = Words.hear(text, natures.now.nature) ?: return null) {
             is Words.Heard.Change -> natures.propose(h.set, h.say); Words.Heard.Undo -> natures.revert(); Words.Heard.Birth -> natures.to(natures.history.first()) }
         return when (v) { is Verdict.Accepted -> { use(); log("NATURE ${v.v.id} from ${v.v.parent}: ${v.v.why}"); if (Words.hear(text, natures.now.nature) is Words.Heard.Change) v.v.why else "Back to: ${v.v.why}" }
@@ -126,7 +129,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         override fun onTouch(view: View, e: MotionEvent): Boolean {
             val at = P(e.rawX / d, e.rawY / d); val m = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v = VelocityTracker.obtain(); from = at; off = mind.flesh.at - at; moved = false; mind.attend(at, .6f) }
+                MotionEvent.ACTION_DOWN -> { v = VelocityTracker.obtain(); from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
                 MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; ui.post { noHand() } }
             }

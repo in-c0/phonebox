@@ -52,6 +52,7 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
         }
         trip?.on?.let { t -> s.find(t.id)?.let { m -> trip = trip!!.copy(at = P(m.box.l + m.box.w * trip!!.u, m.box.t - size.y / 2 - Keepout.FOOT), on = m) } ?: run { trip = null } }
         if (was.app != s.app) { opened = now; seat = null; trip = null }        // the same Carry, at the same spot, in another app
+        if ((doing == Doing.SIT || doing == Doing.LOOK) && !fine) wakeAgain()       // something came under it while it was still
         if (doing == Doing.GONE) { enter(Doing.SIT); if (!settledHere()) jumpTo(best()) }
     }
     /** [from]: where it appeared, if known. A glance; never a trip. */
@@ -117,13 +118,15 @@ class Mind(at: P, private val rnd: Random = Random.Default) {
     private fun afterFall() { val d = dizzy; dizzy = false; seat = null
         if (settledHere()) enter(if (d) Doing.DIZZY else Doing.SIT) else { best()?.let { start(it) } ?: enter(Doing.SIT) } }
     /** Takes the edge under it as its seat if this is a fine place to rest. */
-    private fun settledHere(): Boolean { if (!Keepout.mayRest(box, scene, nature)) return false
+    private fun settledHere(): Boolean {
         val t = scene.things.firstOrNull { it.ledge && abs(it.box.t - Keepout.FOOT - box.b) < 3f && flesh.at.x in it.box.l..it.box.r }
+        if (!Keepout.mayRest(box, scene, nature, t != null)) return false
         seat = Keepout.Seat(flesh.at, t, if (t == null) 0f else ((flesh.at.x - t.box.l) / t.box.w)); return true }
 
+    private val fine get() = Keepout.mayRest(box, scene, nature, seat?.on != null)
     private fun footing(dt: Float, f: Feel) {
         // text or a button came under it: leave, after a moment, because lists flicker while they load
-        if (Keepout.mayRest(box, scene, nature)) badSeatFor = 0f else badSeatFor += dt
+        if (fine) badSeatFor = 0f else badSeatFor += dt
         val patience = if (now - opened < 1.5f) .35f else if (hardness > .05f) .5f else .2f
         if (badSeatFor > patience) { badSeatFor = 0f; val s = best(); if (s == null) { enter(Doing.GONE) } else start(s); return }
         if (seat == null) settledHere()

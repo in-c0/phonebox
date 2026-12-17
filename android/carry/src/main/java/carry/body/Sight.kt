@@ -57,7 +57,7 @@ class Sight(private val s: AccessibilityService, private val closed: (String) ->
             n.getBoundsInScreen(r); val b = box(r); val kids = n.childCount
             if (n.isPassword) secret = secret || n.isFocused
             if (b.w > 4 && b.h > 4 && b.r > rw.l && b.l < rw.r && b.b > rw.t && b.t < rw.b) {
-                val huge = b.w * b.h > rw.w * rw.h * .45f; val said = n.text; val words = !said.isNullOrEmpty()
+                val huge = b.w * b.h > rw.w * rw.h * .45f; val said = n.text; val words = !said.isNullOrEmpty() || kids == 0 && b.w < 120 && b.h < 120 && n.className?.contains("Image") == true && !n.isClickable   // an icon is as bad to cover as a word
                 if (locked && n.isClickable && said?.length == 1 && said[0].isDigit()) digits++
                 val tap = (n.isClickable || n.isLongClickable || n.isEditable || n.isCheckable) && !huge
                 // something with a top edge one can stand on: a row, a card, a button, an icon

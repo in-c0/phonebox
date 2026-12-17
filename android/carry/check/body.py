@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drives Carry's body in an emulator (or a phone over adb) and checks what it does. Usage: body.py <apk> <out dir>
 Needs a debug build. Every check prints the state it judged, so a failure can be read without running it again."""
-import pathlib, re, subprocess, sys, time
+import pathlib, re, shlex, subprocess, sys, time
 
 APK, OUT = sys.argv[1], pathlib.Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
 PKG = "com.inc0.carry"; results = []
@@ -19,7 +19,7 @@ def check(name, ok, seen):
 def shot(name): (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True))
 def say(text=None):
     """Asks the body for its state, after saying something to it."""
-    sh("logcat -b main -c"); sh(f"am broadcast -a {PKG}.BODY -n {PKG}/carry.Shell" + (f" --es say '{text}'" if text else ""))
+    sh("logcat -b main -c"); sh(f"am broadcast -a {PKG}.BODY -n {PKG}/carry.Shell" + (" --es say " + shlex.quote(text) if text else ""))
     for _ in range(20):
         o = sh("logcat -d -s CarryBody:I")
         if "doing=" in o or "no body" in o: break
@@ -46,7 +46,7 @@ print(adb("install", "-r", "-g", APK, t=300)); sh("svc power stayon true; input 
 tilt(0, 9.7); sh("input keyevent HOME"); time.sleep(3); sh("logcat -b all -c"); enable()
 s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT", 25); shot("01-home")
 check("appears on the home screen and settles", s.get("visible") == "true" and s.get("doing") == "SIT", s["_"])
-print(sh(f"run-as {PKG} sh -c 'grep -rh BODY files | tail -5'"))
+print(sh(f"run-as {PKG} sh -c 'grep -rh BODY no_backup | tail -5'"))
 wins = sh("dumpsys window windows | grep -A12 'Window #.* Carry}'"); check("its drawing window never takes touches", "NOT_TOUCHABLE" in wins, wins)
 
 for i, (name, start) in enumerate([("settings", "am start -a android.settings.SETTINGS"), ("clock", "am start -a android.intent.action.SHOW_ALARMS"), ("contacts", "am start -a android.intent.action.VIEW -t vnd.android.cursor.dir/contact")]):
@@ -81,6 +81,10 @@ wait(lambda s: s.get("doing") == "SIT", 15)
 s = state("Don't fall when I tilt my phone"); check("understands: don't fall when I tilt my phone", s.get("nature", "1") != "1" and "answer null" not in s["_"], s["_"])
 seen = []; watch(); did = {q.get("doing") for q in seen}; check("and then holds on through the same tilt", None not in did and not did & {"SLIP", "TUMBLE"}, did)
 
+sh("input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true", 15); k = int(re.search(r"(\d+)$", sh("wm density")).group(1)) / 160; x, y = (int(v * k) for v in at(s)); a = at(s)
+record("throw", 9, lambda: sh(f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250} 160")); s = wait(lambda s: s.get("doing") == "SIT")
+check("can be picked up and thrown", s.get("visible") == "true" and at(s) != a, f"{a} -> {at(s)} " + s["_"])
+
 before = state(); s = state("Move like a curious cat"); check("understands: move like a curious cat", s.get("nature") and s.get("nature") != before.get("nature"), s["_"])
 record("cat", 12, lambda: sh("am start -a android.settings.SETTINGS")); kept = state()
 pid = sh(f"pidof {PKG}"); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(3); enable(); s = wait(lambda s: "nature" in s, 20)
@@ -90,14 +94,13 @@ s = state("undo that"); check("can go back", s.get("nature") and s.get("nature")
 sh("input keyevent HOME"); wait(lambda s: s.get("doing") == "SIT")
 record("notification", 8, lambda: sh("cmd notification post -t Test tag 'A test note'")); check("a notification does not break it", state().get("visible") == "true", state()["_"])
 
-sh(f"pm revoke {PKG} android.permission.RECORD_AUDIO"); time.sleep(3); enable(); time.sleep(2)
-sh("pm clear com.android.camera2; am start -a android.media.action.STILL_IMAGE_CAMERA"); time.sleep(4); t = top(); s = state(); shot("04-dialog")
-if "permission" in t.lower(): check("hides from a permission dialog", s.get("visible") == "false", t + s["_"])
-else: print("SKIP permission dialog: none appeared: " + t)
+print(sh("am start -a android.intent.action.MANAGE_PERMISSIONS")); time.sleep(4); t = top(); s = state(); shot("04-permissions")
+if "permissioncontroller" in t.lower(): check("hides from permission screens", s.get("visible") == "false", t + s["_"])
+else: check("hides from permission screens", False, "none appeared: " + t)
 
 sh("input keyevent HOME"); time.sleep(2); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); s = wait(lambda s: s.get("doing") == "SIT", 15); shot("05-landscape"); check("stays when the screen turns", s.get("visible") == "true", s["_"]); sh("settings put system user_rotation 0"); time.sleep(2)
 s = wait(lambda s: s.get("ticking") == "false", 15); check("stops drawing at rest", s.get("ticking") == "false", s["_"])
 sh("svc power stayon false; input keyevent SLEEP"); time.sleep(3); s = state(); check("draws nothing with the screen off", s.get("ticking") == "false", s["_"]); sh("input keyevent WAKEUP")
 check("no crash", crashes == 0, f"{crashes} crashes")
-(OUT / "log.txt").write_text(sh("logcat -d -b crash; logcat -d | tail -4000")); (OUT / "diary.txt").write_text(sh(f"run-as {PKG} sh -c 'grep -rhE \"BODY|NATURE\" files'"))
+(OUT / "log.txt").write_text(sh("logcat -d -b crash; logcat -d | tail -4000")); (OUT / "diary.txt").write_text(sh(f"run-as {PKG} sh -c 'grep -rhE \"BODY|NATURE\" no_backup'"))
 bad = [n for n, ok in results if not ok]; print(f"\n{len(results) - len(bad)} of {len(results)} passed" + (": failed " + "; ".join(bad) if bad else "")); sys.exit(bool(bad))

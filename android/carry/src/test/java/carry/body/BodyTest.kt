@@ -32,14 +32,14 @@ class BodyTest {
     }
     @Test fun leavesTextThatAppearsUnderIt() {
         val m = mind(scene(card(500f))); val t = words(m.box.t, m.box.l - 5, m.box.r + 5); val s = scene(t)
-        m.see(s); m.run(5f); assertTrue(Keepout.mayRest(m.box, s, m.nature))
+        m.see(s); m.run(5f); assertTrue(Keepout.mayRest(m.box, s, m.nature, m.sitsOn != 0L))
     }
     @Test fun neverRestsOnTextOrButtonsInRandomLayouts() {
         val r = Random(11); var sat = 0
         repeat(300) {
             val things = List(r.nextInt(2, 16)) { val l = r.nextFloat() * 300; val t = 30 + r.nextFloat() * 800; Thing(next++, Box(l, t, l + 20 + r.nextFloat() * 250, t + 10 + r.nextFloat() * 120), r.nextBoolean(), r.nextBoolean(), r.nextBoolean()) }
             val s = Scene("a$it", room, things); val m = mind(s, P(r.nextFloat() * 412, 30 + r.nextFloat() * 870))
-            if (m.doing == Doing.SIT) { sat++; assertTrue(Keepout.mayRest(m.box, s, m.nature)) } else assertEquals("layout $it", Doing.GONE, m.doing)
+            if (m.doing == Doing.SIT) { sat++; assertTrue(Keepout.mayRest(m.box, s, m.nature, m.sitsOn != 0L)) } else assertEquals("layout $it", Doing.GONE, m.doing)
         }
         assertTrue("$sat", sat > 200)
     }
@@ -104,4 +104,12 @@ class BodyTest {
         assertEquals(was, s.now); assertEquals("as born", Natures({ "x\t-\t0\tbad\tspeed=1e9" }, {}).now.why)
     }
     @Test fun everyLimitIsSafeOrRefused() { for ((k, l) in Nature.LIMITS) for (v in listOf(l.lo, l.hi)) { val n = Nature.DEFAULT.with(mapOf(k to v)); if (Rehearsal.fails(n) != null) continue; val m = mind(scene(card(500f), words(300f)), n = n.with(mapOf("energy" to 3f))); m.run(20f) { assertTrue(m.flesh.at.ok && m.flesh.at.x in room.l..room.r && m.flesh.at.y in room.t..room.b) } } }
+
+    /** Android's Settings: full-width rows that can all be tapped, words at the left, nothing between them. */
+    private fun rows(top: Float, app: String = "settings") = scene(*(0..9).flatMap { i -> listOf(Thing(i + 1L, Box(0f, top + i * 88, 412f, top + i * 88 + 88), false, true, true), Thing(100L + i, Box(72f, top + i * 88 + 20, 260f, top + i * 88 + 68), true, false, false)) }.toTypedArray(), app = app)
+    @Test fun `has a place in a list where every row can be tapped`() { val s = rows(60f); val m = mind(s); assertEquals(Doing.SIT, m.doing); assertTrue(m.sitsOn != 0L); assertFalse(Keepout.mayTouch(m.box, s))
+        val on = m.sitsOn; val y = m.flesh.at.y; m.see(rows(20f)); assertEquals(on, m.sitsOn); assertEquals(y - 40, m.flesh.at.y, .01f) }
+    @Test fun `notices while resting that something came under it`() { val m = mind(scene()); assertTrue(m.resting); m.idleFor(30f)
+        val b = m.box; m.see(scene(Thing(9, b, true, false, false))); assertFalse(m.resting); m.run(6f); assertFalse(m.box.hits(b)); assertEquals(Doing.SIT, m.doing) }
+    @Test fun `glances at a notification after a long rest`() { val m = mind(scene()); m.idleFor(60f); m.notice(null); assertEquals(Doing.LOOK, m.doing); m.run(.5f); assertEquals(Doing.LOOK, m.doing); m.run(3f); assertEquals(Doing.SIT, m.doing) }
 }
