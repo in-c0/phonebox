@@ -54,7 +54,11 @@ for i, (name, start) in enumerate([("settings", "am start -a android.settings.SE
     record(f"open-{name}", 7, lambda: sh(start)); s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT"); shot(f"02-{name}")
     check(f"is still there in {name}", s.get("visible") == "true", top() + " | " + s["_"])
 
-sh("am force-stop com.android.settings; am start -a android.settings.SETTINGS"); time.sleep(3); s = wait(lambda s: s.get("doing") == "SIT" and s.get("on", "0") != "0"); a = at(s)
+sh("am force-stop com.android.settings; am start -a android.settings.SETTINGS"); time.sleep(3); s = wait(lambda s: s.get("doing") == "SIT")
+for y in (300, 400, 500):      # a free spot beside the list is a fine choice too, so it is sent to a row
+    if s.get("on", "0") != "0": break
+    sh(f"am broadcast -a {PKG}.BODY -n {PKG}/carry.Shell --es go 200,{y}"); time.sleep(1); s = wait(lambda s: s.get("doing") == "SIT" and s.get("on", "0") != "0", 8)
+a = at(s)
 check("sits on something in Settings", s.get("on", "0") != "0", s["_"])
 def scroll():
     for _ in range(3): sh("input swipe 540 1700 540 1350 700"); time.sleep(.5)
