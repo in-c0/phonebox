@@ -43,7 +43,15 @@ def enable():
     sh(f"settings put secure enabled_accessibility_services {PKG}/carry.Hands; settings put secure accessibility_enabled 1")
 
 print(adb("install", "-r", "-g", APK, t=300)); sh("svc power stayon true; input keyevent 82; wm dismiss-keyguard")
-tilt(0, 9.7); sh("input keyevent HOME"); time.sleep(3); sh("logcat -b all -c"); enable()
+tilt(0, 9.7); sh("input keyevent HOME")
+def load(): return float(sh("cat /proc/loadavg").split()[0])
+def busiest(): return " | ".join(" ".join(l.split()[i] for i in (8, 11)) for l in sh("top -b -n 2 -d 2 -m 7").splitlines()[-7:] if len(l.split()) > 11)
+def calm(below, secs):
+    """A device that has just started is busy with itself for minutes. Nothing about time can be judged before that is over."""
+    t = time.time()
+    while load() > below and time.time() - t < secs: time.sleep(10)
+    return f"load {load()} after {time.time() - t:.0f} s on {sh('nproc').strip()} cores: {busiest()}"
+print("before Carry is on:", calm(3, 420)); time.sleep(3); sh("logcat -b all -c"); enable()
 s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT", 25); say("be yourself again"); shot("01-home")       # a phone may remember the last check
 check("appears on the home screen and settles", s.get("visible") == "true" and s.get("doing") == "SIT", s["_"])
 print(sh(f"run-as {PKG} sh -c 'grep -rh BODY no_backup | tail -5'"))
@@ -87,7 +95,7 @@ seen = []; watch(); did = {q.get("doing") for q in seen}; check("and then holds 
 
 # its touch window must stay put while nothing happens, or a finger finds nothing to hold
 # Asking for the state starts a program on the device, which is not nothing: so ask, leave it alone for 8 s, ask again, and count what went away in between.
-sh("input keyevent HOME"); say("play with me"); time.sleep(4); a = wait(lambda s: s.get("hand") == "true", 15); time.sleep(8); b = state()
+sh("input keyevent HOME"); print("with Carry on:", busiest(), "load", load(), "then", calm(3, 240)); say("play with me"); time.sleep(4); a = wait(lambda s: s.get("hand") == "true", 15); time.sleep(8); b = state()
 t0, t1 = int(a.get("up", 0)) + 1500, int(b.get("up", 0)) - 700; went = [x for x in b.get("lost", "").split(",") if "@" in x and t0 < int(x.split("@")[1]) < t1]
 check("can be taken hold of all the time while nothing happens", a.get("hand") == "true" and b.get("display") == "0" and t1 - t0 > 5000 and not went, f"{went} of {b.get('lost')} in {t0}..{t1}, change to look + read + hand-over in ms: {b.get('answers')} because of {b.get('by')} load {sh('cat /proc/loadavg').strip()} hand {a.get('hand')} {b.get('hand')}")
 

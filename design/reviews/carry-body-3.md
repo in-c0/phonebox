@@ -58,3 +58,7 @@ The check was changed with it: it asks, leaves the device alone for 8 s, asks ag
 
 So the check's own questions are not the cause. Looks now start within 60 to 203 ms, but the answer took up to 1.4 s. Android's own handlers on that emulator waited up to 644 ms in the same run.
 Not decided: slow test machine, or something Carry does. The 0.4 s limit stays until that is known.
+| 44c9311b | 1 | 23 of 25: steadiness and two of five throws failed |
+
+Measured in that run: load 36. Starting a look took up to 304 ms, reading up to 997 ms, handing the answer to Carry's idle main thread up to 1042 ms, and Android delivered some events 2 s late.
+No single part is slow; everything waits for the processor. Next: is the load there without Carry? The check now waits for a calm device before Carry is switched on and prints the load and the busiest programs before and after.
