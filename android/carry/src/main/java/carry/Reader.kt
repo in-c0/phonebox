@@ -18,26 +18,32 @@ class Reader {
     fun <T> queue(f: () -> T): Future<T> = thread.submit<T> { f() }
     fun close() { thread.shutdown() }
 
-    /** One command. [fixed]: "ko", "en", or "auto". [said]: the words so far, for the caption. [complete]: is this text a whole direct command? */
-    inner class Session(private val whisper: Whisper, private val fixed: String, private val said: (String) -> Unit = {}, private val complete: (String) -> Boolean) {
+    /** One command. [fixed]: "ko", "en", or "auto". [said]: the words so far, for the caption; null for no captions and no drafts. [complete]: is this text a whole direct command? */
+    inner class Session(private val whisper: Whisper, private val fixed: String, private val said: ((String) -> Unit)? = null, private val complete: (String) -> Boolean) {
         @Volatile private var drafting = false
+        private var drafted = -DRAFT                   // how much speech the last draft had
         @Volatile private var turn = 0                 // counts the readings that matter; a draft from before is dropped
         @Volatile private var lang: String? = fixed.takeIf { it != "auto" }
         @Volatile private var wanted = 0L
+        @Volatile private var over = false
         @Volatile private var done: Pair<Long, String>? = null
         private var asked: Pair<Long, Future<*>>? = null
+        /** Null when it could not be told; then it is asked again with more speech. */
+        private fun settle(pcm: FloatArray) = lang ?: whisper.lang(pcm).takeIf { it.isNotEmpty() }?.also { lang = it }
+        /** Shows [t] unless the command ended or [now] no longer holds. */
+        private fun show(t: String, now: () -> Boolean) = synchronized(this) { if (!over && t.isNotEmpty() && now()) said?.invoke(t) }
         /** Enough speech to tell the language. */
-        fun voice(pcm: FloatArray) { if (lang == null) queue { if (lang == null) lang = whisper.lang(pcm) } }
-        /** The sentence so far, while the owner talks. Skipped while anything else is being read. */
-        fun draft(pcm: FloatArray) {
-            val l = lang ?: return; if (drafting || asked?.second?.isDone == false) return
-            drafting = true; val mine = turn
-            queue { try { whisper.drop(false); if (turn == mine) { val t = Reflex.clean(whisper.text(pcm, l)); if (turn == mine && t.isNotEmpty()) said(t) } } finally { drafting = false } }
+        fun voice(pcm: FloatArray) { if (lang == null) queue { if (!over) settle(pcm) } }
+        /** The sentence so far, while the owner talks; [voiced] frames of it are speech. Skipped without captions, before the language is known, and while anything else is being read. */
+        fun draft(voiced: Int, pcm: () -> FloatArray) {
+            val l = lang; if (said == null || l == null || drafting || voiced - drafted < DRAFT || asked?.second?.isDone == false) return
+            drafting = true; drafted = voiced; val mine = turn; val a = pcm()
+            queue { try { whisper.drop(false); if (turn == mine) { val t = Reflex.clean(whisper.text(a, l)); show(t) { turn == mine } } } finally { drafting = false } }
         }
         /** A pause after speech that ended at [end]. */
         fun pause(pcm: FloatArray, end: Long) {
             wanted = end; turn++; whisper.drop(true)
-            asked = end to queue { whisper.drop(false); if (wanted == end) { val l = lang ?: whisper.lang(pcm).also { lang = it }; val t = Reflex.clean(whisper.text(pcm, l)); if (wanted == end) { done = end to t; if (t.isNotEmpty()) said(t) } } }
+            asked = end to queue { whisper.drop(false); if (wanted == end) { val t = Reflex.clean(whisper.text(pcm, settle(pcm) ?: "en")); if (wanted == end) { done = end to t; show(t) { wanted == end } } } }
         }
         /** The speech that ended at [end] is a whole command already. */
         fun enough(end: Long) = done?.let { it.first == end && complete(it.second) } == true
@@ -47,5 +53,8 @@ class Reader {
             asked!!.second.get()
             return done!!.second
         }
+        /** Listening ended without a command: nothing of it may be read on or shown in the next one. */
+        fun cancel() { synchronized(this) { over = true; turn++; wanted = -1 }; whisper.drop(true) }
     }
+    companion object { private const val DRAFT = 30 }     // frames of new speech between two captions: 0.6 s
 }

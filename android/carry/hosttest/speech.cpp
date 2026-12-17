@@ -30,6 +30,17 @@ int main(int argc, char ** argv) {
         const bool same = carry::speech_text(c, pcm.data(), (int) pcm.size(), lang, 5) == before; ok = ok && same; slow += late >= 100;
         printf("dropped after %d ms: %s, ended %.0f ms later, next reading %s\n", wait, late < 0 ? "was already done" : "gave up", late, same ? "unchanged" : "CHANGED");
     }
+    // Settling the language must not be given up, whenever the owner pauses.
+    for (int k = 3; k < argc; k++) {
+        std::ifstream g(argv[k], std::ios::binary); std::vector<char> v((std::istreambuf_iterator<char>(g)), {});
+        std::vector<float> a(v.size() / 2); for (size_t m = 0; m < a.size(); m++) a[m] = ((const short *) v.data())[m] / 32768.0f;
+        carry::speech_drop = false; const std::string want = carry::speech_lang(c, a.data(), (int) a.size(), 5);
+        for (int wait : {-1, 10, 40, 80}) {
+            carry::speech_drop = wait < 0; std::thread t([&] { if (wait >= 0) { std::this_thread::sleep_for(std::chrono::milliseconds(wait)); carry::speech_drop = true; } });
+            const std::string got = carry::speech_lang(c, a.data(), (int) a.size(), 5); t.join(); if (got != want) { ok = false; printf("%s: language %s became %s\n", argv[k], want.c_str(), got.c_str()); }
+        }
+        printf("%s: language %s, kept while dropping\n", argv[k], want.c_str());
+    }
     ok = ok && slow <= 1;       // one may be late on a busy computer
     puts(ok ? "PASS" : "FAIL"); whisper_free(c); return ok ? 0 : 1;
 }

@@ -11,7 +11,6 @@ object Ears {
     const val RATE = 16_000
     private const val VOICE = 35    // frames of speech that tell the language: 0.7 s
     private const val PAUSE = 10    // quiet frames before reading starts: 0.2 s
-    private const val DRAFT = 30    // frames of new speech between two captions: 0.6 s
     private const val SURE = 15     // quiet frames before a whole command may end listening: 0.3 s
     /** How loud the microphone is right now, 0 to 1, and whether it has heard speech in this command. */
     @Volatile var level = 0f; private set
@@ -34,7 +33,7 @@ object Ears {
                 n += k
                 val db = level(all, n - k, k); peak = maxOf(peak, db); if (db > -95) low = minOf(low, db)
                 val over = gate.feed(db); level = ((db + 60) / 40).coerceIn(0.0, 1.0).toFloat(); heard = gate.spoke
-                if (gate.loudNow) { end = System.nanoTime(); if (gate.voiced == VOICE) reader.voice(floats(all, n)); if (gate.spoke && gate.voiced >= VOICE && gate.voiced % DRAFT == 0) reader.draft(floats(all, n)) }
+                if (gate.loudNow) { end = System.nanoTime(); if (gate.voiced == VOICE) reader.voice(floats(all, n)); if (gate.spoke && gate.voiced >= VOICE) reader.draft(gate.voiced) { floats(all, n) } }
                 if (over) break
                 if (gate.spoke && gate.quiet == PAUSE) reader.pause(floats(all, n), end)
                 if (gate.spoke && gate.quiet >= SURE && reader.enough(end)) break

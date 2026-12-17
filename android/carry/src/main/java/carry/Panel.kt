@@ -52,7 +52,7 @@ class Panel(private val service: AccessibilityService) {
         ui.postDelayed(this, if (over) 1_000 else 100)
         if (looking == 0L) { looking = now; looker.execute { val c = runCatching { protectedWindow() }.getOrDefault(true); ui.postDelayed({ looking = 0 }, 200); ui.post { covered = c } } }
         if (hiding > 0 || covered || looking > 0 && now - looking > 1_000 || Update.screen != null) { hide(); return }
-        small = over; val spoken = captions(s, now); eyes.look = s.state.look; put(word, s.state.word); put(line, if (spoken) "" else if (small) s.detail else s.line(now, Ears.heard)); line.maxLines = if (small) 1 else 4; line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
+        small = over; val spoken = captions(s, now); eyes.look = s.state.look; put(word, s.state.word); put(line, if (spoken) (if (s.state.talking) "" else s.copy(words = "").line(now)) else if (small) s.detail else s.line(now, Ears.heard)); line.maxLines = if (small) 1 else 4; line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
         stop.visibility = if (CarryService.busy && !s.state.finished || s.state.lingers) View.VISIBLE else View.GONE; put(stop, if (s.state.finished) "Close" else "Stop"); stop.isEnabled = s.state != State.STOPPING; stop.alpha = if (stop.isEnabled) 1f else 0.4f    // stays in its place
         val say = "Carry: ${s.state.word}. ${s.detail}"; if (box.contentDescription != say) box.contentDescription = say
         show()
@@ -64,7 +64,7 @@ class Panel(private val service: AccessibilityService) {
         val area = wm.currentWindowMetrics; val safe = area.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         val w = minOf(dp(328f), area.bounds.width() - safe.left - safe.right - dp(24f)); val p = dp(if (small) 8f else 12f)
         if (box.paddingLeft != p) box.setPadding(p, p, p, p)
-        val y = (safe.top + dp(8f) + prefs.getInt("panelY", 0)).coerceIn(safe.top, maxOf(safe.top, area.bounds.height() - safe.bottom - dp(96f)))
+        val y = (safe.top + dp(8f) + prefs.getInt("panelY", 0)).coerceIn(safe.top, maxOf(safe.top, if (caption.top > 0) caption.top - dp(8f) - maxOf(box.height, dp(96f)) else area.bounds.height() - safe.bottom - dp(96f)))     // never over the caption
         if (shown && at.width == w && at.y == y) return
         at.width = w; at.y = y; at.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; at.fitInsetsTypes = 0
         if (shown) wm.updateViewLayout(box, at) else runCatching { wm.addView(box, at); shown = true }.onFailure { Diary.add("PANEL refused: $it") }
@@ -73,10 +73,10 @@ class Panel(private val service: AccessibilityService) {
     private fun lowest(): Int { val m = wm.currentWindowMetrics; val safe = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); return maxOf(0, m.bounds.height() - safe.bottom - safe.top - dp(104f)) }
     /** Words go to the caption while they are being said, not to the panel as well. Returns whether the caption has them. */
     private fun captions(s: Status, now: Long): Boolean {
-        val talking = (s.state == State.LISTENING || s.state == State.READING || s.state == State.UNDERSTOOD) && prefs.getBoolean("captions", true)
+        val talking = s.state.talking && prefs.getBoolean("captions", true)
         if (talking) captionUntil = now + 650                                   // the last words stay this long; the command does not wait for it
         else if (now >= captionUntil || s.words.isEmpty() || s.state == State.STOPPING || s.state.finished) { caption.hide(); return false }
-        caption.show(s.words.ifEmpty { "Say a command" }); return talking
+        caption.show(s.words.ifEmpty { if (s.state != State.LISTENING) "Reading your words" else if (Ears.heard) "Hearing you" else "Say a command" }); return true
     }
     private fun hide() { caption.hide(); if (shown) { shown = false; runCatching { wm.removeViewImmediate(box) } } }
     /** Up and down only. A touch that does not move dismisses a finished state. */

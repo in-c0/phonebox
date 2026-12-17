@@ -64,7 +64,7 @@ class ExpressiveFaceView(context: Context): GLSurfaceView(context) {
                 GL.glBindVertexArray(0); GL.glBindBuffer(GL.GL_ARRAY_BUFFER,0)
                 res=GL.glGetUniformLocation(p,"uResolution"); origin=GL.glGetUniformLocation(p,"uOrigin"); scale=GL.glGetUniformLocation(p,"uScale")
                 left=GL.glGetUniformLocation(p,"uLeft[0]"); right=GL.glGetUniformLocation(p,"uRight[0]")
-            } catch(e:Exception){ Log.e("CarryEyes","Renderer initialization failed",e) }
+            } catch(e:Exception){ Log.e("CarryEyes","Renderer initialization failed",e); Diary.add("EYES failed: $e") }
         }
         override fun onSurfaceChanged(unused:GL10?,width:Int,height:Int){ w=width; h=height; GL.glViewport(0,0,w,h) }
         override fun onDrawFrame(unused:GL10?) {

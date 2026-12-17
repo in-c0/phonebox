@@ -179,8 +179,8 @@ class CarryService : Service() {
                 override fun lang(pcm: FloatArray) = Native.sttLang(h0, pcm, threads).decodeToString()
                 override fun text(pcm: FloatArray, lang: String) = Native.stt(h0, pcm, lang.toByteArray(), threads).decodeToString()
                 override fun drop(on: Boolean) = Native.sttDrop(on)
-            }, prefs.getString("speech", null) ?: "auto", ::caption) { Reflex.whole(it, apps) }
-            val h = Ears.listen({ stop }, s, { tell(State.LISTENING) }) ?: run { if (!stop) tell(State.FAILED, "I heard nothing"); return@begin }
+            }, prefs.getString("speech", null) ?: "auto", if (prefs.getBoolean("captions", true)) ::caption else null) { Reflex.whole(it, apps) }
+            val h = Ears.listen({ stop }, s, { tell(State.LISTENING) }) ?: run { s.cancel(); if (!stop) tell(State.FAILED, "I heard nothing"); return@begin }
             buzz(25); words = told.words; tell(State.READING, "Reading your words")
             val text = s.text(h.pcm, h.speechEndNs); val sttMs = (System.nanoTime() - h.speechEndNs) / 1_000_000
             Diary.add("HEARD “$text” $sttMs ms after the last word")
