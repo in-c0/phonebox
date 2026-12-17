@@ -14,8 +14,8 @@ android {
         applicationId = "com.inc0.carry"
         minSdk = 30            // accessibility screenshots and IME Enter
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.4.0"
+        versionCode = 9
+        versionName = "0.4.1"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake {
             arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g0", "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g0", "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
