@@ -35,6 +35,7 @@ The eyes: `design/CARRY-EYES.md`.
 - Speech is read while the owner talks (`Reader.kt`): the language is settled during the sentence, reading starts at each 0.2 s pause, and a whole open / home / back / scroll command ends listening without the full 0.6 s of silence.
 - The evaluated system prompt is kept on disk, so only the first start after a new prompt or model reads it again. `hosttest/slots` checks that replies are the same.
 - "Measure speed" times one screen on the GPU and one on the CPU, at most 90 s each, with 256 image tokens, and keeps the faster. The effect of 256 instead of 512 on success rate has not been measured.
+- What Carry is doing is always shown: on its face, and in a panel over other apps (design/CARRY-STATUS.md). Owner, 2026-12-17: "Can't see whether carry is listening, understood my words, running a job, stopping, idling, sleeping, failed, blocked, ...". The side button starts a command and never stops one.
 - "Open X" with a short X that fits no app is answered at once instead of asking the model. Owner, 2026-12-17: "Open camera -> no response, only showed 'thinking..'".
 - Stop also ends reading a screenshot (`hosttest/slots` cancels part way through). Owner, 2026-12-17: "Listening wont trigger, only shows 'Stopped'": the old step was still running, so every press stopped it again. "Stopped" now appears only when it has.
 - Reasoning is skipped with an empty think block, for speed. Its effect on success rate has not been measured.

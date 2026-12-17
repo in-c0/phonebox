@@ -35,4 +35,8 @@ Asleep, first failed check wins. Text 14sp medium, "Switch greyed out?" 12sp, ta
 | Model unloaded by battery saver | Wake up (stays until a minute without use) |
 | Other apps need the memory | Retry |
 
-Awake: tap talks, tap again stops. Hold opens settings. No overlay on other apps, because it would be in the model's screenshot. The face shifts by 0.012 S each minute against burn-in.
+Awake: tap talks; Stop has its own button. Hold opens settings. Over other apps a panel shows the same eyes, see CARRY-STATUS.md. The face shifts by 0.012 S each minute against burn-in.
+
+## Poses since 0.4.0 (2026-12-17), so that states differ without their word
+
+Parts of the normal eye. LISTENING 78 % wide, 100 to 130 % high with the microphone. TRANSCRIBING 50 % high. UNDERSTOOD 112 x 85 %, raised. WAITING right eye 40 % high. ACTING 72 %, looking down. CHECKING 60 x 95 %, closer together. DONE a thin raised smile. UNSURE 60 % high, right eye taller, looking left. REFUSED a level lid. FAILED 55 %, tired. STOPPING 30 x 95 %, the pause sign. STOPPED 24 % high. Where the table above differs, this counts.

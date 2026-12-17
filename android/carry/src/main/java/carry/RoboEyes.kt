@@ -15,7 +15,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-enum class Mood { DEFAULT, TIRED, HAPPY }
+enum class Mood { DEFAULT, TIRED, HAPPY, LEVEL, GLAD }
 
 /**
  * The library's motion: every 20 ms each value moves half of the way to its target. Lengths are fractions of the
@@ -35,8 +35,8 @@ class RoboEyes(private val random: Random = Random.Default) {
     var blinkMs: IntRange? = null            // time between blinks, null for none
     // now, and one frame ago (for drawing between frames)
     private class V(var now: Float) { var was = now; fun to(t: Float) { was = now; now = (now + t) / 2 }; fun jump(t: Float) { was = t; now = t }; fun at(f: Float) = was + (now - was) * f }
-    private val w = V(width); private val h = V(0f); private val g = V(gap); private val x = V(0f); private val y = V(0f); private val tired = V(0f); private val cheek = V(0f); private val odd = V(0f)
-    private val all = listOf(w, h, g, x, y, tired, cheek, odd)
+    private val w = V(width); private val h = V(0f); private val g = V(gap); private val x = V(0f); private val y = V(0f); private val tired = V(0f); private val level = V(0f); private val cheek = V(0f); private val odd = V(0f)
+    private val all = listOf(w, h, g, x, y, tired, level, cheek, odd)
     private var blinking = false; private var nextBlink = 0L
     private var confusedAt = -MACRO_MS; private var laughAt = -MACRO_MS
     val still get() = all.all { kotlin.math.abs(it.now - it.was) < 0.0005f }
@@ -54,10 +54,11 @@ class RoboEyes(private val random: Random = Random.Default) {
         w.to(width); g.to(gap)
         fun shake(since: Long, size: Float) = if (now - since in 0 until MACRO_MS) (if ((now - since) / SHAKE_MS % 2 == 0L) size else -size) * (1 - (now - since) / MACRO_MS.toFloat()) else 0f
         x.to(gazeX + shake(confusedAt, 0.12f * width)); y.to(gazeY + shake(laughAt, 0.10f * width))
-        tired.to(if (mood == Mood.TIRED) 0.5f else 0f); cheek.to(if (mood == Mood.HAPPY) CHEEK else 0f); odd.to(curious)
+        tired.to(if (mood == Mood.TIRED) 0.5f else 0f); level.to(if (mood == Mood.LEVEL) 0.5f else 0f); cheek.to(smile()); odd.to(curious)
     }
+    private fun smile() = when (mood) { Mood.HAPPY -> CHEEK; Mood.GLAD -> 0.6f; else -> 0f }
     /** For reduced motion: no movement between states. */
-    fun jump() { w.jump(width); h.jump(height); g.jump(gap); x.jump(gazeX); y.jump(gazeY); tired.jump(if (mood == Mood.TIRED) 0.5f else 0f); cheek.jump(if (mood == Mood.HAPPY) CHEEK else 0f); odd.jump(curious); blinking = false }
+    fun jump() { w.jump(width); h.jump(height); g.jump(gap); x.jump(gazeX); y.jump(gazeY); tired.jump(if (mood == Mood.TIRED) 0.5f else 0f); level.jump(if (mood == Mood.LEVEL) 0.5f else 0f); cheek.jump(smile()); odd.jump(curious); blinking = false }
 
     /** Outline of one eye as x, y pairs; [part] is how far between the last two frames we are. */
     fun outline(left: Boolean, part: Float = 1f): FloatArray {
@@ -65,8 +66,9 @@ class RoboEyes(private val random: Random = Random.Default) {
         val r = minOf(w, h) / 2; var p = ArrayList<Float>(140)
         for ((q, sx, sy) in listOf(Triple(0, 1, 1), Triple(1, -1, 1), Triple(2, -1, -1), Triple(3, 1, -1)))
             for (i in 0..16) { val a = (q + i / 16.0) * PI / 2; p.add(cx + sx * (w / 2 - r) + r * cos(a).toFloat()); p.add(cy + sy * (h / 2 - r) + r * sin(a).toFloat()) }
-        val top = cy - h / 2; val lid = tired.at(part) * h; val c = cheek.at(part) * h
-        // a tired lid slopes down to the outer corner; the cheek is a level line
+        val top = cy - h / 2; val lid = tired.at(part) * h; val flat = level.at(part) * 0.9f * h; val c = cheek.at(part) * h
+        // a tired lid slopes down to the outer corner, a level one does not; the cheek is a level line
+        if (flat > 0.001f) p = cut(p) { _, py -> py - (top + flat) }
         if (lid > 0.001f) { val outer = if (left) cx - w / 2 else cx + w / 2; val k = lid / w; p = cut(p) { px, py -> py - (top + lid - k * kotlin.math.abs(px - outer)) } }
         if (c > 0.001f) p = soften(cut(p) { _, py -> cy + h / 2 - c - py }, cy + h / 2 - c, minOf(0.1f * w, 0.4f * (h - c)))
         return p.toFloatArray()
