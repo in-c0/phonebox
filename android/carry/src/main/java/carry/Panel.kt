@@ -51,6 +51,7 @@ class Panel(private val service: AccessibilityService) {
         ui.postDelayed(this, if (over) 1_000 else 100)
         if (looking == 0L) { looking = now; looker.execute { val c = runCatching { protectedWindow() }.getOrDefault(true); ui.postDelayed({ looking = 0 }, 200); ui.post { covered = c } } }
         if (hiding > 0 || covered || looking > 0 && now - looking > 1_000 || Update.screen != null) { hide(); return }
+        eyes.visibility = if (carry.body.Presence.on?.showing == true) View.GONE else View.VISIBLE          // one Carry at a time: the one that moves
         small = over; eyes.look = s.state.look; put(word, s.state.word); put(line, if (small) s.detail else s.line(now, Ears.heard)); line.maxLines = if (small) 1 else 4; line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
         stop.visibility = if (CarryService.busy && !s.state.finished || s.state.lingers) View.VISIBLE else View.GONE; put(stop, if (s.state.finished) "Close" else "Stop"); stop.isEnabled = s.state != State.STOPPING; stop.alpha = if (stop.isEnabled) 1f else 0.4f    // stays in its place
         val say = "Carry: ${s.state.word}. ${s.detail}"; if (box.contentDescription != say) box.contentDescription = say

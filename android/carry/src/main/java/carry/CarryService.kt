@@ -203,6 +203,7 @@ class CarryService : Service() {
     private val idle = Runnable { if (!working) { work.execute { apply() }; Update.check(this) } }
 
     private fun execute(text: String, t0: Long, m: JSONObject) {
+        carry.body.Presence.on?.hear(text)?.let { tell(State.DONE, it); return }          // about Carry itself: changes it at once, no model
         val hands = Hands.on ?: run { tell(State.FAILED, "Turn on Carry in Settings › Accessibility"); return }
         m.put("cmd_chars", text.length)
         val act = Reflex.parse(text, apps); Diary.add("COMMAND ${act?.javaClass?.simpleName ?: "for the model"}, ${apps.size} apps known")
@@ -319,6 +320,10 @@ class CarryService : Service() {
 
     // ---- telling the owner
     private fun scanApps() { apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { App(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0) }.distinct() }
+    /** The character over other apps shows the same state as the panel. */
+    private fun showBody() { val w = when (now.state) { State.ASLEEP, State.WAKING, State.NOT_READY -> carry.body.Work.ASLEEP; State.STARTING, State.LISTENING -> carry.body.Work.LISTENING; State.READING -> carry.body.Work.READING
+        State.WAITING, State.THINKING, State.MEASURING -> carry.body.Work.THINKING; State.UNDERSTOOD, State.ACTING, State.CHECKING, State.STOPPING -> carry.body.Work.ACTING; State.DONE -> carry.body.Work.DONE; State.BLOCKED -> carry.body.Work.REFUSED
+        State.FAILED, State.UNSURE -> carry.body.Work.FAILED; State.READY, State.STOPPED -> if (asleep(this) != null) carry.body.Work.ASLEEP else carry.body.Work.NONE }; carry.body.Presence.on?.work(w) }
     private fun buzz(vararg ms: Long) { runCatching { val v = getSystemService(Vibrator::class.java)
         val e = when (ms.size) { 0 -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK); 1 -> VibrationEffect.createOneShot(ms[0], VibrationEffect.DEFAULT_AMPLITUDE); else -> VibrationEffect.createWaveform(longArrayOf(0) + ms, -1) }
         if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)) else v.vibrate(e) } }
@@ -327,7 +332,7 @@ class CarryService : Service() {
     private fun tell(state: State, detail: String = ""): Unit = synchronized(turn) {
         if (stop && working && state != State.STOPPING && state != State.STOPPED) return@synchronized          // Stop was pressed: nothing may look like it goes on
         val s = Status(state, detail, words, SystemClock.elapsedRealtime()); told = s; status = "${state.word}${if (detail.isEmpty()) "" else ": $detail"}"
-        Diary.add("SAID $status")
+        Diary.add("SAID $status"); showBody(); if (state.finished) ui.postDelayed({ showBody() }, state.staysMs + 50)
         when (state) { State.DONE, State.UNSURE -> buzz(35, 65, 35); State.FAILED -> buzz(180); State.BLOCKED -> buzz(100, 80, 100); else -> {} }
         val panel = Hands.on?.panel
         if (panel != null) panel.poke() else if (state.finished && Update.screen == null) ui.post { Toast.makeText(this, status, Toast.LENGTH_LONG).show() }   // no accessibility, no panel
@@ -349,6 +354,7 @@ class Shell : BroadcastReceiver() {
         "com.inc0.carry.RUN" -> CarryService.run(i.getStringExtra("text") ?: return)
         "com.inc0.carry.BENCH" -> CarryService.bench(i.getStringExtra("args").orEmpty())
         "com.inc0.carry.STOP" -> CarryService.stopCommand()
+        "com.inc0.carry.BODY" -> { i.getStringExtra("go")?.split(",")?.let { carry.body.Presence.on?.go(it[0].toFloat(), it[1].toFloat()) }; i.getStringExtra("say")?.let { Log.i("CarryBody", "answer ${carry.body.Presence.on?.hear(it)}") }; Log.i("CarryBody", carry.body.Presence.on?.dump() ?: "no body") }
         "com.inc0.carry.SAVER" -> { c.getSharedPreferences("carry", Context.MODE_PRIVATE).edit().putBoolean("saver", i.getBooleanExtra("on", false)).commit(); CarryService.replan() }
     } }
 }
