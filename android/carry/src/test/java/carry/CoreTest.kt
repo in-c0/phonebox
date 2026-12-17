@@ -1,0 +1,62 @@
+package carry
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class CoreTest {
+    private val apps = listOf(App("YouTube", "com.google.android.youtube"), App("YouTube Music", "com.google.android.apps.youtube.music"), App("Settings", "com.android.settings"),
+        App("Gallery", "com.sec.android.gallery3d"), App("KakaoTalk", "com.kakao.talk"), App("Chrome", "com.android.chrome"), App("설정 도우미", "x.y"))
+    private fun p(s: String) = Reflex.parse(s, apps)
+
+    @Test fun opensApps() {
+        for (s in listOf("Open YouTube.", "launch youtube", "유튜브 열어줘", "유튜브 켜 줘", "유튜브를 열어주세요")) assertEquals(s, Act.Open(apps[0]), p(s))
+        assertEquals(Act.Open(apps[2]), p("설정 열어줘")); assertEquals(Act.Open(apps[3]), p("open photos")); assertEquals(Act.Open(apps[4]), p("카톡 열어줘"))
+        assertNull("not installed", p("open Netflix"))
+    }
+    @Test fun navigates() {
+        assertEquals(Act.Global("home"), p("Go home.")); assertEquals(Act.Global("back"), p("뒤로 가줘")); assertEquals(Act.Scroll("down"), p("scroll down"))
+        assertEquals(Act.Scroll("down"), p("아래로 내려줘")); assertEquals(Act.Scroll("up"), p("위로")); assertEquals(Act.Stop, p("멈춰!")); assertEquals(Act.Stop, p("Stop."))
+    }
+    @Test fun tapsAndTypes() {
+        assertEquals(Act.Tap("search"), p("tap the search button")); assertEquals(Act.Tap("검색"), p("검색 눌러줘")); assertEquals(Act.Tap("검색"), p("검색 버튼을 눌러 줘"))
+        assertEquals(Act.Type("milk and eggs, bread"), p("type milk and eggs, bread")); assertEquals(Act.Type("우유"), p("우유라고 입력해줘"))
+    }
+    @Test fun leavesTheRestToTheModel() {
+        for (s in listOf("open YouTube and search for cats", "유튜브 열고 고양이 검색해줘", "what's the cheapest ramen on this menu?", "이 메뉴에서 제일 싼 라면 뭐야", "turn on Wi-Fi", "")) assertNull(s, p(s))
+    }
+    @Test fun neverPaysSendsOrDeletes() {
+        for (l in listOf("Pay now", "Buy", "Send", "Delete", "보내기", "결제하기", "삭제", "A\$4.99", "12,000원", "Place order")) assertNotNull(l, Guard.tap(l, "com.shop"))
+        for (l in listOf("Search", "Wi-Fi", "Display", "Payload docs", "Sender name", "다음", "Postcode", "")) assertNull(l, Guard.tap(l, "com.shop"))
+        assertNotNull(Guard.app("com.commbank.netbank")); assertNotNull(Guard.tap("Balance", "com.samsung.android.spay")); assertNull(Guard.app("com.android.settings"))
+        assertNotNull(Guard.enter("com.kakao.talk")); assertNull(Guard.enter("com.android.chrome")); assertNotNull(Guard.type(true, "com.android.chrome"))
+    }
+    @Test fun readsModelReplies() {
+        val a = Action.parse("<summary>Tap Wi-Fi.</summary>\n<tool_call>{\"action_type\":\"click\",\"coordinate\":[880,146]}</tool_call>")!!
+        assertEquals("click", a.kind); assertEquals(880, a.x); assertEquals("Tap Wi-Fi.", a.summary)
+        assertEquals("25", Action.parse("<tool_call>{\"action_type\":\"answer\",\"text\":\"25\"}</tool_call>")!!.text)
+        for (bad in listOf("", "<tool_call>{}</tool_call>", "<tool_call>{\"action_type\":\"click\"}</tool_call>", "<tool_call>{\"action_type\":\"click\",\"coordinate\":[2000,5]}</tool_call>",
+            "<tool_call>{\"action_type\":\"shell\",\"text\":\"rm\"}</tool_call>", "<tool_call>{\"action_type\":\"click\",\"coor")) assertNull(bad, Action.parse(bad))
+    }
+    private fun c(pct: Int = 80, charging: Boolean = false, save: Boolean = false, heat: Int = 0, low: Boolean = false, busy: Boolean = false, since: Long = 600_000, choice: Choice = Choice.AUTO) =
+        Policy.plan(Conditions(pct, charging, save, heat, low, busy, since, choice))
+    @Test fun staysLoadedWhenIdle() {
+        val idle = c(); assertEquals(Mode.IDLE, idle.mode); assertTrue(idle.keepModel && idle.keepSpeech)
+        assertEquals(Mode.ACTIVE, c(since = 5_000).mode); assertEquals(Mode.ACTIVE, c(busy = true).mode)
+    }
+    @Test fun givesMemoryBack() {
+        assertFalse(c(pct = 15).keepModel); assertTrue("charging", c(pct = 15, charging = true).keepModel); assertFalse(c(save = true).keepModel); assertFalse(c(choice = Choice.SAVER).keepModel)
+        assertFalse(c(low = true).keepModel); assertTrue("not mid-command", c(low = true, busy = true).keepModel); assertTrue("loads on demand in saver", c(pct = 15).mayThink)
+    }
+    @Test fun heatStopsThinking() {
+        assertTrue(c(heat = 2).threads < c().threads); assertFalse(c(heat = 3).mayThink); assertTrue(c(heat = 3).keepModel); assertFalse(c(heat = 4).keepModel); assertFalse(c(heat = 4, busy = true).mayThink)
+    }
+    @Test fun hearsThroughRepeats() {
+        for (s in listOf(" 뒤로 가줘. 뒤로 가줘. 뒤로 가줘. 뒤로", "뒤로 가줘.", "뒤로 가 주세요", "뒤로 가줄래?")) assertEquals(s, Act.Global("back"), p(Reflex.clean(s)))
+        assertEquals(Act.Scroll("down"), p(Reflex.clean("Scroll down. Scroll down. Scr"))); assertEquals(Act.Scroll("down"), p("아래로 내려주세요")); assertEquals(Act.Open(apps[0]), p("유튜브 열어주세요"))
+        assertEquals("Go back. Open YouTube.", Reflex.clean("[BLANK_AUDIO] Go back. Open YouTube.")); assertEquals("", Reflex.clean("[BLANK_AUDIO]"))
+    }
+    @Test fun wakeUpHoldsTheModelForAMinute() {
+        fun s(since: Long, woken: Boolean, low: Boolean = false) = Policy.plan(Conditions(15, false, false, 0, low, false, since, Choice.AUTO, woken)).keepModel
+        assertTrue(s(5_000, true)); assertFalse(s(61_000, true)); assertFalse(s(5_000, false)); assertFalse("memory wins", s(5_000, true, low = true))
+    }
+}

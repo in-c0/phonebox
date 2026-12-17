@@ -1,0 +1,41 @@
+# Carry Mobile: test build behaviour spec
+
+USH policy rev 6d19eb9305d9. Status: built, host-tested; **no device measurement yet**. The owner's message is the requirement; everything under "Choices" is the implementer's and has not been approved separately.
+
+## Requirement (owner, verbatim)
+> Carry Mobile의 로컬 AI 모델(Sico-GUI-4B)과 STT는 매 명령마다 재로딩하지 말고 메모리에 상주시켜 warm 상태를 유지해라. 추론은 필요할 때만 실행한다.
+> 원작처럼 llama.cpp의 2-slot KV/prompt cache를 구현하고, Accessibility API로 해결 가능한 명령은 모델 호출 없이 즉시 실행한다.
+> Galaxy Z Flip7(Exynos 2500)에서 CPU/GPU 가속을 우선 검증하고, Android 백그라운드 종료·메모리·발열·배터리 정책을 고려해 Active/Idle/Battery Saver 모드를 구현하라.
+> 목표: 최소 명령 지연시간, 반복 로딩 제거, 완전 로컬 실행. 실제 기기에서 cold/warm latency, RAM, 배터리 소모를 측정하고 검증하라.
+
+## Acceptance
+| # | Must hold | Evidence needed |
+|---|---|---|
+| 1 | Two commands in a row load the model once | one `LOAD` log line, second `RESULT` has `cold:false` |
+| 2 | The prompt slot changes speed, never the answer | `hosttest/slots` PASS; `BENCH` steps with `slot:true` report `cached_tokens` > 0 |
+| 3 | Open / home / back / scroll / tap by name / type never run the model | `RESULT` has `path:direct` |
+| 4 | CPU and Vulkan measured on the Flip7, faster one kept | `BENCH` results file |
+| 5 | Idle keeps the models and does no work; Saver unloads them | `MODE` log, PSS before and after, battery drain over a timed idle |
+| 6 | Nothing leaves the phone except the model download | code: `Models.kt` is the only network use; airplane-mode run |
+| 7 | Never pays, sends, deletes or types passwords | `CoreTest`, then attempts on the device |
+
+| 8 | Eyes are asleep whenever a readiness check fails, and say which one | `FaceTest` (all combinations), then on the device |
+| 9 | A short spoken command is understood once, in Korean or English | `hosttest/speech`, then on the device |
+| 10 | Holding the side button starts Carry once it is the phone's digital assistant | on the device |
+
+The eyes: `design/CARRY-EYES.md`.
+
+## Choices
+- Slot 0 holds the evaluated system prompt; slot 1 is a copy of it per step. Sico-GUI is a hybrid model whose recurrent state cannot be cut back, so prefix trimming is not possible.
+- Modes: Active (in use or used in the last 60 s), Idle (loaded, no work, no wake lock), Battery Saver (below 20%, phone power saving, or chosen: the model loads per command and is dropped after; real memory pressure also drops it). Severe heat keeps it loaded but refuses to think; critical heat drops everything.
+- The model loads on its own thread. Listening and direct commands never wait for it.
+- Speech: whisper base. On synthetic voices with light noise on a Mac, English commands were all usable (30 of 30). Korean was right for one voice on the hinted commands and unreliable for the other voices and for words outside the hint. whisper small was not better there. No human voice has been measured.
+- Reasoning is skipped with an empty think block, for speed. Its effect on success rate has not been measured.
+- Android can still kill the process. The service restarts and reloads, but Android may refuse the microphone until Carry is opened again.
+
+## Not in this build
+- Saying "stop" while a command runs. Volume down, the accessibility button or the notification stops it.
+- A designed settings screen; it is plain system widgets behind a long press on the face.
+
+## License
+`RoboEyes.kt` is a port of FluxGarage RoboEyes, GPL-3.0-or-later (text in `COPYING.RoboEyes`). An APK that contains it is distributed under GPL-3.0; the other files here stay under the repository's MIT license.

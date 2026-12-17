@@ -5,6 +5,7 @@ Direction: Acoustic Architecture, merged with Sound Mass for 2x1 (chosen 2026-12
 ## Components
 | component | build | review # | verdict | notes |
 |---|---|---|---|---|
+| Carry eyes (Android test app) | android/carry | 2 | PASS for the owner's test build | round 1 PIVOT (shadow, corners, breath, THINKING too close to ACTING, shakes, asymmetry), round 2 PASS; device motion unverified; awaiting owner review. Spec: design/CARRY-EYES.md |
 | Spectrum widget, "Boxes" shape | widgets/spectrum.js | 2 | PASS | round 1 PIVOT (peaks, outline, low-level flicker, 2x1 identity), round 2 PASS |
 
 ## Spec (settled in a ChatGPT temporary chat, 2026-12-05)
@@ -34,3 +35,5 @@ Direction: Acoustic Architecture, merged with Sound Mass for 2x1 (chosen 2026-12
 ## Session history
 - 2026-12-05 concept (2 rounds), implementation, motion review round 1 PIVOT → fixes → round 2 PASS.
   Strips: design/motion/spectrum-boxes/. Reviews: design/reviews/spectrum-boxes-*.md.
+- 2026-12-17 Carry eyes: concept fixed by the owner (RoboEyes + picture), states and copy settled in a ChatGPT temporary chat, two motion reviews.
+  Strips: design/motion/carry-eyes/. Reviews: design/reviews/carry-eyes-*.md.

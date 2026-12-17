@@ -56,8 +56,9 @@ tools/ui-tests/test-results/
 
 *.log
 *.txt
-# build inputs that end in .txt (both were lost once because of the rule above)
+# build inputs that end in .txt (these were lost once because of the rule above)
 !CMakeLists.txt
 !android/ambient/src/main/assets/wake-fillers.txt
+!android/carry/src/main/assets/sico-system.txt
 # test recordings from the phone (private audio)
 android/ambient-bench/journey/tapes/
