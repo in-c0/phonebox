@@ -12,13 +12,13 @@ import android.content.pm.PackageInstaller
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.SystemClock
-import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** One published build: a GitHub release tagged carry-v<versionCode> holding one APK. GitHub states the file's sha256. */
+/** One published build: a GitHub release tagged carry-v<versionCode> holding one APK and carry.json, which states its sha256. */
 data class Release(val code: Long, val name: String, val url: String, val sha: String)
 
 /**
@@ -26,7 +26,9 @@ data class Release(val code: Long, val name: String, val url: String, val sha: S
  * model is read into memory again. Android accepts an update only when it is signed with the same key as this one.
  */
 object Update {
-    private const val FEED = "https://api.github.com/repos/in-c0/phonebox/releases?per_page=30"
+    // Not api.github.com: that allows 60 requests an hour for a whole home network and then answers 403.
+    private const val LIST = "https://github.com/in-c0/phonebox/releases.atom"
+    private const val FILES = "https://github.com/in-c0/phonebox/releases/download"
     private const val EVERY_MS = 60 * 60_000L
     @Volatile var line = ""; private set
     @Volatile private var running = false
@@ -34,12 +36,12 @@ object Update {
     private var offered = 0L                             // one automatic install per build and process: a refused one must not ask again and again
     @Volatile var screen: Activity? = null               // the Carry screen in front, if any
 
-    fun newest(feed: String, have: Long): Release? { val all = JSONArray(feed); return (0 until all.length()).map { all.getJSONObject(it) }.filter { !it.optBoolean("draft") }.mapNotNull { r ->
-        val code = Regex("carry-v(\\d+)").matchEntire(r.optString("tag_name"))?.groupValues?.get(1)?.toLongOrNull() ?: return@mapNotNull null
-        val files = r.getJSONArray("assets"); val apk = (0 until files.length()).map { files.getJSONObject(it) }.singleOrNull { it.optString("name").endsWith(".apk") } ?: return@mapNotNull null
-        val sha = apk.optString("digest").removePrefix("sha256:"); val url = apk.optString("browser_download_url")
-        if (sha.length == 64 && url.startsWith("https://github.com/in-c0/phonebox/")) Release(code, r.optString("name"), url, sha) else null
-    }.filter { it.code > have }.maxByOrNull { it.code } }
+    /** The highest build number named in the list of releases, if it is above [have]. */
+    fun newest(atom: String, have: Long): Long? = Regex("<id>tag:github\\.com,2008:Repository/\\d+/carry-v(\\d+)</id>").findAll(atom).mapNotNull { it.groupValues[1].toLongOrNull() }.filter { it > have }.maxOrNull()
+    /** What release.sh wrote about build [code]. */
+    fun about(json: String, code: Long): Release { val o = JSONObject(json); val sha = o.getString("sha256"); val file = o.getString("file")
+        require(o.getLong("code") == code && Regex("[0-9a-f]{64}").matches(sha) && Regex("[A-Za-z0-9.-]+\\.apk").matches(file)) { "the release is not described correctly" }
+        return Release(code, o.getString("name"), "$FILES/carry-v$code/$file", sha) }
 
     fun on(c: Context) = c.getSharedPreferences("carry", Context.MODE_PRIVATE).getBoolean("updates", true)
     fun allowed(c: Context) = c.packageManager.canRequestPackageInstalls()
@@ -52,7 +54,7 @@ object Update {
         kotlin.concurrent.thread(name = "carry-update") {
             line = try {
                 val info = c.packageManager.getPackageInfo(c.packageName, 0)
-                val b = newest(open(FEED).inputStream.bufferedReader().use { it.readText() }, info.longVersionCode)
+                val b = newest(read(LIST), info.longVersionCode)?.let { about(read("$FILES/carry-v$it/carry.json"), it) }
                 val dir = File(c.cacheDir, "updates").apply { mkdirs() }
                 if (b == null) { dir.listFiles()?.forEach { it.delete() }; checkedAt = SystemClock.elapsedRealtime(); "Carry ${info.versionName} is the newest" }
                 else {
@@ -65,6 +67,7 @@ object Update {
             } catch (t: Throwable) { Diary.add("UPDATE failed: $t"); if (!now) checkedAt = SystemClock.elapsedRealtime(); "Update failed: ${t.message}" } finally { running = false }
         }
     }
+    private fun read(from: String) = open(from).inputStream.bufferedReader().use { it.readText() }
     private fun open(from: String): HttpURLConnection { var u = URL(from)
         repeat(6) { val h = u.openConnection() as HttpURLConnection; h.instanceFollowRedirects = false; h.connectTimeout = 15_000; h.readTimeout = 60_000
             when (val code = h.responseCode) { in 300..399 -> { u = URL(u, h.getHeaderField("Location")); check(u.protocol == "https") }; 200 -> return h; else -> error("GitHub answered $code") } }
