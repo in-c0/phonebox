@@ -1,0 +1,55 @@
+# Carry's body over other apps: spec
+
+Policy: USH rev 6d19eb9305d9. Brief: [CARRY-BODY-BRIEF.md](CARRY-BODY-BRIEF.md).
+Status: look and numbers PASS in a ChatGPT design review (2026-12-17, from a still picture, `motion/carry-body/on-apps-2.png`, row B).
+That is a reviewer's approval, not the owner's. Motion has not been reviewed from real frames. Nothing here has run on the owner's phone.
+
+## Fixed
+- The eyes are the ones the owner approved in PR #35: same shapes, same shader maths. Nothing is added to them: no body, limbs, shadow, glow or plate.
+- Fill `#FFF7E3`. Rim `#292620`, 1.25 dp open, 0.85 dp closed, so that they are visible on white. The rim is the one change to the approved look; the colour never adapts to the background.
+- At rest it draws no frames. No idle bobbing.
+- It rests only where it covers no text, and may be grabbed only where no button, scrolling area or unknown thing is under it. `Keepout` holds this; no changed nature can relax it.
+- The drawing window never takes a touch.
+
+## Motion
+| What | Rule |
+|---|---|
+| Going somewhere | notice, look, crouch, go, land, settle |
+| Losing its hold | tilt over 25° for 400 ms, or over 50° for 100 ms; once per tilt, again only after the tilt changes |
+| Leaning | spring 220/30, at most 22°, nothing within 3° |
+| Thrown / falling | at most 1500 / 1200 dp/s |
+| Dizzy | 3 reversals of a shake within 650 ms; then not again for 15 s |
+| Notification | a glance, never a trip; at most one per 15 s |
+| List scrolls under it | rides the row exactly; a jump over 160 dp means the row was reused, so it lets go |
+| "Remove animations" is on | no trips, no lean; changes place unseen |
+
+## What decides what
+| Level | Here | Language model |
+|---|---|---|
+| L0 rules nothing may change | `Keepout`, secret screens, `Nature.LIMITS`, Stop | no |
+| L1 reflexes | dialogs, touch, falls | no |
+| L2 footing | staying on a moving row | no |
+| L3 attention | glances, notifications | no |
+| L4 going somewhere | seats, trips | no |
+| L5 its nature | words of the owner become bounded numbers, tried in a rehearsal first | no |
+| L6 to L8 tasks, plans, learning between devices | `CarryService` for tasks; the rest is not built | yes, for tasks |
+
+A motion policy is one function, `Motion`. A learned one can replace `Animal`; it can choose pushes, not places or touches.
+
+## What Android lets it do
+Native: Android does it. Imitated: it only looks that way. All from code and documentation; none is checked on One UI yet.
+
+| | Kind | Note |
+|---|---|---|
+| Over every app, the launcher, through app changes | native | one accessibility overlay stays up |
+| Over system dialogs | not done | it hides from permission, install, password and unreadable windows |
+| Following a scrolling list | imitated | asks the row for its place up to 250 times a second; can be a frame or more behind |
+| Behind an icon or edge | imitated | would be drawn by clipping; `cut` exists, the behaviour is not built |
+| Really behind an app's content | not built | `attachAccessibilityOverlayToWindow` may allow it for some windows; only tried on an AOSP emulator by another session |
+| Moving with the app-opening animation | unsupported | Android does not give other apps that surface; it stays put and settles in the new app |
+| Lock screen, cover screen | native in theory | Samsung may refuse; to be measured |
+| Tilt, shake | native | from the gravity and linear acceleration sensors, which Android computes from accelerometer and gyroscope |
+| Walking, microphone as a sense | not built | |
+
+## Not built
+Peeking and hiding; hiding in video and games; a settings page with history, undo and off switch; settings that obey spoken changes; avoiding Carry's own status panel.
