@@ -44,17 +44,17 @@ def enable():
 
 print(adb("install", "-r", "-g", APK, t=300)); sh("svc power stayon true; input keyevent 82; wm dismiss-keyguard")
 tilt(0, 9.7); sh("input keyevent HOME"); time.sleep(3); sh("logcat -b all -c"); enable()
-s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT", 25); shot("01-home")
+s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT", 25); say("be yourself again"); shot("01-home")       # a phone may remember the last check
 check("appears on the home screen and settles", s.get("visible") == "true" and s.get("doing") == "SIT", s["_"])
 print(sh(f"run-as {PKG} sh -c 'grep -rh BODY no_backup | tail -5'"))
 wins = sh("dumpsys window windows | grep -A12 'Window #.* Carry}'"); check("its drawing window never takes touches", "NOT_TOUCHABLE" in wins, wins)
 
-for i, (name, start) in enumerate([("settings", "am start -a android.settings.SETTINGS"), ("clock", "am start -a android.intent.action.SHOW_ALARMS"), ("contacts", "am start -a android.intent.action.VIEW -t vnd.android.cursor.dir/contact")]):
+for i, (name, start) in enumerate([("settings", "am start -a android.settings.SETTINGS"), ("clock", "am start -a android.intent.action.SHOW_ALARMS"), ("files", "am start -a android.intent.action.GET_CONTENT -t image/png")]):
     sh("input keyevent HOME"); time.sleep(1.5)
     record(f"open-{name}", 7, lambda: sh(start)); s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT"); shot(f"02-{name}")
     check(f"is still there in {name}", s.get("visible") == "true", top() + " | " + s["_"])
 
-sh("am force-stop com.android.settings; am start -a android.settings.SETTINGS"); time.sleep(3); s = wait(lambda s: s.get("doing") == "SIT"); a = at(s)
+sh("am force-stop com.android.settings; am start -a android.settings.SETTINGS"); time.sleep(3); s = wait(lambda s: s.get("doing") == "SIT" and s.get("on", "0") != "0"); a = at(s)
 check("sits on something in Settings", s.get("on", "0") != "0", s["_"])
 def scroll():
     for _ in range(3): sh("input swipe 540 1700 540 1350 700"); time.sleep(.5)
@@ -98,7 +98,8 @@ print(sh("am start -a android.intent.action.MANAGE_PERMISSIONS")); time.sleep(4)
 if "permissioncontroller" in t.lower(): check("hides from permission screens", s.get("visible") == "false", t + s["_"])
 else: check("hides from permission screens", False, "none appeared: " + t)
 
-sh("input keyevent HOME"); time.sleep(2); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); s = wait(lambda s: s.get("doing") == "SIT", 15); shot("05-landscape"); check("stays when the screen turns", s.get("visible") == "true", s["_"]); sh("settings put system user_rotation 0"); time.sleep(2)
+sh("am start -a android.settings.SETTINGS"); time.sleep(2); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(2); s = wait(lambda s: s.get("doing") == "SIT", 15); shot("05-landscape")
+k = int(re.search(r"(\d+)$", sh("wm density")).group(1)) / 160; w, h = sorted(map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])); check("stays on the screen when it turns", s.get("visible") == "true" and at(s)[1] < w / k and 1 == int(re.search(r"mCurrentRotation=ROTATION_(\d+)", sh("dumpsys window displays")).group(1)) // 90, s["_"]); sh("settings put system user_rotation 0"); time.sleep(2)
 s = wait(lambda s: s.get("ticking") == "false", 15); check("stops drawing at rest", s.get("ticking") == "false", s["_"])
 sh("svc power stayon false; input keyevent SLEEP"); time.sleep(3); s = state(); check("draws nothing with the screen off", s.get("ticking") == "false", s["_"]); sh("input keyevent WAKEUP")
 check("no crash", crashes == 0, f"{crashes} crashes")

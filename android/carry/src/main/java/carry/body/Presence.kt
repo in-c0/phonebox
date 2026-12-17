@@ -48,6 +48,9 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** [mind], with its clock set: no frames ran while it rested, and whatever happens now happens now. */
     private val now: Mind get() { if (sleptAt != 0L) { val t = System.nanoTime(); mind.idleFor((t - sleptAt) / 1e9f); sleptAt = t }; return mind }
 
+    /** Its eyes are on screen now. The status panel can leave its own out. */
+    val showing get() = stage != null && awake && hiding == 0 && mind.visible
+
     // ---- windows
     private fun lit(): Display? { val all = s.getSystemService(DisplayManager::class.java).displays; return all.firstOrNull { it.displayId == Display.DEFAULT_DISPLAY && it.state == Display.STATE_ON } ?: all.firstOrNull { it.state == Display.STATE_ON && it.flags and Display.FLAG_PRIVATE == 0 } }
     private fun open() {
@@ -118,20 +121,21 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         e.translationX = at.x * d - w / 2f; e.translationY = at.y * d - h / 2f; e.pivotX = w / 2f; e.pivotY = h / 2f + mind.size.y * d / 2; e.rotation = p.lean; e.show(p) }
 
     // ---- being grabbed
-    private fun touchable() { if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand(); return }
+    private var touched = false             // a finger is on it: its window must stay, or Android ends the touch
+    private fun touchable() { if (touched) return; if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand(); return }
         if (mind.doing == Doing.HELD) return; val w = wm ?: return; val b = mind.box
         val x = (b.l * d).toInt(); val y = (b.t * d).toInt(); val cur = handAt; if (hand != null && cur != null && cur.x == x && cur.y == y) return; noHand()
         val v = View(screen ?: return).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; setOnTouchListener(Grab()) }
         val at = params((b.w * d).toInt(), (b.h * d).toInt(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).apply { this.x = x; this.y = y; title = "Carry hand" }
         runCatching { w.addView(v, at); hand = v; handAt = at } }
-    private fun noHand() { hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null }
+    private fun noHand() { hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null; touched = false }
     private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false
         override fun onTouch(view: View, e: MotionEvent): Boolean {
             val at = P(e.rawX / d, e.rawY / d); val m = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v = VelocityTracker.obtain(); from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
+                MotionEvent.ACTION_DOWN -> { v = VelocityTracker.obtain(); touched = true; from = at; off = mind.flesh.at - at; moved = false; now.attend(at, .6f) }
                 MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; ui.post { noHand() } }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; touched = false; ui.post { noHand() } }
             }
             v?.addMovement(m); m.recycle(); stir(); return true } }
 
