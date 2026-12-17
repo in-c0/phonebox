@@ -28,14 +28,22 @@ class Caption(private val service: AccessibilityService) {
     /** Top edge on the screen; 0 while hidden. */
     val top get() = if (shown) at.y else 0
 
-    /** Returns whether it is on screen: Android may refuse the window. */
-    fun show(text: String): Boolean {
+    /** Settles its size and place, shown or not, and returns the top edge it has or will have. */
+    fun line(): Int = place().third
+
+    private fun place(): Triple<Int, Int, Int> {
         val area = wm.currentWindowMetrics; val safe = area.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         val low = area.bounds.height() < LOW * d; val side = dp(if (low) 16f else 24f)
         val fit = Triple(low, d, service.resources.configuration.fontScale); if (fit != fitted) { fitted = fit; view.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (low) 18f else 20f); view.setLineHeight(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, if (low) 24f else 26f, service.resources.displayMetrics).toInt()); view.setPadding(dp(16f), dp(if (low) 10f else 12f), dp(16f), dp(if (low) 10f else 12f)) }
-        if (view.text.toString() != text) view.text = text
         val w = minOf(area.bounds.width() - safe.left - safe.right - 2 * side, dp(560f)); val h = 2 * view.lineHeight + view.paddingTop + view.paddingBottom
         val y = area.bounds.height() - maxOf(safe.bottom + dp(8f), dp(if (low) 16f else 40f)) - h
+        return Triple(w, h, y)
+    }
+
+    /** Returns whether it is on screen: Android may refuse the window. */
+    fun show(text: String): Boolean {
+        val (w, h, y) = place()
+        if (view.text.toString() != text) view.text = text
         if (shown && at.width == w && at.height == h && at.y == y) return true
         at.width = w; at.height = h; at.y = y
         if (shown) wm.updateViewLayout(view, at) else runCatching { wm.addView(view, at); shown = true }.onFailure { if (!refused) { refused = true; Diary.add("CAPTION refused: $it") } }

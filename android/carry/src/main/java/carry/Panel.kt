@@ -66,7 +66,7 @@ class Panel(private val service: AccessibilityService) {
         val w = minOf(dp(328f), area.bounds.width() - safe.left - safe.right - dp(24f)); val p = dp(if (small) 8f else 12f)
         if (box.paddingLeft != p) box.setPadding(p, p, p, p)
         if (tall != area.bounds.height()) { settle(); tall = area.bounds.height() }
-        if (caption.top > 0) under = caption.top
+        if (caption.top > 0) under = caption.top else if (CarryService.last.state == State.STARTING && prefs.getBoolean("captions", true)) under = caption.line()     // already makes room, so Stop does not move when the caption comes
         val end = area.bounds.height() - safe.bottom; val high = if (under == 0) 0 else { box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), 0); box.measuredHeight }
         val place = (safe.top + dp(8f) + prefs.getInt("panelY", 0)).coerceIn(safe.top, maxOf(safe.top, if (under > 0) minOf(under - dp(8f) - high, end - dp(96f)) else end - dp(96f)))     // never over the caption
         val y = if (under > 0) minOf(place, highest).also { highest = it } else place      // never down by itself: a tap on Stop would land in the app below
@@ -90,7 +90,7 @@ class Panel(private val service: AccessibilityService) {
     private fun drag() { var y0 = 0f; var from = 0; var moved = false
         box.setOnTouchListener { v, e -> when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { y0 = e.rawY; from = (at.y - topEdge()).coerceIn(0, lowest()); moved = false }
-            MotionEvent.ACTION_MOVE -> { if (abs(e.rawY - y0) > ViewConfiguration.get(service).scaledTouchSlop) moved = true; if (moved) { highest = Int.MAX_VALUE; prefs.edit().putInt("panelY", (from + (e.rawY - y0).toInt()).coerceIn(0, lowest())).apply(); if (shown) show() } }
+            MotionEvent.ACTION_MOVE -> { if (abs(e.rawY - y0) > ViewConfiguration.get(service).scaledTouchSlop) moved = true; if (moved) { highest = Int.MAX_VALUE; if (caption.top == 0) under = 0; prefs.edit().putInt("panelY", (from + (e.rawY - y0).toInt()).coerceIn(0, lowest())).apply(); if (shown) show() } }
             MotionEvent.ACTION_UP -> if (!moved) v.performClick() }; true }
         box.setOnClickListener { val s = CarryService.last; if (s.state.finished) { seen = s.since; hide() } } }
 
