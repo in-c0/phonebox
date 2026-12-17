@@ -3,6 +3,7 @@ package carry
 import android.Manifest
 import android.app.*
 import android.content.*
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.*
@@ -39,8 +40,8 @@ class CarryService : Service() {
         fun wake() { self?.let { s -> s.woken = true; s.lastCommand = SystemClock.elapsedRealtime(); s.loadError = null; replan() } }
         fun retry() { self?.let { it.loadError = null; replan() } }
         fun start(c: Context) = c.startForegroundService(Intent(c, CarryService::class.java))
-        fun toggle(c: Context) { val s = self; if (s == null) { Toast.makeText(c, "Open Carry once to start it", Toast.LENGTH_LONG).show(); return }; if (s.working) stopCommand() else s.hear() }
-        fun stopCommand() { self?.let { it.stop = true; it.cancelBrain(); it.say("Stopped", Look.STOPPED) } }
+        fun toggle(c: Context) { val s = self; if (s == null) { Toast.makeText(c, "Open Carry once to start it", Toast.LENGTH_LONG).show(); return }; if (!s.working) s.hear() else if (s.feeling != Look.TRANSCRIBING) stopCommand() }   // a press just after talking was meant as "did you hear me?", never as stop
+        fun stopCommand() { self?.let { it.stop = true; it.cancelBrain(); it.say("Stopping") } }
         fun run(text: String) { self?.command(text, System.nanoTime(), null) }
         fun bench(args: String) { self?.bench(args) }
         fun replan() { self?.let { s -> s.work.execute { s.apply() } } }
@@ -187,7 +188,7 @@ class CarryService : Service() {
         work.execute {
             lock.acquire(5 * 60_000L)
             try { body() } catch (t: Throwable) { Log.e(TAG, "command failed", t); say("Something went wrong: ${t.message}", Look.FAILED) }
-            finally { lastCommand = SystemClock.elapsedRealtime(); working = false; lock.release(); apply(); ui.removeCallbacks(idle); ui.postDelayed(idle, Policy.ACTIVE_MS + 500) }
+            finally { if (stop) say("Stopped", Look.STOPPED); lastCommand = SystemClock.elapsedRealtime(); working = false; lock.release(); apply(); ui.removeCallbacks(idle); ui.postDelayed(idle, Policy.ACTIVE_MS + 500) }
         }
     }
     private val idle = Runnable { if (!working) { work.execute { apply() }; Update.check(this) } }
@@ -195,7 +196,7 @@ class CarryService : Service() {
     private fun execute(text: String, t0: Long, m: JSONObject) {
         val hands = Hands.on ?: run { say("Turn on Carry in Settings › Accessibility", Look.FAILED); return }
         m.put("cmd_chars", text.length)
-        val act = Reflex.parse(text, apps)
+        val act = Reflex.parse(text, apps); Diary.add("COMMAND ${act?.javaClass?.simpleName ?: "for the model"}, ${apps.size} apps known")
         var why: String? = null
         if (act != null) {
             if (stop) return
@@ -203,6 +204,7 @@ class CarryService : Service() {
             why = when (act) {
                 is Act.Stop -> null
                 is Act.Open -> hands.open(act.app)
+                is Act.NoApp -> hands.tapNamed(act.name).let { if (it == NOT_FOUND || it == AMBIGUOUS) "no app called “${act.name}”" else it }
                 is Act.Global -> hands.global(act.what)
                 is Act.Scroll -> Guard.app(hands.pkg) ?: hands.scroll(act.dir)
                 is Act.Type -> hands.type(act.text)
@@ -305,7 +307,7 @@ class CarryService : Service() {
     private fun ms(t0: Long) = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000
 
     // ---- telling the owner
-    private fun scanApps() { apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { App(it.loadLabel(packageManager).toString(), it.activityInfo.packageName) }.distinct() }
+    private fun scanApps() { apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { App(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0) }.distinct() }
     private fun buzz() = runCatching { getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) }
     private fun feel(l: Look) { feltAt = SystemClock.elapsedRealtime(); feeling = l }
     private fun verdict(why: String?) = if (why == null) Look.DONE else if (Guard.isRefusal(why)) Look.REFUSED else Look.FAILED

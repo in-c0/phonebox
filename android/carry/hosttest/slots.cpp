@@ -37,14 +37,17 @@ int main(int c, char ** a) {
         const bool same = out == fresh[i]; bad += !same;
         printf("cached %d %s %s\n", i, same ? "SAME" : "DIFFERENT", s.json().c_str()); if (!same) printf("   %s\n", out.c_str());
     }
-    for (int ms : {5, 60, 150, 300, 450}) {
+    for (int ms : {5, 60, 150, 300, 450, 1000, 2000, 3000}) {
         std::string out, why;
         std::thread t([&] { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); e->cancel(); });
+        const auto t0 = std::chrono::steady_clock::now();
         const bool done = e->step(tasks[1], rgb, w, h, pre, "</tool_call>", 200, true, out, s, why); t.join();
+        const long took = (long) std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+        if (!done && took > ms + 700) { bad++; printf("STOPPED TOO LATE: %ld ms after the cancel\n", took - ms); }
         err.clear();
         if (!e->step(tasks[0], rgb, w, h, pre, "</tool_call>", 200, true, out, s, err)) { printf("FAIL after cancel: %s\n", err.c_str()); return 1; }
         const bool same = out == fresh[0]; bad += !same;
-        printf("cancel at %d ms (%s), next step %s cached_tokens %d\n", ms, done ? "had finished" : why.c_str(), same ? "SAME" : "DIFFERENT", s.cached_tokens);
+        printf("cancel at %d ms (%s, returned at %ld), next step %s cached_tokens %d\n", ms, done ? "had finished" : why.c_str(), took, same ? "SAME" : "DIFFERENT", s.cached_tokens);
     }
     delete e; printf(bad ? "RESULT FAIL %d\n" : "RESULT PASS\n", bad); return bad != 0;
 }

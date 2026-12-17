@@ -11,7 +11,10 @@ class CoreTest {
     @Test fun opensApps() {
         for (s in listOf("Open YouTube.", "launch youtube", "유튜브 열어줘", "유튜브 켜 줘", "유튜브를 열어주세요")) assertEquals(s, Act.Open(apps[0]), p(s))
         assertEquals(Act.Open(apps[2]), p("설정 열어줘")); assertEquals(Act.Open(apps[3]), p("open photos")); assertEquals(Act.Open(apps[4]), p("카톡 열어줘"))
-        assertNull("not installed", p("open Netflix"))
+        assertEquals("not installed: said at once", Act.NoApp("netflix"), p("open Netflix")); assertEquals(Act.NoApp("넷플릭스"), p("넷플릭스 열어줘"))
+        val cams = apps + App("Camera", "com.other.cam") + App("Camera", "com.sec.android.app.camera", true) + App("Camera Assistant", "com.samsung.cameraassistant", true)
+        for (s in listOf("Open camera.", "Open the camera", "open camara", "카메라 열어줘", "카메라 켜줘")) assertEquals(s, "com.sec.android.app.camera", (Reflex.parse(s, cams) as? Act.Open)?.app?.pkg)
+        assertEquals("only a longer name", "com.samsung.cameraassistant", (Reflex.parse("open camera", apps + cams.last()) as? Act.Open)?.app?.pkg)
     }
     @Test fun navigates() {
         assertEquals(Act.Global("home"), p("Go home.")); assertEquals(Act.Global("back"), p("뒤로 가줘")); assertEquals(Act.Scroll("down"), p("scroll down"))

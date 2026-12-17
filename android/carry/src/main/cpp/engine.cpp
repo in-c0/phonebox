@@ -67,6 +67,9 @@ Engine * Engine::load(const LoadOpts & o, std::string & err) {
         vp.print_timings = false;
         vp.warmup = true;
         vp.image_max_tokens = o.image_tokens;
+        // Reading a screenshot takes minutes on a slow CPU and has no abort of its own. Look at cancel_ every few operations.
+        vp.cb_eval = [](ggml_tensor *, bool ask, void * p) { auto * x = static_cast<Engine *>(p); return ask ? x->cancel_.load() || ++x->nodes_ % (x->o_.gpu ? 64 : 4) == 0 : !x->cancel_.load(); };
+        vp.cb_eval_user_data = e;
         e->vision_ = mtmd_init_from_file(o.mmproj.c_str(), e->model_, vp);
         if (!e->vision_) { err = "vision encoder did not load"; delete e; return nullptr; }
     }
@@ -176,6 +179,7 @@ bool Engine::step(const std::string & user, const uint8_t * rgb, int w, int h, c
                 const double te = now_ms();
                 ok = !cancel_ && mtmd_encode_chunk(vision_, c) == 0;
                 st.encode_ms += now_ms() - te;
+                ok = ok && !cancel_;             // a picture read half way looks like a success
                 if (ok) ok = mtmd_helper_decode_image_chunk(vision_, ctx_, c, mtmd_get_output_embd(vision_), pos, WORK, 512, &next, nullptr, nullptr) == 0;
                 st.image_tokens += ct;
             } else ok = mtmd_helper_eval_chunk_single(vision_, ctx_, c, pos, WORK, 512, false, &next) == 0;
