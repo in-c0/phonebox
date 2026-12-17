@@ -22,7 +22,7 @@ object Words {
         Rule(re("(ignore|don'?t react to|stop reacting to)( the| my| when)?( phone'?s?)? ?(tilt\\w*|shak\\w*|motion|movements?)( of (the|my) phone)?|no gravity|((폰|휴대폰|핸드폰)(을|를|이)? )?(흔들|기울)\\S* (반응하지 ?(마|말아)|무시해)( ?줘)?|중력(을|를)? ?(없애|꺼|끄)( ?줘)?"), "Not minding how the phone moves") { mapOf("gravity" to 0f, "inertia" to 0f) },
         Rule(re("((be|act|move) )?${BIT}(less|not so) (energetic|active|hyper|busy|lively|distracting|much)|((you'?re|you are) )?(being )?too (energetic|active|hyper|busy|lively|distracting)|(stop being|don'?t be) (so|too) (energetic|active|hyper|busy|lively|distracting)|(you'?re |you are |stop )distracting me|calm down|settle down|move less|너무 많이 움직이지 ?(마|말아)( ?줘)?|((be|act) )${BIT}(calm|calmer)|calmer|((좀|더|조금) )*(얌전히|얌전하게|차분히|차분하게|가만히)( 좀)?$KO|((좀|조금) )?덜 (움직여|활발하게|산만하게|까불어|까불게)$KO|너무 (활발해|산만해|정신없어|많이 움직여)"), "Calmer") { it.scaled("energy" to .4f, "curiosity" to .6f, "speed" to .8f) },
         Rule(re("stop moving( around)?|(stay|be|hold|keep) still|don'?t move( around)?|움직이지 ?(마|말아)( ?줘)?"), "Staying where I am") { mapOf("energy" to 0f) },
-        Rule(re("((be|act|move) )?${BIT}more (energetic|active|lively|playful)|(be )?${BIT}livelier|play more|move more|((좀|조금) )?더 (활발하게|신나게|까불어|까불게|많이 움직여)$KO"), "Livelier") { it.scaled("energy" to 1.8f, "curiosity" to 1.5f) },
+        Rule(re("((be|act|move) )?${BIT}more (energetic|active|lively|playful)|(be )?${BIT}livelier|play more|move more|((좀|조금) )?더 (활발하게|신나게|까불어|까불게|많이 움직여)$KO"), "Livelier") { it.scaled("curiosity" to 1.5f) + ("energy" to (it["energy"] * 1.8f).coerceIn(.6f, Nature.LIMITS.getValue("energy").hi)) },
         Rule(re("((you'?re|you are) )?(moving |flying )?too fast|((move|fly|go|be) )?${BIT}(more slowly|slower)|slow down|((좀|더|조금) )*(천천히|느리게)$KO|너무 빨라"), "Slower") { it.scaled("speed" to .6f, "push" to .6f) },
         Rule(re("((you'?re|you are) )?(moving |flying )?too slow|((move|fly|go|be) )?${BIT}(more quickly|faster)|speed up|((좀|조금) )?더 (빨리|빠르게)$KO|(빨리|빠르게) (움직여|다녀|날아)( ?(줘|봐))?|너무 느려"), "Faster") { it.scaled("speed" to 1.4f, "push" to 1.5f) },
         Rule(re("((you'?re|you are|your eyes are) )too big|make yourself ${BIT}smaller|((be|get) )?${BIT}smaller|((몸|눈|너)(을|를|은|는)? )((좀|더|조금) )*작게$KO|((좀|더|조금) )*작아져( ?(줘|봐))?|(너|넌|눈이) ?너무 (커|크다)"), "Smaller") { it.scaled("size" to .8f) },
@@ -37,9 +37,9 @@ object Words {
     /** Also said about a video, a song or small text. About Carry only right after Carry changed. */
     private val BARE = re("${BIT}(faster|slower|bigger|larger|smaller)|speed up|slow down|too fast|too slow|((좀|더|조금) )*(천천히|느리게|빨리|빠르게)( ?해)?( ?(줘|봐|주세요))?")
     enum class Place { AWAY, ASIDE, BACK }
-    private val AWAY = re("go away|hide( yourself)?|disappear|leave me alone|저리 ?가( ?줘)?|숨어( ?(있어|줘))?|사라져( ?줘)?")
-    private val ASIDE = re("(get|move|go) (out of the way|aside)|move over|(you'?re|you are) in the way|(좀 )?비켜( ?(줘|봐|주세요))?")
-    private val BACK = re("come (back|here|out)|show yourself|돌아와( ?줘)?|나와( ?(줘|봐))?|이리 ?와( ?(줘|봐))?")
+    private val AWAY = re("go away( now| for now)?|hide( yourself)?( now| for now)?|disappear|leave me alone|(turn|switch) yourself off|저리(로)? ?가( ?(있어|줘|줄래))?|숨어( ?(있어|줘|줄래))?|사라져( ?(줘|줄래))?|꺼져|없어져( ?줘)?")
+    private val ASIDE = re("(get|move|go) (out of the way|aside)|move over|(you'?re|you are) in the way|(좀 )?비켜( ?(줘|봐|주세요|줄래))?|(좀 )?옆으로 (가|비켜)( ?(줘|봐|줄래))?")
+    private val BACK = re("come (back|here|out)|show yourself|돌아와( ?줘)?|(다시 )?나와( ?(줘|봐))?|이리 ?와( ?(줘|봐))?")
     private fun plain(text: String): String { var t = text.trim().replace('’', '\'').trimEnd('.', '!', '?', ' ').replace(Regex("\\s+"), " "); repeat(3) { t = t.replace(NAME, "") }; return t }
     /** Where the owner wants Carry to be, when that is the whole sentence. */
     fun place(text: String): Place? = plain(text).let { if (AWAY.matches(it)) Place.AWAY else if (ASIDE.matches(it)) Place.ASIDE else if (BACK.matches(it)) Place.BACK else null }

@@ -118,6 +118,9 @@ object Rehearsal {
             if ((b.at - goal).len > 2f) return "it would never arrive"
             b.throwAt(P(1500f, -900f)); t = 0f
             while (t < 3f) { b.step(dt, Aim.Fall, Feel(shake = P(30f * sin(t * 40f), 20f)), n, room, 700f); t += dt; if (!b.at.ok || !b.body.vel.ok) return "it would lose control" }
+            // in a hand that jerks it about, then let go on a phone held sideways and shaken
+            t = 0f; while (t < 2f) { b.step(dt, Aim.Held(P(200f + 150f * sin(t * 25f), 400f)), Feel(), n, room, null); t += dt; if (!b.at.ok) return "it would lose control" }
+            t = 0f; while (t < 2f) { b.step(dt, Aim.Fall, Feel(P(9f, 0f), P(-25f * sin(t * 30f), 10f), P(9f, 3f)), n, room, 700f); t += dt; if (!b.at.ok || !b.body.vel.ok) return "it would lose control" }
             t = 0f; while (t < 6f) { b.step(dt, Aim.Rest(), Feel(), n, room, null); t += dt }
             if (!b.still) return "it would never come to rest"
         }

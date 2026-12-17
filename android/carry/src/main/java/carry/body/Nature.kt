@@ -62,8 +62,9 @@ class Natures(private val load: () -> String?, private val save: (String) -> Uni
     /** Puts back the version before the one in use. A new entry, so going back can be undone too. */
     @Synchronized fun revert(): Verdict { val p = past.lastOrNull { it.id == now.parent } ?: return Verdict.Refused("this is how I was born"); return to(p) }
     @Synchronized fun to(v: Version): Verdict {
-        if (past.none { it.id == v.id }) return Verdict.Refused("I do not know that version")
-        return Verdict.Accepted(keep(v.copy(at = clock())))
+        val known = past.lastOrNull { it.id == v.id } ?: return Verdict.Refused("I do not know that version")       // what was kept, not what the caller says it was
+        if (known.nature != Nature.DEFAULT) Rehearsal.fails(known.nature)?.let { return Verdict.Refused(it) }                // accepted by an older version of these rules, perhaps
+        return Verdict.Accepted(keep(known.copy(at = clock())))
     }
     private fun keep(v: Version): Version { past += v; while (past.size > KEPT) past.removeAt(1); now = v; save(write()); return v }
 
@@ -85,7 +86,7 @@ class Natures(private val load: () -> String?, private val save: (String) -> Uni
             val c = f[4].split(',').filter { it.isNotEmpty() }.associate { p -> p.substringBefore('=') to (p.substringAfter('=').toFloatOrNull() ?: return@mapNotNull null) }
             if (c.any { (k, x) -> Nature.LIMITS[k]?.let { x in it.lo..it.hi } != true }) return@mapNotNull null      // a damaged or older file never gets past the limits
             Version(f[0], f[1].takeIf { it != "-" }, f[2].toLongOrNull() ?: 0, f[3], Nature.DEFAULT.with(c)) }
-        if (all.isNotEmpty()) { past.clear(); past += all; now = all.last() }
+        if (all.isNotEmpty()) { past.clear(); past += all; now = all.lastOrNull { it.nature == Nature.DEFAULT || Rehearsal.fails(it.nature) == null } ?: now }
     }
     companion object { private const val KEPT = 60
         private fun idOf(parent: String?, n: Nature) = MessageDigest.getInstance("SHA-256").digest((parent.orEmpty() + n.changes()).toByteArray()).take(6).joinToString("") { "%02x".format(it) } }
