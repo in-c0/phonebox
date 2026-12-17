@@ -1,7 +1,7 @@
 name: carry body
 
 # Runs Carry's body in an Android emulator: the overlay, other apps under it, sensors, spoken changes, restart.
-# The native model code is not compiled here (build.yml does that); the body never calls it.
+# The native model code is not compiled here (build.yml does that); a stand-in without a model takes its place.
 # An emulator is not a phone: this proves behaviour, not the speed, power use or look on real hardware.
 on:
   pull_request:
@@ -30,7 +30,10 @@ jobs:
           cache: gradle
       - name: Test and package without native code
         working-directory: android
-        run: ./gradlew -I carry/check/no-native.init.gradle :carry:testDebugUnitTest :carry:packageDebug --no-daemon --console=plain
+        run: |
+          CC="$(ls -d "$ANDROID_HOME"/ndk/*/ | sort -V | tail -1)toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          mkdir -p carry/build/no-model/arm64-v8a && "$CC" -shared -fPIC -o carry/build/no-model/arm64-v8a/libcarry.so carry/check/no-model.c
+          ./gradlew -I carry/check/no-native.init.gradle :carry:testDebugUnitTest :carry:packageDebug --no-daemon --console=plain
       - name: Emulator
         run: |
           export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"   # avdmanager and the emulator disagree about the default
