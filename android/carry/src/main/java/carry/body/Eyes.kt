@@ -9,7 +9,7 @@ import android.view.View
  * added are only transparency around it and the thin dark rim that keeps it visible on white (design/CARRY-BODY.md).
  * Knows nothing of apps, notifications or moods: it gets a [Posture] and draws it. Android 13 and later.
  */
-class Eyes(c: Context) : View(c) {
+@android.annotation.TargetApi(33) class Eyes(c: Context) : View(c) {
     private val shader = RuntimeShader(SOURCE); private val paint = Paint().apply { shader = this@Eyes.shader }
     private val d = resources.displayMetrics.density; private val l = FloatArray(12); private val r = FloatArray(12)
     var wide = 64f                                                      // dp, both eyes with rim
@@ -17,18 +17,20 @@ class Eyes(c: Context) : View(c) {
     var cut: RectF? = null
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; isForceDarkAllowed = false; setWillNotDraw(false) }
 
-    fun show(p: Posture) { one(l, -1f, p.lidL, p); one(r, 1f, p.lidR, p); invalidate() }
-    private fun one(o: FloatArray, side: Float, lid: Float, p: Posture) {
+    fun show(p: Posture) { one(l, -1f, p.lidL, p, p.squash); one(r, 1f, p.lidR, p, p.squashR); invalidate() }
+    private fun one(o: FloatArray, side: Float, lid: Float, p: Posture, squash: P) {
         val open = lid.coerceIn(0f, 1.1f); fun mix(a: Float, b: Float) = a + (b - a) * open
         // closed and open are EyeMotion's approved ASLEEP and READY poses; everything between is their mixture
         val unit = wide / SPAN; val tail = if (side > 0) p.lag else P()
-        o[0] = side * .155f + tail.x / unit; o[1] = -tail.y / unit; o[2] = .116f * p.squash.x; o[3] = .132f * p.squash.y
+        o[0] = side * .155f + tail.x / unit; o[1] = -tail.y / unit - (1f - squash.y) * .132f * .72f;        // pressed against what it stands on, not shrunk in the air
+        o[2] = .116f * squash.x; o[3] = .132f * squash.y
         o[4] = (mix(0f, -side * .12f * (1 - minOf(1f, p.gaze.len * 2))) + p.gaze.x * .42f * open); o[5] = mix(0f, .12f * (1 - minOf(1f, p.gaze.len * 2))) - p.gaze.y * .36f * open
         o[6] = -side * .06f; o[7] = mix(.035f, 1f); o[8] = mix(.0252f, .72f); o[9] = mix(-.22f, 0f); o[10] = 0f; o[11] = open
     }
     override fun onDraw(c: Canvas) {
         val unit = wide / SPAN * d
-        shader.setFloatUniform("uOrigin", width / 2f, height / 2f); shader.setFloatUniform("uScale", unit)
+        shader.setFloatUniform("uOrigin", width / 2f, height / 2f)
+        shader.setFloatUniform("uScale", unit)
         shader.setFloatUniform("uL", l); shader.setFloatUniform("uR", r); shader.setFloatUniform("uRim", .85f * d / unit, 1.25f * d / unit)
         cut?.let { c.clipRect(it) }; c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
     }

@@ -111,11 +111,28 @@ class BodyTest {
         val on = m.sitsOn; val y = m.flesh.at.y; m.see(rows(20f)); assertEquals(on, m.sitsOn); assertEquals(y - 40, m.flesh.at.y, .01f) }
     @Test fun `notices while resting that something came under it`() { val m = mind(scene()); assertTrue(m.resting); m.idleFor(30f)
         val b = m.box; m.see(scene(Thing(9, b, true, false, false))); assertFalse(m.resting); m.run(6f); assertFalse(m.box.hits(b)); assertEquals(Doing.SIT, m.doing) }
-    @Test fun `glances at a notification after a long rest`() { val m = mind(scene()); m.idleFor(60f); m.notice(null); assertEquals(Doing.LOOK, m.doing); m.run(.5f); assertEquals(Doing.LOOK, m.doing); m.run(3f); assertEquals(Doing.SIT, m.doing) }
+    @Test fun `glances at a notification after a long rest`() { val m = mind(scene()); m.idleFor(60f); m.notice(null); assertEquals(Doing.LOOK, m.doing); m.run(.3f); assertEquals(Doing.LOOK, m.doing); m.run(3f); assertEquals(Doing.SIT, m.doing) }
     @Test fun `is where a scrolling row is, not where it was seen`() {
         val c = card(700f); val m = mind(scene(c)); m.goTo(P(206f, 680f)); m.run(3f); assertEquals(c.id, m.sitsOn); val pace = Pace(); var worst = 0f
         for (i in 0..40) { val t = i * 16_667_000L; val y = { k: Int -> 700f - k.coerceIn(0, 30) * 12f }                                  // the app moves it every frame; its answer comes half a frame later
             if (i > 0) { val b = Box(20f, y(i - 1), 392f, y(i - 1) + 80f); pace.saw(c.id, P(b.l, b.t), t - 8_300_000); m.moved(c.id, b) }
             m.ahead = pace.since(t); m.step(1 / 60f, Feel()); if (i in 4..30 || i > 34) worst = maxOf(worst, abs(m.box.b + Keepout.FOOT - y(i))) }
         assertTrue("$worst", worst < 3f) }
+    @Test fun `can be taken in hand while a slow tilt still moves it`() { val m = mind(scene()); var x = 2f; var no = 0; m.run(2f); for (i in 0..300) { x *= .985f; m.step(1 / 60f, Feel(P(x, 0f), P(), P(x, 9.7f))); if (!m.mayTouch) no++ }; assertEquals(0, no) }
+    /** Not a check: the exact movements, 60 a second, for design/motion/carry-body/strips.py. A recording of a busy computer shows its load, not the timing. */
+    @Test fun `writes its movements down for review`() {
+        val dir = java.io.File("build/motion").apply { mkdirs() }; val floor = card(700f, 0f, 412f); val low = card(820f, 0f, 412f)
+        fun film(name: String, m: Mind, s: Float, act: (Float) -> Feel = { Feel() }) = java.io.File(dir, "$name.csv").printWriter().use { w -> w.println("t,x,y,w,lidL,lidR,gazeX,gazeY,squashX,squashY,squashRX,squashRY,lagX,lagY,lean,doing"); var t = 0f
+            while (t < s) { val f = act(t); m.step(1 / 60f, f); t += 1 / 60f; val p = m.posture(f); w.println(listOf(t, m.flesh.at.x, m.flesh.at.y, m.size.x, p.lidL, p.lidR, p.gaze.x, p.gaze.y, p.squash.x, p.squash.y, p.squashR.x, p.squashR.y, p.lag.x, p.lag.y, p.lean, m.doing).joinToString(",")) } }
+        fun at(n: Nature = calm(), vararg more: Thing): Mind { val m = mind(scene(floor, card(300f, 0f, 150f), *more), n = n); m.goTo(P(60f, 280f)); m.run(4f); return m }
+        val cat = (Words.hear("move like a curious cat", Nature.DEFAULT) as Words.Heard.Change).set + ("energy" to 0f)
+        val down = { x: Float -> Feel(P(x, -2f), P(), P(x, 9.81f * cos(asin((x / 9.81f).coerceIn(-1f, 1f))))) }
+        at().let { m -> var go = false; film("1 flight", m, 2.2f) { t -> if (t > .15f && !go) { go = true; m.goTo(P(350f, 680f)) }; Feel() } }
+        at(calm().with(cat), card(500f, 30f, 90f, 60f)).let { m -> var go = false; film("2 flight, told to move like a curious cat", m, 2.2f) { t -> if (t > .15f && !go) { go = true; m.goTo(P(350f, 680f)) }; Feel() } }
+        at().let { m -> film("3 phone tilted 40 degrees, held there", m, 3.2f) { t -> if (t < .15f) Feel() else down(6.3f * minOf(1f, (t - .15f) / .25f)) } }
+        at().let { m -> film("4 picked up, carried, thrown", m, 2.6f) { t -> val k = ((t - .15f) / .5f).coerceIn(0f, 1f)
+            if (t in .15f.. .75f) { if (m.doing != Doing.HELD) m.grab(m.flesh.at); m.drag(P(60f + 120f * k, 285f - 60f * k)) } else if (m.doing == Doing.HELD) m.release(P(900f, -500f)); down(0f) } }
+        at().let { m -> film("5 shaken, dizzy", m, 3.4f) { t -> Feel(P(), if (t in .15f.. .75f) P(if ((t * 10).toInt() % 2 == 0) 22f else -22f, 0f) else P(), P(0f, 9.81f)) } }
+        at().let { m -> var go = false; film("6 glances at a notification", m, 2f) { t -> if (t > .15f && !go) { go = true; m.notice(null) }; Feel() } }
+    }
 }

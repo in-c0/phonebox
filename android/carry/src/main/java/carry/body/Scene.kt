@@ -43,7 +43,7 @@ object Keepout {
     }
     /** The first edge below [at] that could hold it, as a height for the middle of the body. */
     fun floor(at: P, s: Scene, w: Float, h: Float): Float {
-        val y = s.things.filter { it.ledge && at.x > it.box.l - w * .2f && at.x < it.box.r + w * .2f && it.box.t - h / 2 - FOOT >= at.y - 1f }.minOfOrNull { it.box.t }
+        val y = s.things.filter { it.ledge && at.x > it.box.l && at.x < it.box.r && it.box.t - h / 2 - FOOT >= at.y - 1f }.minOfOrNull { it.box.t }
         return minOf(y ?: s.keyboard?.t ?: s.room.b, s.keyboard?.t ?: s.room.b) - h / 2 - if (y == null) 0f else FOOT
     }
     const val FOOT = .75f
