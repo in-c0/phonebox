@@ -22,14 +22,13 @@ class Hands : AccessibilityService() {
     private val button = object : AccessibilityButtonController.AccessibilityButtonCallback() {
         override fun onClicked(c: AccessibilityButtonController) { CarryService.press(this@Hands) }
     }
-    private var body: carry.body.Presence? = null
     @Volatile var panel: Panel? = null; private set
-    override fun onServiceConnected() { on = this; panel = Panel(this); if (body == null) body = carry.body.Presence(this, { Guard.app(it) != null }, { Diary.add(it) }).also { it.start() }; accessibilityButtonController.registerAccessibilityButtonCallback(button)
+    override fun onServiceConnected() { on = this; panel = Panel(this); accessibilityButtonController.registerAccessibilityButtonCallback(button)
         runCatching { CarryService.start(this) } }      // Android restarts this service by itself after an update or a reboot; bring the rest back with it
     override fun onUnbind(i: Intent?): Boolean { on = null; panel?.close(); panel = null; return super.onUnbind(i) }
-    override fun onDestroy() { on = null; body?.stop(); body = null; super.onDestroy() }
+    override fun onDestroy() { on = null; super.onDestroy() }
     override fun onInterrupt() {}
-    override fun onAccessibilityEvent(e: AccessibilityEvent?) { if (e == null) return; if (e.packageName != packageName && e.eventType != AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) lastChange = System.nanoTime(); body?.event(e) }   // the panel counts seconds; that is not the app still moving
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) { if (e?.packageName != packageName) lastChange = System.nanoTime() }   // the panel counts seconds; that is not the app still moving
     /** Volume down stops a running command; otherwise it is just volume down. */
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN || !CarryService.busy) return false
@@ -124,7 +123,7 @@ class Hands : AccessibilityService() {
 
     class Shot(val rgb: ByteArray, val w: Int, val h: Int)
     /** The screen, shrunk before it reaches the model. Null when the app forbids screenshots. Never written to disk. */
-    fun shot(maxPixels: Int): Shot? { val p = panel; val b = body; val f = { if (b == null) photo(maxPixels) else b.away { photo(maxPixels) } }; return if (p == null) f() else p.away(f) }
+    fun shot(maxPixels: Int): Shot? { val p = panel ?: return photo(maxPixels); return p.away { photo(maxPixels) } }
     private fun photo(maxPixels: Int): Shot? {
         var bmp: Bitmap? = null
         repeat(3) { if (bmp == null) { val l = CountDownLatch(1); var early = false
