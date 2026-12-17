@@ -25,7 +25,7 @@ class CarryActivity : Activity() {
         button("5. Let Carry update itself: allow installing") { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))) }
         button("Update now") { if (Update.allowed(this)) Update.check(this, now = true) else Toast.makeText(this, "Allow installing first (button 5)", Toast.LENGTH_LONG).show() }
         v.addView(Switch(this).apply { text = "Update by itself on Wi-Fi"; isChecked = Update.on(this@CarryActivity); setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("updates", on).apply() } })
-        button("Talk / Stop") { CarryService.toggle(this) }
+        button("Talk / Stop") { if (CarryService.busy) CarryService.stopCommand() else CarryService.press(this) }
         button("Share a report (includes what you said to Carry)") { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Diary.report(this)), null)) }
         button("Measure speed on this phone") { CarryService.bench("") }
         v.addView(Switch(this).apply { text = "Battery Saver: unload the model after each use"; isChecked = prefs.getBoolean("saver", false); setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("saver", on).commit(); CarryService.replan() } })

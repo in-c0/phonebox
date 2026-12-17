@@ -20,14 +20,15 @@ class Hands : AccessibilityService() {
     companion object { @Volatile var on: Hands? = null; private set }
     @Volatile private var lastChange = 0L
     private val button = object : AccessibilityButtonController.AccessibilityButtonCallback() {
-        override fun onClicked(c: AccessibilityButtonController) { CarryService.toggle(this@Hands) }
+        override fun onClicked(c: AccessibilityButtonController) { CarryService.press(this@Hands) }
     }
-    override fun onServiceConnected() { on = this; accessibilityButtonController.registerAccessibilityButtonCallback(button)
+    @Volatile var panel: Panel? = null; private set
+    override fun onServiceConnected() { on = this; panel = Panel(this); accessibilityButtonController.registerAccessibilityButtonCallback(button)
         runCatching { CarryService.start(this) } }      // Android restarts this service by itself after an update or a reboot; bring the rest back with it
-    override fun onUnbind(i: Intent?): Boolean { on = null; return super.onUnbind(i) }
+    override fun onUnbind(i: Intent?): Boolean { on = null; panel?.close(); panel = null; return super.onUnbind(i) }
     override fun onDestroy() { on = null; super.onDestroy() }
     override fun onInterrupt() {}
-    override fun onAccessibilityEvent(e: AccessibilityEvent?) { lastChange = System.nanoTime() }
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) { if (e?.packageName != packageName) lastChange = System.nanoTime() }   // the panel counts seconds; that is not the app still moving
     /** Volume down stops a running command; otherwise it is just volume down. */
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN || !CarryService.busy) return false
@@ -84,6 +85,9 @@ class Hands : AccessibilityService() {
         startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); return null
     }
 
+    /** Waits a moment for [pkg] to be the app in front. */
+    fun reaches(pkg: String): Boolean { repeat(15) { if (this.pkg == pkg) return true; Thread.sleep(100) }; return false }
+
     // ---- by place (model actions; x and y in 0..1000 of the screen)
     private fun screen(): Rect = getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
     fun labelAt(x: Int, y: Int): String {
@@ -107,7 +111,8 @@ class Hands : AccessibilityService() {
     }
     /** Same mapping as the Sico-GUI harness. */
     fun scroll(dir: String) = when (dir) { "up" -> drag(500, 400, 500, 800); "left" -> drag(500, 500, 300, 500); "right" -> drag(500, 500, 700, 500); else -> drag(500, 700, 500, 300) }
-    private fun send(g: GestureDescription): String? {
+    private fun send(g: GestureDescription): String? { val p = panel ?: return sendNow(g); return p.away { sendNow(g) } }
+    private fun sendNow(g: GestureDescription): String? {
         val done = CountDownLatch(1); var ok = false
         val sent = dispatchGesture(g, object : GestureResultCallback() {
             override fun onCompleted(d: GestureDescription?) { ok = true; done.countDown() }
@@ -118,7 +123,8 @@ class Hands : AccessibilityService() {
 
     class Shot(val rgb: ByteArray, val w: Int, val h: Int)
     /** The screen, shrunk before it reaches the model. Null when the app forbids screenshots. Never written to disk. */
-    fun shot(maxPixels: Int): Shot? {
+    fun shot(maxPixels: Int): Shot? { val p = panel ?: return photo(maxPixels); return p.away { photo(maxPixels) } }
+    private fun photo(maxPixels: Int): Shot? {
         var bmp: Bitmap? = null
         repeat(3) { if (bmp == null) { val l = CountDownLatch(1); var early = false
             takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, object : TakeScreenshotCallback {

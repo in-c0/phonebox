@@ -3,8 +3,8 @@ package carry
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** What the eyes show. [holdMs] is how long a result stays before the eyes go back to READY. */
-enum class Look(val holdMs: Long = 0) { ASLEEP, READY, LISTENING, TRANSCRIBING, THINKING, ACTING, DONE(1200), REFUSED(1200), FAILED(1200), STOPPED(400) }
+/** What the eyes show. Which state shows which: [State]. */
+enum class Look { ASLEEP, READY, LISTENING, TRANSCRIBING, UNDERSTOOD, WAITING, THINKING, ACTING, CHECKING, DONE, UNSURE, REFUSED, FAILED, STOPPING, STOPPED }
 
 /** Everything that has to be true before Carry can hold a conversation. */
 data class Facts(val mic: Boolean, val notes: Boolean, val hands: Boolean, val models: Boolean, val fetching: Boolean, val fetchLine: String, val brain: Boolean, val ears: Boolean,
@@ -33,6 +33,7 @@ object Health {
 class Face(val eyes: RoboEyes = RoboEyes()) {
     private var look: Look? = null; private var wokeAt = -1L; private var last = -1L
     var reduced = false
+    var level = 0.5f                         // how loud the microphone is, 0 to 1, from real samples
     fun size(sideways: Boolean) { base = if (sideways) 0.44f else 0.32f; space = if (sideways) 0.29f else 0.12f }
     val shadowX get() = 0.04f * base; val shadowY get() = 0.075f * base
     private var base = 0.44f; private var space = 0.29f
@@ -49,18 +50,23 @@ class Face(val eyes: RoboEyes = RoboEyes()) {
             if (!reduced) { if (l == Look.DONE) eyes.laugh(now); if (l == Look.FAILED) eyes.confused(now) }
             look = l
         }
-        var mood = Mood.DEFAULT; var high = 1f; var x = 0f; var y = 0f; var wide = 1f; var odd = 0f; var blink: IntRange? = null
+        var mood = Mood.DEFAULT; var high = 1f; var x = 0f; var y = 0f; var wide = 1f; var odd = 0f; var close = 0f; var blink: IntRange? = null
         when (l) {
             Look.ASLEEP -> { high = if (reduced) 0.07f else 0.07f + 0.02f * sin(now % 4800 / 4800.0 * 2 * PI).toFloat(); y = 0.06f; wide = 1.12f }
             Look.READY -> { mood = Mood.HAPPY; blink = 4000..7000 }
-            Look.LISTENING -> high = 1.15f
-            Look.TRANSCRIBING -> { high = 0.55f; y = 0.04f }
+            Look.LISTENING -> { wide = 0.78f; high = if (reduced) 1.15f else 1f + 0.3f * level.coerceIn(0f, 1f) }
+            Look.TRANSCRIBING -> { high = 0.5f; y = 0.04f }
+            Look.UNDERSTOOD -> { wide = 1.12f; high = 0.85f; y = -0.1f * base }
+            Look.WAITING -> odd = -0.6f                        // one eye half open
             Look.THINKING -> { high = 0.85f; x = 0.25f * base; y = -0.14f * base; odd = 0.18f; blink = 5000..8000 }
-            Look.ACTING -> blink = 4000..7000
-            Look.DONE -> { mood = Mood.HAPPY; high = 1.1f }
-            Look.REFUSED -> { mood = Mood.TIRED; high = 0.6f }
-            Look.FAILED -> { mood = Mood.TIRED; high = 0.45f; y = 0.04f }
-            Look.STOPPED -> high = 0.35f
+            Look.ACTING -> { wide = 0.72f; high = 0.72f; y = 0.16f * base; blink = 4000..7000 }      // small and looking down, at the work
+            Look.CHECKING -> { wide = 0.6f; high = 0.95f; close = 0.45f * space }      // drawn together, looking closely
+            Look.DONE -> { mood = Mood.GLAD; high = 1.2f }
+            Look.UNSURE -> { high = 0.6f; odd = 0.6f; x = -0.2f * base }
+            Look.REFUSED -> { mood = Mood.LEVEL }                       // a level lid: attentive, not angry
+            Look.FAILED -> { mood = Mood.TIRED; high = 0.55f; y = 0.06f }
+            Look.STOPPING -> { wide = 0.3f; high = 0.95f }             // the pause sign
+            Look.STOPPED -> { high = 0.24f; y = 0.04f }
         }
         if (wokeAt >= 0) { // a peek, one slow blink, open, then the smile
             val t = now - wokeAt
@@ -68,6 +74,6 @@ class Face(val eyes: RoboEyes = RoboEyes()) {
             if (t < 260) high = 0.35f else if (t < 400) high = 0.08f
             if (t < 800) blink = null else wokeAt = -1
         }
-        eyes.width = base * wide; eyes.height = base * high; eyes.gap = space - base * (wide - 1); eyes.gazeX = x; eyes.gazeY = y; eyes.mood = mood; eyes.curious = odd; eyes.blinkMs = if (reduced) null else blink
+        eyes.width = base * wide; eyes.height = base * high; eyes.gap = space - base * (wide - 1) - close; eyes.gazeX = x; eyes.gazeY = y; eyes.mood = mood; eyes.curious = odd; eyes.blinkMs = if (reduced) null else blink
     }
 }
