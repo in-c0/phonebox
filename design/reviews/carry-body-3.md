@@ -54,3 +54,7 @@ Now a doubt is checked within a quarter of a second while the window is there. I
 
 Open: whether the late answers come from the check itself (each question starts a program on a two-core emulator). The state now gives the time of each removal and of each answer.
 The check was changed with it: it asks, leaves the device alone for 8 s, asks again, and counts the removals in between. The earlier form asked every 1.5 s.
+| 4988a74b | 1 | 23 of 25: the window went three times in 6 s while the device was left alone; at least two of five throws failed, the log cuts the last two off |
+
+So the check's own questions are not the cause. Looks now start within 60 to 203 ms, but the answer took up to 1.4 s. Android's own handlers on that emulator waited up to 644 ms in the same run.
+Not decided: slow test machine, or something Carry does. The 0.4 s limit stays until that is known.
