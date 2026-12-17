@@ -3,3 +3,5 @@
 ambient/build/
 ambient-bench/build/
 ambient/.cxx/
+carry/build/
+carry/.cxx/

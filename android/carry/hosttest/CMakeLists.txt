@@ -1,0 +1,18 @@
+# Runs the phone's engine.cpp on the Mac, to prove the two-slot cache before a device is involved.
+cmake_minimum_required(VERSION 3.22)
+project(carryhost C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+include(../src/main/cpp/llama.cmake)
+add_executable(slots slots.cpp ../src/main/cpp/engine.cpp)
+target_include_directories(slots PRIVATE ../src/main/cpp ${llama_SOURCE_DIR}/tools/mtmd)
+target_link_libraries(slots PRIVATE mtmd llama ggml)
+# Speech on llama.cpp's ggml, the way the phone runs it.
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(whisper GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp GIT_TAG 96ec4d9823e9d0211944172da35f9f29134af990)
+FetchContent_MakeAvailable(whisper)
+add_executable(speech speech.cpp)
+target_include_directories(speech PRIVATE ../src/main/cpp)
+target_link_libraries(speech PRIVATE whisper ggml)

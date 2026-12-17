@@ -1,0 +1,318 @@
+package carry
+
+import android.Manifest
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.*
+import android.util.Log
+import android.widget.Toast
+import com.inc0.carry.R
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+/**
+ * Keeps the models in memory between commands and runs one command at a time. The model
+ * loads on its own thread, so a command that does not need it never waits for it. A foreground service, because Android
+ * reclaims a background process of this size first. It holds a wake lock only while a command runs, and has no timers.
+ */
+class CarryService : Service() {
+    companion object {
+        private const val TAG = "Carry"
+        @Volatile private var self: CarryService? = null
+        val busy get() = self?.working == true
+        @Volatile var status = "not started"; private set
+        /** The first failed check, or null when Carry is ready to talk. */
+        fun asleep(c: Context): Asleep? { val s = self; val models = Model.entries.all { it.ready(c) }
+            return Health.asleep(Facts(c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED, c.getSystemService(NotificationManager::class.java).areNotificationsEnabled(), Hands.on != null, models, Fetch.running, Fetch.line,
+                s != null && s.brain != 0L, s != null && s.ears != 0L, s == null || s.loading, s?.let { it.loadError ?: it.earsError }, s?.plan() ?: Plan(Mode.IDLE, true, true, true, 5, ""))) }
+        /** What is happening right now. A result shows for a moment, then the eyes are just ready. */
+        val look: Look get() { val s = self ?: return Look.READY; val l = s.feeling
+            return if (l.holdMs > 0) { if (SystemClock.elapsedRealtime() - s.feltAt < l.holdMs) l else Look.READY } else if (s.working) l else Look.READY }
+        fun talk(c: Context) = c.startForegroundService(Intent(c, CarryService::class.java).setAction("talk"))
+        fun wake() { self?.let { s -> s.woken = true; s.lastCommand = SystemClock.elapsedRealtime(); s.loadError = null; replan() } }
+        fun retry() { self?.let { it.loadError = null; replan() } }
+        fun start(c: Context) = c.startForegroundService(Intent(c, CarryService::class.java))
+        fun toggle(c: Context) { val s = self; if (s == null) { Toast.makeText(c, "Open Carry once to start it", Toast.LENGTH_LONG).show(); return }; if (s.working) stopCommand() else s.hear() }
+        fun stopCommand() { self?.let { it.stop = true; it.cancelBrain(); it.say("Stopped", Look.STOPPED) } }
+        fun run(text: String) { self?.command(text, System.nanoTime(), null) }
+        fun bench(args: String) { self?.bench(args) }
+        fun replan() { self?.let { s -> s.work.execute { s.apply() } } }
+    }
+
+    private val work = Executors.newSingleThreadExecutor { Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY); it.run() }, "carry") }
+    private val loader = Executors.newSingleThreadExecutor { Thread(it, "carry-model") }
+    private val brainLock = ReentrantLock()           // held while the model loads, runs or is freed
+    private val ui = Handler(Looper.getMainLooper())
+    @Volatile private var working = false
+    @Volatile private var stop = false
+    @Volatile private var brain = 0L
+    private val gate = Any()                          // Stop comes from another thread than the worker that frees the model
+    @Volatile private var ears = 0L
+    @Volatile private var loading = true              // until the first look at what to load
+    @Volatile private var loadError: String? = null
+    @Volatile private var woken = false
+    @Volatile private var feeling = Look.READY
+    @Volatile private var feltAt = 0L
+    @Volatile private var resultAt = -8_000L         // a result stays in the notification for 8 s
+    private var earsError: String? = null
+    private var engine = false                        // ggml's libraries are registered once per process
+    private var loaded = Triple(false, 0, 0)          // gpu, threads, image tokens the model was loaded with
+    private var lastLoad = JSONObject()
+    @Volatile private var lastCommand = -Policy.ACTIVE_MS
+    private lateinit var prefs: SharedPreferences
+    private lateinit var lock: PowerManager.WakeLock
+    private var apps: List<App> = emptyList()
+    private val power get() = getSystemService(PowerManager::class.java)
+
+    override fun onBind(i: Intent?) = null
+    override fun onCreate() {
+        super.onCreate(); prefs = getSharedPreferences("carry", MODE_PRIVATE)
+        lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "carry:command").apply { setReferenceCounted(false) }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("carry", "Carry", NotificationManager.IMPORTANCE_LOW))
+        registerReceiver(changes, IntentFilter().apply { addAction(Intent.ACTION_BATTERY_LOW); addAction(Intent.ACTION_BATTERY_OKAY); addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) })
+        power.addThermalStatusListener(mainExecutor) { work.execute { apply() } }
+        // A GPU driver crash takes the whole process down. If the last GPU try never finished, do not try again.
+        if (prefs.getBoolean("gpuTrying", false)) prefs.edit().putBoolean("gpuTrying", false).putString("backend", "cpu").putString("gpuNote", "crashed the app").commit()
+        self = this
+    }
+    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE.takeIf { Build.VERSION.SDK_INT >= 34 } ?: 0
+        // After a restart by the system the app is not visible, and Android then refuses the microphone type.
+        runCatching { startForeground(1, note("Starting"), types or if (mic && i != null) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0) }
+            .onFailure { startForeground(1, note("Starting"), types) }
+        val talk = i?.action == "talk"
+        work.execute {
+            if (!talk || apps.isEmpty()) scanApps()
+            apply()
+        }
+        if (talk) toggle(this)
+        return START_STICKY
+    }
+    override fun onDestroy() { self = null; stop = true; cancelBrain(); unregisterReceiver(changes); loader.execute { brainLock.withLock { dropBrain() } }; work.execute { dropEars() }; work.shutdown(); loader.shutdown(); super.onDestroy() }
+    private val changes = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { work.execute { apply() } } }
+    override fun onTrimMemory(level: Int) { if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) work.execute { apply() } }
+
+    // ---- what stays loaded
+    private fun conditions(): Conditions {
+        val b = getSystemService(BatteryManager::class.java); val m = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        return Conditions(b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), b.isCharging, power.isPowerSaveMode, power.currentThermalStatus, m.lowMemory, working,
+            SystemClock.elapsedRealtime() - lastCommand, if (prefs.getBoolean("saver", false)) Choice.SAVER else Choice.AUTO, woken)
+    }
+    private fun plan() = Policy.plan(conditions(), prefs.getInt("threads", 5))
+    private fun apply() {
+        if (!engine) { engine = true; Log.i(TAG, "ENGINE " + Native.backends(applicationInfo.nativeLibraryDir.toByteArray()).decodeToString()) }
+        if (woken && SystemClock.elapsedRealtime() - lastCommand >= Policy.ACTIVE_MS) woken = false
+        val p = plan()
+        if (!p.keepSpeech) dropEars() else if (ears == 0L) loadEars()
+        show(p); runCatching { loader.execute { applyBrain() } }
+    }
+    private fun applyBrain() = brainLock.withLock { try {
+        val p = plan()
+        if (!p.keepModel) dropBrain()
+        else if (brain == 0L && loadError == null && Model.BRAIN.ready(this) && Model.EYES.ready(this) && p.mayThink && (p.mode != Mode.SAVER || woken)) {
+            loadBrain(p)
+            if (woken) { lastCommand = SystemClock.elapsedRealtime(); ui.removeCallbacks(idle); ui.postDelayed(idle, Policy.ACTIVE_MS + 500) } // the minute starts when it is awake
+        } else return@withLock
+        show(plan())
+    } finally { loading = false } }
+    private fun loadEars() { if (Model.EARS.ready(this)) { ears = Native.sttLoad(Model.EARS.at(this).path.toByteArray()); earsError = if (ears == 0L) "speech model" else null } }
+    private fun dropEars() { if (ears != 0L) Native.sttFree(ears); ears = 0 }
+    private fun dropBrain() = synchronized(gate) { val h = brain; brain = 0; if (h != 0L) Native.free(h) }
+    private fun cancelBrain() = synchronized(gate) { Native.cancel(brain) }
+    private fun loadBrain(p: Plan, gpu: Boolean = prefs.getString("backend", "cpu") == "gpu", imageTokens: Int = prefs.getInt("imageTokens", 512)): String? { loading = true; try {
+        dropBrain(); val t0 = SystemClock.elapsedRealtimeNanos(); val r = arrayOfNulls<ByteArray>(2)
+        if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit()
+        val sys = assets.open("sico-system.txt").readBytes()
+        val h = Native.load(Model.BRAIN.at(this).path.toByteArray(), Model.EYES.at(this).path.toByteArray(), sys, gpu, p.threads, imageTokens, r)
+        if (gpu) prefs.edit().putBoolean("gpuTrying", false).commit()
+        val said = r[0]?.decodeToString().orEmpty()
+        if (h == 0L) { Log.w(TAG, "load failed: $said"); loadError = said.ifEmpty { "no reason given" }; return said }
+        loadError = null
+        brain = h; loaded = Triple(gpu, p.threads, imageTokens)
+        lastLoad = JSONObject(said).put("wall_ms", ms(t0)).put("gpu", gpu).put("threads", p.threads).put("devices", r[1]?.decodeToString()); Log.i(TAG, "LOAD $lastLoad"); return null } finally { loading = false }
+    }
+
+    // ---- one command
+    private fun hear() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { say("Carry needs the microphone. Open Carry to allow it."); return }
+        buzz(); feel(Look.LISTENING)                  // answer the press at once, whatever happens next
+        begin {
+            if (ears == 0L) loadEars()
+            if (ears == 0L) { say("The speech model is not downloaded yet. Open Carry.", Look.FAILED); return@begin }
+            say("Listening", Look.LISTENING)
+            val h = Ears.listen({ stop }) ?: run { if (!stop) say("I heard nothing", Look.FAILED); return@begin }
+            feel(Look.TRANSCRIBING); val t0 = SystemClock.elapsedRealtimeNanos()
+            val text = Reflex.clean(Native.stt(ears, h.pcm, (prefs.getString("speech", null) ?: "auto").toByteArray(), plan().threads).decodeToString())
+            if (stop) return@begin
+            val m = JSONObject().put("stt_ms", ms(t0)).put("audio_ms", h.pcm.size / 16)
+            if (text.isEmpty()) say("I did not catch that", Look.FAILED) else execute(text, h.speechEndNs, m)
+        }
+    }
+    private fun command(text: String, t0: Long, m: JSONObject?) = begin { execute(text, t0, m ?: JSONObject()) }
+    private fun begin(body: () -> Unit) {
+        if (working) return
+        working = true; stop = false
+        work.execute {
+            lock.acquire(5 * 60_000L)
+            try { body() } catch (t: Throwable) { Log.e(TAG, "command failed", t); say("Something went wrong: ${t.message}", Look.FAILED) }
+            finally { lastCommand = SystemClock.elapsedRealtime(); working = false; lock.release(); apply(); ui.removeCallbacks(idle); ui.postDelayed(idle, Policy.ACTIVE_MS + 500) }
+        }
+    }
+    private val idle = Runnable { if (!working) work.execute { apply() } }
+
+    private fun execute(text: String, t0: Long, m: JSONObject) {
+        val hands = Hands.on ?: run { say("Turn on Carry in Settings › Accessibility", Look.FAILED); return }
+        m.put("cmd_chars", text.length)
+        val act = Reflex.parse(text, apps)
+        var why: String? = null
+        if (act != null) {
+            if (stop) return
+            feel(Look.ACTING)
+            why = when (act) {
+                is Act.Stop -> null
+                is Act.Open -> hands.open(act.app)
+                is Act.Global -> hands.global(act.what)
+                is Act.Scroll -> Guard.app(hands.pkg) ?: hands.scroll(act.dir)
+                is Act.Type -> hands.type(act.text)
+                is Act.Tap -> hands.tapNamed(act.label)
+            }
+            if (why != NOT_FOUND && why != AMBIGUOUS) { record(m.put("path", "direct").put("kind", act.javaClass.simpleName).put("ok", why == null).put("command_ms", (System.nanoTime() - t0) / 1e6)); say("“$text”: " + (why ?: "done"), if (act is Act.Stop) Look.STOPPED else verdict(why)); return }
+        }
+        think(text, t0, hands, m)
+    }
+    private fun think(task: String, t0: Long, hands: Hands, m: JSONObject) {
+        val p = plan()
+        if (!p.mayThink) { say("Not now: ${p.why}", Look.FAILED); return }
+        if (!Model.BRAIN.ready(this) || !Model.EYES.ready(this)) { say("“$task” needs the model, which is not downloaded yet. Open Carry.", Look.FAILED); return }
+        feel(Look.THINKING); var told = false
+        while (!brainLock.tryLock(200, TimeUnit.MILLISECONDS)) {
+            if (stop) return
+            if (!told) { told = true; say("“$task”: waiting for the model to finish loading") }
+        }
+        try { thinkLocked(task, t0, hands, m, p) } finally { brainLock.unlock() }
+    }
+    private fun thinkLocked(task: String, t0: Long, hands: Hands, m: JSONObject, p: Plan) {
+        val cold = brain == 0L
+        if (cold) { say("“$task”: loading the model"); loadBrain(p)?.let { say("The model did not load: $it", Look.FAILED); return } }
+        m.put("path", "model").put("cold", cold)
+        if (hands.pkg == packageName) { hands.global("home"); hands.settle() }   // Carry's own face is never the screen to work on
+        val history = ArrayList<String>(); val steps = org.json.JSONArray(); var end = "I could not finish that in 12 steps"; var fin = Look.FAILED
+        for (i in 1..12) {
+            if (stop) { end = "stopped"; break }
+            if (plan().mayThink.not()) { end = plan().why; break }
+            val closed = Guard.app(hands.pkg); if (closed != null) { end = closed; fin = Look.REFUSED; break }
+            hideToast(); val ts = SystemClock.elapsedRealtimeNanos(); val shot = hands.shot(loaded.third * 32 * 32)
+            if (shot == null) { end = "this app does not allow its screen to be read"; break }
+            val shotMs = ms(ts); feel(Look.THINKING); progress(if (i == 1) "“$task”: thinking" else "“$task”: step $i", i == 1)
+            val user = "Task:\n$task\n\nHistory:\n" + history.mapIndexed { k, s -> "${k + 1}. $s" }.joinToString("\n")
+            val r = arrayOfNulls<ByteArray>(3)
+            val ok = Native.step(brain, user.trim().toByteArray(), shot.rgb, shot.w, shot.h, PREFILL, 220, true, r)
+            steps.put(JSONObject(r[1]?.decodeToString() ?: "{}").put("screenshot_ms", shotMs))
+            if (!ok) { end = if (stop) "stopped" else r[2]?.decodeToString() ?: "the model failed"; break }
+            val a = Action.parse(r[0]!!.decodeToString()); if (a == null) { end = "the model's reply made no sense"; break }
+            if (stop) { end = "stopped"; break }
+            if (a.kind == "answer") { end = a.text; fin = Look.DONE; break }
+            if (a.kind == "status") { end = if (a.text == "complete") "Done" else "I could not do that"; if (a.text == "complete") fin = Look.DONE; break }
+            feel(Look.ACTING)
+            val label = if (a.x >= 0) hands.labelAt(a.x, a.y) else ""
+            val no = when (a.kind) {
+                "click", "double_tap", "long_press" -> Guard.tap(label, hands.pkg) ?: (if (label.isEmpty()) Guard.tap(a.summary, hands.pkg) else null)
+                    ?: hands.touch(a.x, a.y, if (a.kind == "long_press") 900 else 50, if (a.kind == "double_tap") 2 else 1)
+                "drag" -> Guard.tap(label, hands.pkg) ?: hands.drag(a.x, a.y, a.x2, a.y2)
+                "scroll" -> hands.scroll(a.text)
+                "input_text" -> hands.type(a.text, replace = true)
+                "keyboard_enter" -> hands.enter()
+                "navigate_home" -> hands.global("home"); "navigate_back" -> hands.global("back")
+                else -> { Thread.sleep(1000); null }
+            }
+            if (no != null) { end = "Stopped: $no"; fin = verdict(no); break }
+            history += a.summary.ifEmpty { a.kind }; hands.settle()
+        }
+        record(m.put("steps", steps).put("command_ms", (System.nanoTime() - t0) / 1e6)); if (!stop) say(end, fin)
+    }
+
+    // ---- measuring
+    /** "text" is never logged: only times, counts and which path ran. */
+    private fun record(m: JSONObject) {
+        val mi = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }; val c = conditions()
+        m.put("pss_mb", mi.totalPss / 1024).put("swap_pss_mb", (mi.getMemoryStat("summary.total-swap")?.toIntOrNull() ?: 0) / 1024).put("battery", c.batteryPct).put("thermal", c.thermal).put("at", System.currentTimeMillis())
+        Log.i(TAG, "RESULT $m"); runCatching { File(getExternalFilesDir(null), "results.jsonl").appendText("$m\n") }
+    }
+    /** Loads each backend cold, then times warm steps on the current screen with and without the prompt slot. Takes no action. */
+    private fun bench(args: String) = begin { brainLock.withLock { measure(args) } }
+    private fun measure(args: String) {
+        val hands = Hands.on ?: run { say("Turn on Carry in Accessibility first", Look.FAILED); return }
+        val task = "Task:\nDescribe nothing; open the first item on this screen.\n\nHistory:"; val best = HashMap<Boolean, Double>(); val kinds = HashMap<Boolean, String?>()
+        val b = getSystemService(BatteryManager::class.java)
+        val runs = if (args == "gpu") listOf(Triple(true, 5, 512)) else listOf(Triple(false, 3, 512), Triple(false, 5, 512), Triple(false, 8, 512), Triple(false, 5, 256), Triple(true, 5, 512), Triple(true, 5, 256))
+        var threads = 5; var cpuBest = Double.MAX_VALUE
+        for ((gpu, th, img) in runs) {
+            if (stop) break
+            feel(Look.THINKING); say("Measuring ${if (gpu) "GPU" else "CPU, $th threads"}, $img image tokens")
+            val err = loadBrain(plan().copy(threads = th), gpu, img)
+            if (err != null) { record(JSONObject().put("path", "bench").put("gpu", gpu).put("error", err)); continue }
+            val shot = hands.shot(img * 32 * 32) ?: break
+            if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit()
+            val steps = org.json.JSONArray(); var warm = Double.MAX_VALUE; var kind: String? = null; val q0 = b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+            for ((k, cache) in listOf(false, true, true, true).withIndex()) {
+                val r = arrayOfNulls<ByteArray>(3); val ok = Native.step(brain, task.toByteArray(), shot.rgb, shot.w, shot.h, PREFILL, 120, cache, r)
+                val s = JSONObject(r[1]?.decodeToString() ?: "{}").put("slot", cache).put("ok", ok); kind = r[0]?.decodeToString()?.let { Action.parse(it) }?.kind; steps.put(s.put("action", kind))
+                if (ok && k > 0) warm = minOf(warm, s.getDouble("total_ms")); if (stop) break
+            }
+            if (gpu) prefs.edit().putBoolean("gpuTrying", false).commit()
+            record(JSONObject().put("path", "bench").put("load", lastLoad).put("image_tokens_max", img).put("steps", steps).put("charge_uah", q0 - b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)))
+            if (img == 512) { if (!gpu && warm < cpuBest) { cpuBest = warm; threads = th }; if (warm < (best[gpu] ?: Double.MAX_VALUE)) best[gpu] = warm; kinds[gpu] = kind }
+        }
+        if (!stop && args != "gpu") {
+            val gpuWins = kinds[true] != null && (best[true] ?: Double.MAX_VALUE) < cpuBest
+            prefs.edit().putInt("threads", threads).putString("backend", if (gpuWins) "gpu" else "cpu").apply()
+            say("Using ${if (gpuWins) "GPU" else "CPU with $threads threads"}")
+        }
+        dropBrain()
+    }
+    private val PREFILL = "<think>\n\n</think>\n\n".toByteArray()
+    private fun ms(t0: Long) = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000
+
+    // ---- telling the owner
+    private fun scanApps() { apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { App(it.loadLabel(packageManager).toString(), it.activityInfo.packageName) }.distinct() }
+    private fun buzz() = runCatching { getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) }
+    private fun feel(l: Look) { feltAt = SystemClock.elapsedRealtime(); feeling = l }
+    private fun verdict(why: String?) = if (why == null) Look.DONE else if (Guard.isRefusal(why)) Look.REFUSED else Look.FAILED
+    private var toast: Toast? = null
+    private fun showToast(s: String) { ui.post { toast?.cancel(); toast = Toast.makeText(this, s, if (s.length > 25) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).apply { show() } } }
+    /** Waits until no toast is on screen, so the model never sees one. */
+    private fun hideToast() {
+        val done = java.util.concurrent.CountDownLatch(1); var was = false
+        ui.post { was = toast != null; toast?.cancel(); toast = null; done.countDown() }
+        if (done.await(1, TimeUnit.SECONDS) && was) Thread.sleep(300)
+    }
+    private fun say(s: String, l: Look? = null) { l?.let { feel(it); if (it.holdMs > 0) resultAt = SystemClock.elapsedRealtime() }; status = s; showToast(s); getSystemService(NotificationManager::class.java).notify(1, note(s)) }
+    /** A toast for the first step only: Android drops toasts from a background app after about three in 20 s, and the result needs one. */
+    private fun progress(s: String, toast: Boolean) { status = s; if (toast) showToast(s); getSystemService(NotificationManager::class.java).notify(1, note(s)) }
+    private fun show(p: Plan) { val mode = when (p.mode) { Mode.ACTIVE -> "Active"; Mode.IDLE -> "Idle"; Mode.SAVER -> "Battery Saver" }; if (SystemClock.elapsedRealtime() - resultAt < 8_000) return; status = "$mode: ${p.why}. Model ${if (brain != 0L) "loaded" else "not loaded"}, speech ${if (ears != 0L) "loaded" else "not loaded"}."
+        Log.i(TAG, "MODE $status"); getSystemService(NotificationManager::class.java).notify(1, note(status)) }
+    private fun note(s: String) = Notification.Builder(this, "carry").setSmallIcon(R.drawable.ic_carry).setContentText(s).setOngoing(true).setOnlyAlertOnce(true)
+        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, FaceActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+        .addAction(Notification.Action.Builder(null, if (working) "Stop" else "Talk", PendingIntent.getBroadcast(this, 1, Intent(this, Tap::class.java), PendingIntent.FLAG_IMMUTABLE)).build()).build()
+}
+
+/** The notification's Talk / Stop button. */
+class Tap : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = CarryService.toggle(c) }
+
+/** Test entry for a connected computer. The manifest limits it to callers holding DUMP, which adb's shell has and apps cannot get. */
+class Shell : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) { when (i.action) {
+        "com.inc0.carry.RUN" -> CarryService.run(i.getStringExtra("text") ?: return)
+        "com.inc0.carry.BENCH" -> CarryService.bench(i.getStringExtra("args").orEmpty())
+        "com.inc0.carry.STOP" -> CarryService.stopCommand()
+        "com.inc0.carry.SAVER" -> { c.getSharedPreferences("carry", Context.MODE_PRIVATE).edit().putBoolean("saver", i.getBooleanExtra("on", false)).commit(); CarryService.replan() }
+    } }
+}
