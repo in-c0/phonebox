@@ -95,12 +95,12 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     /** A new button may have come under it. The touch window stays while a look answers quickly, and goes when it does not: a window that comes and goes cannot be taken hold of. */
     private fun doubt(at: Long) { if (at - newest > QUIET) busy = 0; newest = at; if (doubtAt == 0L) { doubtAt = at; if (hand != null) busy++; ui.postDelayed(tooLate, LATE) }
         if (hand == null) return; if (busy < BUSY) sight.check() else if (!touched) noHand("busy") }
-    private var doubtAt = 0L; private var newest = 0L; private val tooLate = Runnable { if (doubtAt != 0L && !touched) noHand("late") }
+    private val answers = ArrayDeque<String>(); private var doubtAt = 0L; private var newest = 0L; private val tooLate = Runnable { if (doubtAt != 0L && !touched) noHand("late") }
     /** Checks in a row. An app that never stops changing gets its place back once, until it has been quiet: no coming and going. */
     private var busy = 0; private val quiet = Runnable { sight.changed(false) }
     private var under = ""; private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
     private fun hide() { now.see(secret()); noHand("hide"); place() }
-    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt(newest) }
+    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; if (doubtAt != 0L && sc.at >= doubtAt) { answers.addLast("${sc.at - doubtAt}+${SystemClock.uptimeMillis() - sc.at}"); if (answers.size > 8) answers.removeFirst(); doubtAt = 0; ui.removeCallbacks(tooLate); if (newest > sc.at) doubt(newest) }
         ui.removeCallbacks(slow); typing = sc.keyboard != null
         now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.visible) noHand("gone") else if (mind.resting) touchable() else grip(0); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
@@ -167,7 +167,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         else if (hand == null && t - tried > 300_000_000L) { tried = t; touchable() } }
     private val lost = ArrayDeque<String>(); private var tried = 0L; private var downs = 0; private var grabs = 0; private var cancels = 0; private var cut = 0; private var hands = 0
     /** Takes the window away. Android then ends the touch without a word, so a hold ends here too. */
-    private fun noHand(why: String = "end") { if (hand != null) { lost.addLast(why); if (lost.size > 6) lost.removeFirst() }; val held = touched; touched = false; if (held) cut++; hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null
+    private fun noHand(why: String = "end") { if (hand != null) { lost.addLast("$why@${SystemClock.uptimeMillis()}"); if (lost.size > 6) lost.removeFirst() }; val held = touched; touched = false; if (held) cut++; hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null
         if (held && mind.doing == Doing.HELD) { mind.release(P()); stir() } }
     private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false
         override fun onTouch(view: View, e: MotionEvent): Boolean {
@@ -193,5 +193,5 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
         log("BODY $why: moved ${movedMs / 1000} s, rested ${restedMs / 1000} s, $frames frames, $late late, ${"%.2f".format(costNs / 1e6 / frames)} ms each; last look ${sight.lookMs} ms, ${sight.seen} things, following ${"%.1f".format(sight.rideMs)} ms")
         frames = 0; late = 0; costNs = 0; movedMs = 0; restedMs = 0 }
     private fun homeApp() = s.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
-    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands lost=${lost.joinToString(",")} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
+    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking touch=$downs/$grabs/$cancels/$cut/$hands lost=${lost.joinToString(",")} answers=${answers.joinToString(",")} up=${SystemClock.uptimeMillis()} display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
 }

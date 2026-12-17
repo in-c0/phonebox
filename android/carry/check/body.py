@@ -86,16 +86,17 @@ s = state("Don't fall when I tilt my phone"); check("understands: don't fall whe
 seen = []; watch(); did = {q.get("doing") for q in seen}; check("and then holds on through the same tilt", None not in did and not did & {"SLIP", "TUMBLE"}, did)
 
 # its touch window must stay put while nothing happens, or a finger finds nothing to hold
-sh("input keyevent HOME"); say("play with me"); time.sleep(4); calm = [wait(lambda s: s.get("hand") == "true", 15)]
-for _ in range(3): time.sleep(1.5); calm.append(state())
-n = [s.get("touch", "").split("/")[-1] for s in calm]; check("can be taken hold of all the time while nothing happens", all(s.get("hand") == "true" for s in calm) and len(set(n)) == 1, f"{n} {calm[-1].get('lost')} {calm[-1]['_']}")
+# Asking for the state starts a program on the device, which is not nothing: so ask, leave it alone for 8 s, ask again, and count what went away in between.
+sh("input keyevent HOME"); say("play with me"); time.sleep(4); a = wait(lambda s: s.get("hand") == "true", 15); time.sleep(8); b = state()
+t0, t1 = int(a.get("up", 0)) + 1500, int(b.get("up", 0)) - 700; went = [x for x in b.get("lost", "").split(",") if "@" in x and t0 < int(x.split("@")[1]) < t1]
+check("can be taken hold of all the time while nothing happens", a.get("hand") == "true" and b.get("display") == "0" and t1 - t0 > 5000 and not went, f"{went} of {b.get('lost')} in {t0}..{t1}, change to look + look to answer in ms: {b.get('answers')} hand {a.get('hand')} {b.get('hand')}")
 
 k = int(re.search(r"(\d+)$", sh("wm density")).group(1)) / 160; throws = []       # touch= counts: fingers down on it, taken, cancelled, cut off by us, windows made
 for i, ms in enumerate((160, 90, 300, 160, 120)):
     sh("input keyevent HOME"); say("play with me"); s = wait(lambda s: s.get("hand") == "true" and s.get("ticking") == "false", 15); a = at(s); x, y = (int(v * k) for v in a); f = lambda: sh(f"input swipe {x} {y} {540 if x > 600 or x < 400 else 800} {y - 250 if y > 600 else y + 250} {ms}")
     if i: f(); time.sleep(1)
     else: record("throw", 9, f)
-    e = wait(lambda s: s.get("doing") == "SIT"); throws.append((e.get("visible") == "true" and e.get("touch", "").split("/")[1:2] > s.get("touch", "").split("/")[1:2], ms, a, at(e), s.get("touch"), e.get("touch"), e.get("lost")))
+    e = wait(lambda s: s.get("doing") == "SIT"); throws.append((e.get("visible") == "true" and e.get("touch", "").split("/")[1:2] > s.get("touch", "").split("/")[1:2], ms, a, at(e), s.get("touch"), e.get("touch"), e.get("lost"), e.get("answers")))
 check("can be picked up and thrown, five times of five", all(t[0] for t in throws), throws)
 
 before = state(); s = state("Move like a curious cat"); check("understands: move like a curious cat", s.get("nature") and s.get("nature") != before.get("nature"), s["_"])

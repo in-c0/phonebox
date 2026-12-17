@@ -50,3 +50,7 @@ every removal notes its reason (`lost=` in the state), and a new check wants the
 
 Cause, from that log: a change on the home screen raised a doubt, the pause between looks made the answer later than 300 ms, the window went, and its going caused the next look.
 Now a doubt is checked within a quarter of a second while the window is there. In an app that never stops changing the window goes once and comes back after 0.7 s of quiet.
+| f092bcd2 | 1 | 24 of 25: five of five throws; the steadiness check failed, still `late`, though a look took 2 ms |
+
+Open: whether the late answers come from the check itself (each question starts a program on a two-core emulator). The state now gives the time of each removal and of each answer.
+The check was changed with it: it asks, leaves the device alone for 8 s, asks again, and counts the removals in between. The earlier form asked every 1.5 s.
