@@ -22,12 +22,13 @@ class Hands : AccessibilityService() {
     private val button = object : AccessibilityButtonController.AccessibilityButtonCallback() {
         override fun onClicked(c: AccessibilityButtonController) { CarryService.toggle(this@Hands) }
     }
-    override fun onServiceConnected() { on = this; accessibilityButtonController.registerAccessibilityButtonCallback(button)
+    private var body: carry.body.Presence? = null
+    override fun onServiceConnected() { on = this; if (body == null) body = carry.body.Presence(this, { Guard.app(it) != null }, { Diary.add(it) }).also { it.start() }; accessibilityButtonController.registerAccessibilityButtonCallback(button)
         runCatching { CarryService.start(this) } }      // Android restarts this service by itself after an update or a reboot; bring the rest back with it
     override fun onUnbind(i: Intent?): Boolean { on = null; return super.onUnbind(i) }
-    override fun onDestroy() { on = null; super.onDestroy() }
+    override fun onDestroy() { on = null; body?.stop(); body = null; super.onDestroy() }
     override fun onInterrupt() {}
-    override fun onAccessibilityEvent(e: AccessibilityEvent?) { lastChange = System.nanoTime() }
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) { if (e == null) return; if (e.eventType != AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) lastChange = System.nanoTime(); body?.event(e) }
     /** Volume down stops a running command; otherwise it is just volume down. */
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN || !CarryService.busy) return false
@@ -118,7 +119,8 @@ class Hands : AccessibilityService() {
 
     class Shot(val rgb: ByteArray, val w: Int, val h: Int)
     /** The screen, shrunk before it reaches the model. Null when the app forbids screenshots. Never written to disk. */
-    fun shot(maxPixels: Int): Shot? {
+    fun shot(maxPixels: Int): Shot? = body?.away { photograph(maxPixels) } ?: if (body == null) photograph(maxPixels) else null
+    private fun photograph(maxPixels: Int): Shot? {
         var bmp: Bitmap? = null
         repeat(3) { if (bmp == null) { val l = CountDownLatch(1); var early = false
             takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, object : TakeScreenshotCallback {

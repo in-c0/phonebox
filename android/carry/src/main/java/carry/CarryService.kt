@@ -194,6 +194,7 @@ class CarryService : Service() {
     private val idle = Runnable { if (!working) { work.execute { apply() }; Update.check(this) } }
 
     private fun execute(text: String, t0: Long, m: JSONObject) {
+        carry.body.Presence.on?.hear(text)?.let { say(it, Look.DONE); return }          // about Carry itself: changes it at once, no model
         val hands = Hands.on ?: run { say("Turn on Carry in Settings › Accessibility", Look.FAILED); return }
         m.put("cmd_chars", text.length)
         val act = Reflex.parse(text, apps); Diary.add("COMMAND ${act?.javaClass?.simpleName ?: "for the model"}, ${apps.size} apps known")
@@ -309,7 +310,9 @@ class CarryService : Service() {
     // ---- telling the owner
     private fun scanApps() { apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { App(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0) }.distinct() }
     private fun buzz() = runCatching { getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) }
-    private fun feel(l: Look) { feltAt = SystemClock.elapsedRealtime(); feeling = l }
+    private fun feel(l: Look) { feltAt = SystemClock.elapsedRealtime(); feeling = l; showBody(l); if (l.holdMs > 0) ui.postDelayed({ showBody(look) }, l.holdMs + 50) }
+    private fun showBody(l: Look) { carry.body.Presence.on?.work(when (l) { Look.LISTENING -> carry.body.Work.LISTENING; Look.TRANSCRIBING -> carry.body.Work.READING; Look.THINKING -> carry.body.Work.THINKING; Look.ACTING -> carry.body.Work.ACTING
+        Look.DONE -> carry.body.Work.DONE; Look.REFUSED -> carry.body.Work.REFUSED; Look.FAILED -> carry.body.Work.FAILED; else -> if (asleep(this) != null) carry.body.Work.ASLEEP else carry.body.Work.NONE }) }
     private fun verdict(why: String?) = if (why == null) Look.DONE else if (Guard.isRefusal(why)) Look.REFUSED else Look.FAILED
     private var toast: Toast? = null
     private fun showToast(s: String) { ui.post { toast?.cancel(); toast = Toast.makeText(this, s, if (s.length > 25) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).apply { show() } } }
@@ -338,6 +341,7 @@ class Shell : BroadcastReceiver() {
         "com.inc0.carry.RUN" -> CarryService.run(i.getStringExtra("text") ?: return)
         "com.inc0.carry.BENCH" -> CarryService.bench(i.getStringExtra("args").orEmpty())
         "com.inc0.carry.STOP" -> CarryService.stopCommand()
+        "com.inc0.carry.BODY" -> { i.getStringExtra("say")?.let { Log.i("CarryBody", "answer ${carry.body.Presence.on?.hear(it)}") }; Log.i("CarryBody", carry.body.Presence.on?.dump() ?: "no body") }
         "com.inc0.carry.SAVER" -> { c.getSharedPreferences("carry", Context.MODE_PRIVATE).edit().putBoolean("saver", i.getBooleanExtra("on", false)).commit(); CarryService.replan() }
     } }
 }

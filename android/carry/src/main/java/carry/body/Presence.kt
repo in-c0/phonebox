@@ -1,0 +1,146 @@
+package carry.body
+
+import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.os.*
+import android.view.*
+import android.view.accessibility.AccessibilityEvent
+import android.widget.FrameLayout
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
+
+/**
+ * Carry over other apps: one character, two windows of the accessibility service. The one it is drawn in covers the screen
+ * and never takes a touch. The other is exactly as large as Carry, empty, and exists only while Carry may be grabbed.
+ * Frames are drawn only while something moves. Main thread, except [away] and [hear].
+ */
+class Presence(private val s: AccessibilityService, private val closed: (String) -> Boolean, private val log: (String) -> Unit) {
+    companion object { @Volatile var on: Presence? = null; private set
+        fun natures(c: Context): Natures { val f = File(c.filesDir, "nature.tsv"); return on?.natures ?: Natures({ if (f.exists()) f.readText() else null }, { t -> val n = File(f.path + ".new"); n.writeText(t); n.renameTo(f) }) } }
+    val natures = natures(s)
+    private val ui = Handler(Looper.getMainLooper()); private val prefs = s.getSharedPreferences("carry", Context.MODE_PRIVATE)
+    private val mind = Mind(P(prefs.getFloat("bodyX", 200f), prefs.getFloat("bodyY", 300f)))
+    private val senses = Senses(s, ui) { stir() }
+    private val sight = Sight(s, closed, ::homeApp) { sc -> ui.post { saw(sc) } }
+    private var wm: WindowManager? = null; private var screen: Context? = null; private var display = -1
+    private var stage: FrameLayout? = null; private var eyes: Eyes? = null; private var hand: View? = null; private var handAt: WindowManager.LayoutParams? = null
+    private var ticking = false; private var lastFrame = 0L; private var hiding = 0; private var awake = true; private var d = 1f; private var pad = 0
+    private val enabled get() = prefs.getBoolean("body", true) && Build.VERSION.SDK_INT >= 33
+    // measured, not guessed: shown in the report
+    private var frames = 0; private var late = 0; private var costNs = 0L; private var restedMs = 0L; private var movedMs = 0L; private var stateAt = SystemClock.elapsedRealtime()
+
+    fun start() { if (on === this) return; on = this; mind.nature = natures.now.nature
+        s.registerReceiver(power, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
+        s.getSystemService(DisplayManager::class.java).registerDisplayListener(displays, ui)
+        log("BODY starts, nature ${natures.now.id} (${natures.now.why}), senses: ${senses.found}"); if (enabled) open() }
+    fun stop() { if (on !== this) return; on = null; close(); sight.stop(); senses.rate(Senses.Rate.OFF); runCatching { s.unregisterReceiver(power) }; s.getSystemService(DisplayManager::class.java).unregisterDisplayListener(displays) }
+    fun refresh() = ui.post { if (enabled) open() else close() }
+
+    // ---- windows
+    private fun lit(): Display? { val all = s.getSystemService(DisplayManager::class.java).displays; return all.firstOrNull { it.displayId == Display.DEFAULT_DISPLAY && it.state == Display.STATE_ON } ?: all.firstOrNull { it.state == Display.STATE_ON && it.flags and Display.FLAG_PRIVATE == 0 } }
+    private fun open() {
+        val on = lit() ?: return; if (stage != null && display == on.displayId) { measure(); return }; close()
+        val c = runCatching { s.createDisplayContext(on).createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null) }.getOrDefault(s); screen = c; display = on.displayId
+        val w = c.getSystemService(WindowManager::class.java); wm = w; d = c.resources.displayMetrics.density
+        val e = Eyes(c); val f = object : FrameLayout(c) { override fun onConfigurationChanged(n: android.content.res.Configuration?) { senses.ignoreAMoment(); ui.post { measure() } } }
+        pad = (28 * d).toInt(); f.addView(e, FrameLayout.LayoutParams(1, 1)); f.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        val at = params(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { title = "Carry" }
+        runCatching { w.addView(f, at); stage = f; eyes = e }.onFailure { log("BODY window refused on display $display: $it"); return }
+        log("BODY on display $display"); measure(); sight.changed(true); stir()
+    }
+    private fun params(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or flags, PixelFormat.TRANSLUCENT).apply {
+        gravity = Gravity.TOP or Gravity.START; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0; windowAnimations = 0 }
+    private fun close() { noHand(); stage?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; stage = null; eyes = null; display = -1; ticking = false; Choreographer.getInstance().removeFrameCallback(frame); ui.removeCallbacks(later) }
+    private fun measure() { val w = wm ?: return; val m = w.maximumWindowMetrics; val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        sight.room = Box(i.left / d, i.top / d, (m.bounds.width() - i.right) / d, (m.bounds.height() - i.bottom) / d); senses.turned = screen?.display?.rotation ?: 0; sight.changed(true) }
+
+    // ---- what comes in
+    /** From the accessibility service. Reads the event's kind and app, not its text. */
+    fun event(e: AccessibilityEvent) {
+        if (stage == null || e.packageName == s.packageName && e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        when (e.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED -> sight.changed(true)
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> sight.scrolled()
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> if (e.className?.contains("Toast") != true) { mind.notice(null); stir() }
+            else -> sight.changed(false)
+        }
+    }
+    private fun saw(sc: Scene) { if (stage == null) return; mind.see(sc); sight.rideOn(mind.sitsOn); if (!mind.resting) stir() else place() }
+    /** Carry's other half says what it is doing, so that the eyes are true. */
+    fun work(w: Work) { if (w != mind.work) ui.post { mind.work = w; stir() } }
+    /** A word about Carry itself. Returns the answer, or null when it was not about Carry. Any thread. */
+    fun hear(text: String): String? {
+        if (Regex("^(let'?s play|play with me|놀자|같이 놀자)[.!]?$", RegexOption.IGNORE_CASE).matches(text.trim())) { ui.post { mind.play(60f); stir() }; return "You can grab me for a minute" }
+        val v = when (val h = Words.hear(text, natures.now.nature) ?: return null) {
+            is Words.Heard.Change -> natures.propose(h.set, h.say); Words.Heard.Undo -> natures.revert(); Words.Heard.Birth -> natures.to(natures.history.first()) }
+        return when (v) { is Verdict.Accepted -> { use(); log("NATURE ${v.v.id} from ${v.v.parent}: ${v.v.why}"); if (Words.hear(text, natures.now.nature) is Words.Heard.Change) v.v.why else "Back to: ${v.v.why}" }
+            is Verdict.Refused -> { log("NATURE refused: ${v.why}"); "I kept it as it was: ${v.why}" } }
+    }
+    /** After any change of the nature, from here or from the settings. Takes effect on the next frame. */
+    fun use() { ui.post { mind.nature = natures.now.nature; size(); stir() } }
+
+    private val power = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { awake = i.action != Intent.ACTION_SCREEN_OFF
+        if (awake) { if (enabled) open(); sight.changed(true); stir() } else { report("screen off"); senses.rate(Senses.Rate.OFF); noHand(); keep(); halt() } } }
+    private val displays = object : DisplayManager.DisplayListener { override fun onDisplayAdded(i: Int) = moved(); override fun onDisplayRemoved(i: Int) = moved(); override fun onDisplayChanged(i: Int) = moved()
+        private fun moved() { val l = lit() ?: return; if (enabled && l.displayId != display) { log("BODY moves to display ${l.displayId}"); senses.ignoreAMoment(); open() } else if (stage != null && senses.turned != l.rotation) measure() } }
+
+    // ---- time
+    private fun stir() { if (stage == null || !awake || hiding > 0) return; ui.removeCallbacks(later); if (!ticking) { count(false); ticking = true; lastFrame = 0; senses.rate(Senses.Rate.AWAKE); Choreographer.getInstance().postFrameCallback(frame) } }
+    private fun halt() { if (ticking) { count(true); ticking = false; Choreographer.getInstance().removeFrameCallback(frame) } }
+    private fun count(moved: Boolean) { val now = SystemClock.elapsedRealtime(); if (moved) movedMs += now - stateAt else restedMs += now - stateAt; stateAt = now }
+    private val later = Runnable { slept = true; stir() }; private var slept = false; private var sleptAt = 0L
+    private val frame = object : Choreographer.FrameCallback { override fun doFrame(t: Long) {
+        if (!ticking) return; val t0 = System.nanoTime()
+        // after a rest the missing time counts for its plans, not for the physics
+        if (sleptAt != 0L) { mind.idleFor((t - sleptAt) / 1e9f); sleptAt = 0 }
+        val dt = if (lastFrame == 0L) 1 / 120f else (t - lastFrame) / 1e9f; val due = (screen?.display?.refreshRate ?: 60f).let { 1f / it }
+        if (lastFrame != 0L) { frames++; if (dt > due * 1.5f) late++ }; lastFrame = t
+        mind.reduced = !ValueAnimator.areAnimatorsEnabled(); mind.step(dt, senses.feel); sight.rideOn(mind.sitsOn); place(); costNs += System.nanoTime() - t0
+        if (mind.resting) { halt(); sleptAt = t; senses.rate(if (mind.visible && !senses.covered) Senses.Rate.REST else Senses.Rate.OFF); touchable(); ui.postDelayed(later, (mind.nextWake() * 1000).toLong()) } else { if (mind.doing != Doing.SIT) touchable(); Choreographer.getInstance().postFrameCallback(this) }
+    } }
+    private fun size() { val e = eyes ?: return; e.wide = mind.size.x; val w = ceil(mind.size.x * d).toInt() + 2 * pad; val h = ceil(mind.size.y * d).toInt() + 2 * pad
+        if (e.layoutParams.width != w || e.layoutParams.height != h) e.layoutParams = FrameLayout.LayoutParams(w, h) }
+    private fun place() { val e = eyes ?: return; size(); val show = mind.visible && hiding == 0; e.visibility = if (show) View.VISIBLE else View.INVISIBLE; if (!show) return
+        val p = mind.posture(senses.feel); val at = mind.flesh.at; val w = e.layoutParams.width; val h = e.layoutParams.height
+        e.translationX = at.x * d - w / 2f; e.translationY = at.y * d - h / 2f; e.pivotX = w / 2f; e.pivotY = h / 2f + mind.size.y * d / 2; e.rotation = p.lean; e.show(p) }
+
+    // ---- being grabbed
+    private fun touchable() { if (!(mind.mayTouch && hiding == 0 && awake)) { if (mind.doing != Doing.HELD) noHand(); return }
+        if (mind.doing == Doing.HELD) return; val w = wm ?: return; val b = mind.box
+        val x = (b.l * d).toInt(); val y = (b.t * d).toInt(); val cur = handAt; if (hand != null && cur != null && cur.x == x && cur.y == y) return; noHand()
+        val v = View(screen ?: return).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; setOnTouchListener(Grab()) }
+        val at = params((b.w * d).toInt(), (b.h * d).toInt(), WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL).apply { this.x = x; this.y = y; title = "Carry hand" }
+        runCatching { w.addView(v, at); hand = v; handAt = at } }
+    private fun noHand() { hand?.let { v -> runCatching { wm?.removeViewImmediate(v) } }; hand = null; handAt = null }
+    private inner class Grab : View.OnTouchListener { private var v: VelocityTracker? = null; private var from = P(); private var off = P(); private var moved = false
+        override fun onTouch(view: View, e: MotionEvent): Boolean {
+            val at = P(e.rawX / d, e.rawY / d); val m = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { v = VelocityTracker.obtain(); from = at; off = mind.flesh.at - at; moved = false; mind.attend(at, .6f) }
+                MotionEvent.ACTION_MOVE -> { if (!moved && (at - from).len * d > ViewConfiguration.get(s).scaledTouchSlop) { moved = true; mind.grab(at + off) }; if (moved) mind.drag(at + off) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v?.addMovement(m); v?.computeCurrentVelocity(1000); if (moved) mind.release(P((v?.xVelocity ?: 0f) / d, (v?.yVelocity ?: 0f) / d)); v?.recycle(); v = null; ui.post { noHand() } }
+            }
+            v?.addMovement(m); m.recycle(); stir(); return true } }
+
+    /** Runs [f] on a worker thread while no pixel of Carry is on screen: for the picture the model sees, and for touches. */
+    fun <T> away(f: () -> T): T { val gone = CountDownLatch(1); var was = false
+        ui.post { hiding++; was = mind.visible && stage != null; halt(); noHand(); stage?.visibility = View.GONE; stage?.viewTreeObserver?.registerFrameCommitCallback { }; gone.countDown() }
+        try { gone.await(1, TimeUnit.SECONDS); if (was) Thread.sleep(60); return f() } finally { ui.post { hiding--; if (hiding == 0) { stage?.visibility = View.VISIBLE; stir() } } } }
+
+    private fun keep() { val p = mind.flesh.at; prefs.edit().putFloat("bodyX", p.x).putFloat("bodyY", p.y).apply() }
+    private fun report(why: String) { if (frames == 0) return; count(ticking)
+        log("BODY $why: moved ${movedMs / 1000} s, rested ${restedMs / 1000} s, $frames frames, $late late, ${"%.2f".format(costNs / 1e6 / frames)} ms each; last look ${sight.lookMs} ms, ${sight.seen} things, following ${"%.1f".format(sight.rideMs)} ms")
+        frames = 0; late = 0; costNs = 0; movedMs = 0; restedMs = 0 }
+    private fun homeApp() = s.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName.orEmpty()
+    fun dump() = "doing=${mind.doing} at=${mind.flesh.at.x.toInt()},${mind.flesh.at.y.toInt()} on=${mind.sitsOn} visible=${mind.visible} hand=${hand != null} ticking=$ticking display=$display feel=${senses.feel} light=${senses.light} hinge=${senses.hinge} nature=${natures.now.id} ${natures.now.nature.changes()} frames=$frames late=$late cost_ms=${"%.2f".format(costNs / 1e6 / maxOf(1, frames))} look_ms=${sight.lookMs} ride_ms=${sight.rideMs} things=${sight.seen}"
+}

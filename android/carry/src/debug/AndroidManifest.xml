@@ -3,7 +3,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <receiver android:name="carry.Shell" android:exported="true" android:permission="android.permission.DUMP">
-            <intent-filter><action android:name="com.inc0.carry.RUN" /><action android:name="com.inc0.carry.BENCH" /><action android:name="com.inc0.carry.STOP" /><action android:name="com.inc0.carry.SAVER" /></intent-filter>
+            <intent-filter><action android:name="com.inc0.carry.RUN" /><action android:name="com.inc0.carry.BENCH" /><action android:name="com.inc0.carry.STOP" /><action android:name="com.inc0.carry.SAVER" /><action android:name="com.inc0.carry.BODY" /></intent-filter>
         </receiver>
     </application>
 </manifest>

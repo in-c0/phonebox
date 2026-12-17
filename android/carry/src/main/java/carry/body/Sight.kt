@@ -1,0 +1,74 @@
+package carry.body
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.graphics.Rect
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+
+/**
+ * What is on screen, as boxes. Reads whether a thing has words, never the words; nothing is stored, logged or sent.
+ * A full look takes tens of ms, so while a list moves only the thing Carry sits on is asked again, as fast as Android answers.
+ * Works on its own thread.
+ */
+class Sight(private val s: AccessibilityService, private val closed: (String) -> Boolean, private val home: () -> String, private val out: (Scene) -> Unit) {
+    private val thread = HandlerThread("carry-sight").apply { start() }; private val h = Handler(thread.looper)
+    private val d get() = s.resources.displayMetrics.density
+    @Volatile private var dueAt = 0L; @Volatile private var riding = 0L; @Volatile private var movedAt = 0L
+    private var nodes = HashMap<Long, AccessibilityNodeInfo>(); private var scene: Scene? = null; @Volatile var room = Box(0f, 0f, 100f, 100f)
+    @Volatile var lookMs = 0L; private set; @Volatile var rideMs = 0f; private set; @Volatile var seen = 0; private set
+    @Volatile var off = false
+
+    fun stop() { off = true; thread.quitSafely() }
+    /** Something changed. [soon]: another window, where waiting would leave Carry on a button. */
+    fun changed(soon: Boolean) { if (off) return; val now = SystemClock.uptimeMillis(); val at = now + if (soon) 0 else 120
+        if (dueAt != 0L && dueAt <= at) return; dueAt = at; h.removeCallbacks(look); h.postAtTime(look, at) }
+    fun scrolled() { movedAt = SystemClock.uptimeMillis(); if (riding != 0L && !off) { h.removeCallbacks(ride); h.post(ride) }; changed(false) }
+    fun rideOn(id: Long) { riding = id }
+
+    private val ride = object : Runnable { override fun run() {
+        val id = riding; val n = nodes[id]; val sc = scene; if (off || id == 0L || n == null || sc == null) return
+        val t0 = System.nanoTime(); val r = Rect(); val there = n.refresh() && n.isVisibleToUser; n.getBoundsInScreen(r); rideMs = (System.nanoTime() - t0) / 1e6f
+        val old = sc.find(id); if (old == null) return
+        val next = if (there) sc.copy(things = sc.things.map { if (it.id == id) it.copy(box = box(r)) else it }) else sc.copy(things = sc.things.filter { it.id != id })
+        if (there && box(r) != old.box) movedAt = SystemClock.uptimeMillis()
+        scene = next; out(next)
+        if (there && SystemClock.uptimeMillis() - movedAt < 400) h.postDelayed(this, 4)
+    } }
+    private fun box(r: Rect) = Box(r.left / d, r.top / d, r.right / d, r.bottom / d)
+
+    private val look = Runnable { dueAt = 0; if (!off) { val t = SystemClock.uptimeMillis(); val sc = runCatching { read() }.getOrElse { Scene("", room, secret = true) }; scene = sc; lookMs = SystemClock.uptimeMillis() - t; seen = sc.things.size; out(sc) } }
+    private fun read(): Scene {
+        val root = s.rootInActiveWindow ?: return Scene("", room, secret = true)                 // unreadable counts as protected
+        val pkg = root.packageName?.toString().orEmpty()
+        val locked = s.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (PROTECTED.any { it in pkg } || closed(pkg)) return Scene(pkg, room, secret = true)
+        val fresh = HashMap<Long, AccessibilityNodeInfo>(); val things = ArrayList<Thing>(); var secret = false; var digits = 0; var left = 700; val r = Rect()
+        var keys: Box? = null
+        for (w in s.windows) { if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) { w.getBoundsInScreen(r); if (r.height() > 40 * d) keys = box(r) }
+            // another app's window on top (a call, a dialog) that cannot be read
+            else if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION && w.isActive.not() && w.layer > (root.window?.layer ?: 0) && w.root == null) secret = true }
+        val rw = room
+        fun walk(n: AccessibilityNodeInfo?, depth: Int, row: Boolean) {
+            if (n == null || depth > 40 || left-- <= 0 || !n.isVisibleToUser) return
+            n.getBoundsInScreen(r); val b = box(r); val kids = n.childCount
+            if (n.isPassword) secret = secret || n.isFocused
+            if (b.w > 4 && b.h > 4 && b.r > rw.l && b.l < rw.r && b.b > rw.t && b.t < rw.b) {
+                val huge = b.w * b.h > rw.w * rw.h * .45f; val said = n.text; val words = !said.isNullOrEmpty()
+                if (locked && n.isClickable && said?.length == 1 && said[0].isDigit()) digits++
+                val tap = (n.isClickable || n.isLongClickable || n.isEditable || n.isCheckable) && !huge
+                // something with a top edge one can stand on: a row, a card, a button, an icon
+                val edge = !huge && b.w >= 36 && b.h >= 20 && b.h < rw.h * .5f && b.t > rw.t + 24 && (tap || row)
+                if (words || tap || edge || n.isScrollable) { val id = n.hashCode().toLong() * 31 + n.windowId
+                    things += Thing(id, b, words, tap, edge, n.isScrollable); if (edge) fresh[id] = n }
+            }
+            for (i in 0 until kids) walk(n.getChild(i), depth + 1, n.isScrollable)
+        }
+        walk(root, 0, false); nodes = fresh
+        return Scene(pkg, rw, things, pkg == home(), keys, secret || digits >= 8)
+    }
+    companion object { private val PROTECTED = listOf("permissioncontroller", "packageinstaller", "biometrics", "credentialmanager", "authfw", "samsungpass") }
+}
