@@ -44,7 +44,7 @@ class CarryService : Service() {
         fun press(c: Context) { val s = self; if (s == null) { Toast.makeText(c, "Open Carry once to start it", Toast.LENGTH_LONG).show(); return }
             val t = SystemClock.elapsedRealtime(); if (t - s.pressedAt < 350) return; s.pressedAt = t
             if (s.working) Hands.on?.panel?.poke() else s.hear() }
-        fun stopCommand() { self?.let { if (it.working && !it.stop) { it.stop = true; it.tell(State.STOPPING, "Finishing the current operation"); it.cancelBrain() } } }
+        fun stopCommand() { self?.let { s -> synchronized(s.turn) { if (!s.working) return; if (!s.stop) { s.stop = true; s.tell(State.STOPPING, "Finishing the current operation") } }; s.ui.removeCallbacks(s.cancelling); s.cancelling.run() } }
         fun run(text: String) { self?.command(text, System.nanoTime(), null) }
         fun bench(args: String) { self?.bench(args) }
         fun replan() { self?.let { s -> s.work.execute { s.apply() } } }
@@ -57,6 +57,9 @@ class CarryService : Service() {
     private val ui = Handler(Looper.getMainLooper())
     @Volatile private var working = false
     @Volatile private var stop = false
+    private val turn = Any()                          // a command's start, stop, end and what is said about it change together
+    /** The engine forgets a cancel that comes just before a step begins, so it is repeated until the command has ended. */
+    private val cancelling = object : Runnable { override fun run() { if (working && stop) { cancelBrain(); ui.postDelayed(this, 200) } } }
     @Volatile private var brain = 0L
     private val gate = Any()                          // Stop comes from another thread than the worker that frees the model
     @Volatile private var ears = 0L
@@ -162,6 +165,7 @@ class CarryService : Service() {
 
     // ---- one command
     private fun hear() {
+        words = ""
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { tell(State.NOT_READY, "Microphone access needed"); return }
         // Asleep means not listening, however the press arrived. Say why instead.
         asleep(this)?.let { a -> if (a.fix == Fix.WAKE) wake(); if (a.fix == Fix.WAKE) tell(State.WAKING, "Talk when the eyes open") else tell(a.state(), a.reason); return }
@@ -187,12 +191,13 @@ class CarryService : Service() {
     }
     private fun command(text: String, t0: Long, m: JSONObject?) = begin { words = text; execute(text, t0, m ?: JSONObject()) }
     private fun begin(body: () -> Unit) {
-        if (working) return
-        working = true; stop = false; words = ""; lastDone = ""
+        synchronized(turn) { if (working) return; working = true; stop = false; words = ""; lastDone = ""; tell(State.STARTING) }
         work.execute {
             lock.acquire(5 * 60_000L)
             try { body() } catch (t: Throwable) { Log.e(TAG, "command failed", t); tell(State.FAILED, "Something went wrong: ${t.message}") }
-            finally { if (stop) tell(State.STOPPED, if (lastDone.isEmpty()) "Nothing was done" else "Already done: $lastDone"); lastCommand = SystemClock.elapsedRealtime(); working = false; lock.release(); apply(); ui.removeCallbacks(idle); ui.postDelayed(idle, Policy.ACTIVE_MS + 500) }
+            finally { synchronized(turn) { if (stop) tell(State.STOPPED, if (lastDone.isEmpty()) "Nothing was done" else "Already done: $lastDone"); lastCommand = SystemClock.elapsedRealtime(); working = false }
+                getSystemService(NotificationManager::class.java).notify(1, note(status))      // its button says Talk again
+                lock.release(); apply(); ui.removeCallbacks(idle); ui.postDelayed(idle, Policy.ACTIVE_MS + 500) }
         }
     }
     private val idle = Runnable { if (!working) { work.execute { apply() }; Update.check(this) } }
@@ -243,7 +248,7 @@ class CarryService : Service() {
             val closed = Guard.app(hands.pkg); if (closed != null) { end = closed; fin = State.BLOCKED; break }
             tell(State.THINKING, "Step $i"); val ts = SystemClock.elapsedRealtimeNanos(); val shot = hands.shot(loaded.third * 32 * 32)
             if (shot == null) { end = "this app does not allow its screen to be read"; break }
-            val shotMs = ms(ts)
+            val shotMs = ms(ts); if (stop) { end = "stopped"; break }
             val user = "Task:\n$task\n\nHistory:\n" + history.mapIndexed { k, s -> "${k + 1}. $s" }.joinToString("\n")
             val r = arrayOfNulls<ByteArray>(3)
             val ok = Native.step(brain, user.trim().toByteArray(), shot.rgb, shot.w, shot.h, PREFILL, 220, true, r)
@@ -319,8 +324,8 @@ class CarryService : Service() {
         if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)) else v.vibrate(e) } }
     private fun verdict(why: String?) = if (why == null) State.DONE else if (Guard.isRefusal(why)) State.BLOCKED else State.FAILED
     /** The one place that says what Carry is doing. The face, the panel over other apps and the notification all read it from here. */
-    private fun tell(state: State, detail: String = "") {
-        if (stop && working && state != State.STOPPING && state != State.STOPPED) return          // Stop was pressed: nothing may look like it goes on
+    private fun tell(state: State, detail: String = ""): Unit = synchronized(turn) {
+        if (stop && working && state != State.STOPPING && state != State.STOPPED) return@synchronized          // Stop was pressed: nothing may look like it goes on
         val s = Status(state, detail, words, SystemClock.elapsedRealtime()); told = s; status = "${state.word}${if (detail.isEmpty()) "" else ": $detail"}"
         Diary.add("SAID $status")
         when (state) { State.DONE, State.UNSURE -> buzz(35, 65, 35); State.FAILED -> buzz(180); State.BLOCKED -> buzz(100, 80, 100); else -> {} }

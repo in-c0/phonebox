@@ -20,6 +20,7 @@ Low means under 600 dp high: the Flip7's nearly square cover, or any phone on it
 |---|---|---|---|
 | Asleep / Waking up / Not ready | the reason; eyes closed in all three | face: while true; panel 8 s | |
 | Ready | Tap to speak | always on the face; no panel | |
+| Starting | seconds | until the microphone is open | |
 | Listening | Say a command / Hearing you; eye height from the real level; shown once the microphone is open | while recording | |
 | Recognising | Reading your words | until the text is there | 25 ms at the end of recording |
 | Heard | "the words" | until the action starts; never delays it | |

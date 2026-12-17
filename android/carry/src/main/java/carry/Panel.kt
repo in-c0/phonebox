@@ -13,6 +13,7 @@ import android.view.*
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
@@ -34,20 +35,22 @@ class Panel(private val service: AccessibilityService) {
         addView(head, LinearLayout.LayoutParams(-1, -2)); addView(line, LinearLayout.LayoutParams(-1, -2)) }
     private val at = WindowManager.LayoutParams(0, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; title = "Carry status"; windowAnimations = 0 }
-    private var shown = false; private var seen = 0L; private var covered = true; private var looked = 0L; private var small = false
+    private var shown = false; private var seen = 0L; private var covered = true; private var looking = 0L; private var small = false; private var closed = false
     @Volatile private var hiding = 0
 
+    private val looker = Executors.newSingleThreadExecutor { Thread(it, "carry-look") }      // asks the app in front, which may take seconds to answer
     init { drag() }
     fun poke() { ui.post { ui.removeCallbacks(tick); tick.run() } }
-    fun close() { ui.removeCallbacks(tick); hide() }
+    fun close() { closed = true; ui.removeCallbacks(tick); hide(); looker.shutdown() }
 
     private val tick: Runnable = object : Runnable { override fun run() {
+        if (closed) return
         val s = CarryService.last; val now = SystemClock.elapsedRealtime(); val over = s.over(now)
         val want = s.state != State.READY && seen != s.since && (!over || s.state.lingers)
-        if (!want) { hide(); return }                                   // nothing to say: no more ticks until the next poke
+        if (!want) { hide(); covered = true; return }                                   // nothing to say: no more ticks until the next poke
         ui.postDelayed(this, if (over) 1_000 else 100)
-        if (now - looked > 300 || !shown) { looked = now; covered = protectedWindow() }
-        if (hiding > 0 || covered || Update.screen != null) { hide(); return }
+        if (looking == 0L) { looking = now; looker.execute { val c = runCatching { protectedWindow() }.getOrDefault(true); ui.postDelayed({ looking = 0 }, 200); ui.post { covered = c } } }
+        if (hiding > 0 || covered || looking > 0 && now - looking > 1_000 || Update.screen != null) { hide(); return }
         small = over; eyes.look = s.state.look; put(word, s.state.word); put(line, if (small) s.detail else s.line(now, Ears.heard)); line.maxLines = if (small) 1 else 4; line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
         stop.visibility = if (CarryService.busy && !s.state.finished || s.state.lingers) View.VISIBLE else View.GONE; put(stop, if (s.state.finished) "Close" else "Stop"); stop.isEnabled = s.state != State.STOPPING; stop.alpha = if (stop.isEnabled) 1f else 0.4f    // stays in its place
         val say = "Carry: ${s.state.word}. ${s.detail}"; if (box.contentDescription != say) box.contentDescription = say
@@ -65,12 +68,14 @@ class Panel(private val service: AccessibilityService) {
         at.width = w; at.y = y; at.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; at.fitInsetsTypes = 0
         if (shown) wm.updateViewLayout(box, at) else runCatching { wm.addView(box, at); shown = true }.onFailure { Diary.add("PANEL refused: $it") }
     }
+    /** How far down the panel may be dragged. */
+    private fun lowest(): Int { val m = wm.currentWindowMetrics; val safe = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); return maxOf(0, m.bounds.height() - safe.bottom - safe.top - dp(104f)) }
     private fun hide() { if (shown) { shown = false; runCatching { wm.removeViewImmediate(box) } } }
     /** Up and down only. A touch that does not move dismisses a finished state. */
     private fun drag() { var y0 = 0f; var from = 0; var moved = false
         box.setOnTouchListener { v, e -> when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { y0 = e.rawY; from = prefs.getInt("panelY", 0); moved = false }
-            MotionEvent.ACTION_MOVE -> { if (abs(e.rawY - y0) > ViewConfiguration.get(service).scaledTouchSlop) moved = true; if (moved) { prefs.edit().putInt("panelY", maxOf(0, from + (e.rawY - y0).toInt())).apply(); if (shown) show() } }
+            MotionEvent.ACTION_DOWN -> { y0 = e.rawY; from = minOf(prefs.getInt("panelY", 0), lowest()); moved = false }
+            MotionEvent.ACTION_MOVE -> { if (abs(e.rawY - y0) > ViewConfiguration.get(service).scaledTouchSlop) moved = true; if (moved) { prefs.edit().putInt("panelY", (from + (e.rawY - y0).toInt()).coerceIn(0, lowest())).apply(); if (shown) show() } }
             MotionEvent.ACTION_UP -> if (!moved) v.performClick() }; true }
         box.setOnClickListener { val s = CarryService.last; if (s.state.finished) { seen = s.since; hide() } } }
 
@@ -78,7 +83,7 @@ class Panel(private val service: AccessibilityService) {
     fun <T> away(f: () -> T): T {
         val gone = CountDownLatch(1); var was = false
         ui.post { hiding++; was = shown; hide(); gone.countDown() }
-        try { gone.await(1, TimeUnit.SECONDS); if (was) Thread.sleep(100); return f() } finally { ui.post { hiding-- } }    // 100 ms: the screen is drawn again without it
+        try { check(gone.await(2, TimeUnit.SECONDS)) { "the phone was too busy" }; if (was) Thread.sleep(100); return f() } finally { ui.post { hiding-- } }    // 100 ms: the screen is drawn again without it
     }
     companion object {
         const val BLACK = 0xFF000000.toInt(); const val WHITE = 0xFFFFFFFF.toInt(); const val GREY_LIGHT = 0xFFBFBFBF.toInt(); const val CYAN = 0xFF1FFAFF.toInt()
