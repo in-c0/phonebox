@@ -29,19 +29,19 @@ class EyeMotion {
     private fun target(l: Look, s: Float): FloatArray = when(l) {
         Look.ASLEEP -> rest(s)
         Look.READY -> pose(s,1f,.72f,0f,1f)
-        Look.LISTENING -> pose(s,1.04f,.78f,0f,1f,width=.82f,height=1f+.4f*heard,gazeX=-s*.09f)    // taller the louder you speak
+        Look.LISTENING -> pose(s,1.04f,.78f,0f,1f,width=.76f,height=.94f+.25f*heard,gazeX=-s*.09f)  // a little taller the louder you speak
         Look.TRANSCRIBING -> pose(s,.52f,.63f,-.04f,.93f,gazeY=-.24f)
         Look.UNDERSTOOD -> pose(s,.80f,.34f,.12f,1f,y=.034f,width=1.10f,gazeY=.30f)                // lifted brows
-        Look.WAITING -> if(s<0) pose(s,1f,.72f,0f,1f,gazeX=.30f,gazeY=0f) else pose(s,.20f,.34f,-.06f,.90f,gazeX=.30f,gazeY=-.04f)   // one eye open
+        Look.WAITING -> pose(s,.92f,.66f,0f,1f,width=.80f,height=.84f,gazeX=0f,gazeY=.10f,tilt=0f)  // patient: even, smaller
         Look.THINKING -> pose(s,if(s>0) .95f else .62f,.50f,.015f,.96f,gazeX=.36f,gazeY=.34f,tilt=-s*.08f)
-        Look.ACTING -> pose(s,.80f,.70f,0f,1f,y=-.022f,width=.78f,height=.84f,gazeX=0f,gazeY=-.20f)  // small, on the work
+        Look.ACTING -> pose(s,.56f,.74f,0f,1f,y=-.022f,width=.84f,height=.90f,gazeX=0f,gazeY=-.34f)  // lids lowered, on the work
         Look.CHECKING -> pose(s,.50f,.46f,0f,1f,x=-s*.030f,width=.92f,height=.92f,gazeX=-s*.22f,gazeY=0f)  // drawn together
         Look.DONE -> pose(s,.50f,0f,.42f,1f,height=1.08f,gazeX=0f,gazeY=-1.35f,tilt=0f)               // smiling lids, no pupils
         Look.UNSURE -> pose(s,if(s>0) .98f else .46f,if(s>0) .72f else .50f,0f,1f,gazeX=-.34f,gazeY=.06f,tilt=s*.10f)
-        Look.REFUSED -> pose(s,.12f,.80f,0f,.92f,gazeX=0f,gazeY=-.20f,tilt=0f)                      // a level lid
-        Look.FAILED -> pose(s,.30f,.50f,-.10f,.82f,y=-.016f,gazeX=0f,gazeY=-.26f,tilt=-s*.34f)     // outer corners down
-        Look.STOPPING -> pose(s,1f,.80f,0f,1f,width=.44f,gazeX=0f,gazeY=.08f)                       // the pause sign
-        Look.STOPPED -> pose(s,.17f,.20f,-.04f,.84f,gazeX=0f,gazeY=0f)
+        Look.REFUSED -> pose(s,.60f,.56f,0f,1f,width=1.16f,gazeX=0f,gazeY=0f,tilt=0f)  // calm and firm, level
+        Look.FAILED -> pose(s,.34f,.50f,-.10f,.86f,y=-.016f,gazeX=0f,gazeY=-.26f,tilt=-s*.24f)  // outer corners down a little
+        Look.STOPPING -> pose(s,.90f,.72f,0f,1f,x=s*.022f,width=.58f,height=.88f,gazeX=0f,gazeY=.04f,tilt=0f)  // composed, drawn apart
+        Look.STOPPED -> pose(s,.40f,.40f,0f,.92f,y=-.030f,width=.90f,height=.90f,gazeX=0f,gazeY=0f,tilt=0f)  // at rest, awake
     }
     private fun ease(t: Float): Float { val v=t.coerceIn(0f,1f); return v*v*(3f-2f*v) }
     private fun mix(a: FloatArray,b: FloatArray,t: Float): FloatArray { val f=ease(t); return FloatArray(a.size){ a[it]+(b[it]-a[it])*f } }
@@ -85,7 +85,7 @@ class EyeMotion {
             blinkAt=if(l==Look.READY || l==Look.ACTING) actual+4600L else Long.MAX_VALUE
         }
         val dt = if(lastNow < 0L) 0L else actual-lastNow
-        heard = if(reduced) .4f else heard+(level.coerceIn(0f,1f)-heard)*(1f-exp(-dt/70f))
+        val loud=level.coerceIn(0f,1f); heard = if(reduced) .4f else heard+(loud-heard)*(1f-exp(-dt/(if(loud>heard) 70f else 160f)))
         lastNow=actual
         val elapsed=actual-started
         val length=if(l==Look.ASLEEP) 120L else if(waking) 1115L else 240L

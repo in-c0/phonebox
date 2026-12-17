@@ -93,9 +93,10 @@ class SmallEyes(context: Context): View(context) {
         path.close(); paint.color = color; canvas.drawPath(path, paint)
     }
     override fun onDraw(canvas: Canvas) {
-        val s = 2f * minOf(width, height)
+        val s = 2.3f * minOf(width, height)
         for (e in motion.sample(look, SystemClock.uptimeMillis(), !ValueAnimator.areAnimatorsEnabled(), Ears.level)) {
-            shape(EyeMotion.lids(e), Color.rgb((255 * e[11]).toInt(), (247 * e[11]).toInt(), (227 * e[11]).toInt()), s, canvas)
+            val b = maxOf(e[11], .8f); shape(EyeMotion.lids(e), Color.rgb((255 * b).toInt(), (247 * b).toInt(), (227 * b).toInt()), s, canvas)      // this small, closed eyes need more light
+            if (e[7] + e[8] < .2f) { paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.2f * resources.displayMetrics.density; canvas.drawPath(path, paint); paint.style = Paint.Style.FILL }
             val dark = EyeMotion.pupilStrength(e); if (dark > 0f) shape(EyeMotion.pupil(e), Color.argb((255 * dark).toInt(), 0, 0, 0), s, canvas)
         }
         if (motion.moving) postInvalidateOnAnimation() else postInvalidateDelayed(100)

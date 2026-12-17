@@ -40,7 +40,7 @@ class FaceTest {
     }
     @Test fun voiceMovesTheEyes() {
         fun high(l: Float): Float { val r = Run(); r.level = l; r.to(Look.LISTENING, 1000); return r.now[0][3] }
-        assertTrue(high(1f) > high(0f) * 1.3f)
+        assertTrue(high(1f) > high(0f) * 1.2f)
     }
     /** Pictures of the real poses for the motion review: one row per strip. */
     @Test fun drawsStrips() {
@@ -72,7 +72,7 @@ class FaceTest {
             Triple(Status(State.DONE, "Camera is open", "Open camera"), false, 0L), Triple(Status(State.FAILED, "No app called “netflix”", "Open Netflix"), false, 0L), Triple(Status(State.BLOCKED, "“Pay now” is yours to press", "Tap pay now"), false, 0L), Triple(Status(State.WAKING, "Model loading"), false, 0L), Triple(Status(State.NOT_READY, "Accessibility is off"), false, 0L), Triple(Status(State.CHECKING, "Is Camera open?", "Open camera"), false, 0L), Triple(Status(State.UNSURE, "I could not check the result. Please look.", w), false, 0L),
             Triple(Status(State.ACTING, "설정 여는 중", "설정 열어줘"), false, 0L), Triple(Status(State.FAILED, "No app called “netflix”"), true, -1L), Triple(Status(State.BLOCKED, "“Pay now” is yours to press"), true, -1L))
         for ((i, p) in shown.withIndex()) { val (s, heard, at) = p; val x = 20 + i % 2 * 350.0; val y = 20 + i / 2 * 165.0; val small = at < 0; val q = if (small) 8.0 else 12.0; val lines = wrap(if (small) s.detail else s.line(at, heard), 36); val active = !s.state.finished; val row = if (active || s.state.lingers) 56.0 else 40.0
-            out.append("<rect x='${x * k}' y='${y * k}' width='${328 * k}' height='${(2 * q + row + 24 * lines.size) * k}' rx='${20 * k}' fill='black'/>").append(eyes(s.state.look, (x + q + 30) * k, (y + q + row / 2) * k, 80 * k, if (heard) 0.9f else 0.05f))
+            out.append("<rect x='${x * k}' y='${y * k}' width='${328 * k}' height='${(2 * q + row + 24 * lines.size) * k}' rx='${20 * k}' fill='black'/>").append(eyes(s.state.look, (x + q + 30) * k, (y + q + row / 2) * k, 92 * k, if (heard) 0.9f else 0.05f))
             out.append("<text x='${(x + q + 72) * k}' y='${(y + q + row / 2 + 7) * k}' font-size='${20 * k}' font-weight='600' fill='white'>${s.state.word}</text>")
             lines.forEachIndexed { n, l -> out.append("<text x='${(x + q) * k}' y='${(y + q + row + 18 + 24 * n) * k}' font-size='${18 * k}' fill='#BFBFBF'>${esc(l)}</text>") }
             if (active || s.state.lingers) out.append(stop(x + 328 - q - 80, y + q, 80.0, if (active) "Stop" else "Close", s.state == State.STOPPING)) }
