@@ -39,6 +39,7 @@ class Panel(private val service: AccessibilityService) {
     @Volatile private var hiding = 0
 
     private val looker = Executors.newSingleThreadExecutor { Thread(it, "carry-look") }      // asks the app in front, which may take seconds to answer
+    private val caption = Caption(service); private var captionUntil = 0L
     init { drag() }
     fun poke() { ui.post { ui.removeCallbacks(tick); tick.run() } }
     fun close() { closed = true; ui.removeCallbacks(tick); hide(); looker.shutdown() }
@@ -51,7 +52,7 @@ class Panel(private val service: AccessibilityService) {
         ui.postDelayed(this, if (over) 1_000 else 100)
         if (looking == 0L) { looking = now; looker.execute { val c = runCatching { protectedWindow() }.getOrDefault(true); ui.postDelayed({ looking = 0 }, 200); ui.post { covered = c } } }
         if (hiding > 0 || covered || looking > 0 && now - looking > 1_000 || Update.screen != null) { hide(); return }
-        small = over; eyes.look = s.state.look; put(word, s.state.word); put(line, if (small) s.detail else s.line(now, Ears.heard)); line.maxLines = if (small) 1 else 4; line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
+        small = over; val spoken = captions(s, now); eyes.look = s.state.look; put(word, s.state.word); put(line, if (spoken) "" else if (small) s.detail else s.line(now, Ears.heard)); line.maxLines = if (small) 1 else 4; line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
         stop.visibility = if (CarryService.busy && !s.state.finished || s.state.lingers) View.VISIBLE else View.GONE; put(stop, if (s.state.finished) "Close" else "Stop"); stop.isEnabled = s.state != State.STOPPING; stop.alpha = if (stop.isEnabled) 1f else 0.4f    // stays in its place
         val say = "Carry: ${s.state.word}. ${s.detail}"; if (box.contentDescription != say) box.contentDescription = say
         show()
@@ -70,7 +71,14 @@ class Panel(private val service: AccessibilityService) {
     }
     /** How far down the panel may be dragged. */
     private fun lowest(): Int { val m = wm.currentWindowMetrics; val safe = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); return maxOf(0, m.bounds.height() - safe.bottom - safe.top - dp(104f)) }
-    private fun hide() { if (shown) { shown = false; runCatching { wm.removeViewImmediate(box) } } }
+    /** Words go to the caption while they are being said, not to the panel as well. Returns whether the caption has them. */
+    private fun captions(s: Status, now: Long): Boolean {
+        val talking = (s.state == State.LISTENING || s.state == State.READING || s.state == State.UNDERSTOOD) && prefs.getBoolean("captions", true)
+        if (talking) captionUntil = now + 650                                   // the last words stay this long; the command does not wait for it
+        else if (now >= captionUntil || s.words.isEmpty() || s.state == State.STOPPING || s.state.finished) { caption.hide(); return false }
+        caption.show(s.words.ifEmpty { "Say a command" }); return talking
+    }
+    private fun hide() { caption.hide(); if (shown) { shown = false; runCatching { wm.removeViewImmediate(box) } } }
     /** Up and down only. A touch that does not move dismisses a finished state. */
     private fun drag() { var y0 = 0f; var from = 0; var moved = false
         box.setOnTouchListener { v, e -> when (e.actionMasked) {
@@ -82,7 +90,7 @@ class Panel(private val service: AccessibilityService) {
     /** Runs [f] on this worker thread while no pixel of the panel is on screen. */
     fun <T> away(f: () -> T): T {
         val gone = CountDownLatch(1); var was = false
-        ui.post { hiding++; was = shown; hide(); gone.countDown() }
+        ui.post { hiding++; was = shown; captionUntil = 0; hide(); gone.countDown() }
         try { check(gone.await(2, TimeUnit.SECONDS)) { "the phone was too busy" }; if (was) Thread.sleep(100); return f() } finally { ui.post { hiding-- } }    // 100 ms: the screen is drawn again without it
     }
     companion object {

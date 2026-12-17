@@ -38,3 +38,4 @@ Direction: Acoustic Architecture, merged with Sound Mass for 2x1 (chosen 2026-12
   Strips: design/motion/spectrum-boxes/. Reviews: design/reviews/spectrum-boxes-*.md.
 - 2026-12-17 Carry eyes: concept fixed by the owner (RoboEyes + picture), states and copy settled in a ChatGPT temporary chat, two motion reviews.
   Strips: design/motion/carry-eyes/. Reviews: design/reviews/carry-eyes-*.md.
+- 2026-12-17 Carry 0.5.0: the approved eyes with a pose per state (PIVOT, PASS) and captions while speaking (concept only). Floating eyes over other apps are built in the carry/body track. Awaiting owner review on the phone.

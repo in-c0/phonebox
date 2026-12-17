@@ -1,10 +1,12 @@
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <string>
 #include <vector>
 #include "whisper.h"
 // One spoken command to text. Shared by the app and hosttest/speech.cpp, so the Mac test runs the phone's settings.
 namespace carry {
+extern std::atomic<bool> speech_drop;       // give up the reading in progress: its words are no longer wanted
 inline whisper_context * speech_load(const char * path) {
     whisper_context_params p = whisper_context_default_params();
     p.use_gpu = false; p.flash_attn = true;
@@ -27,6 +29,7 @@ inline std::string speech_text(whisper_context * c, const float * pcm, int n, st
     // Encoder sized to the clip, not a padded 30 s. Below 512 short commands come back repeated ("Go back. Go back. ..."):
     // 7 of 10 did at the clip's own size, none at 400 or more (hosttest/speech).
     p.audio_ctx = std::min(1500, std::max(512, n / 320 + 64));
+    p.abort_callback = [](void *) { return speech_drop.load(); };
     std::string out;
     if (whisper_full(c, p, pcm, n) == 0)
         for (int i = 0; i < whisper_full_n_segments(c); i++) out += whisper_full_get_segment_text(c, i);

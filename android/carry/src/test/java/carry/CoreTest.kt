@@ -92,6 +92,11 @@ class CoreTest {
         assertEquals("language once, text once", listOf("lang", "text 10"), asked)
         asked.clear(); val b = session("en"); b.pause(FloatArray(10), 100L); reader.queue { }.get(); assertTrue(b.enough(100L)); assertFalse("more was said", b.enough(200L))
         assertEquals("Open Settings and turn on Wi-Fi.", b.text(FloatArray(30), 200L)); assertFalse(b.enough(200L)); assertFalse("lang" in asked)
+        // captions: drafts show words, never end listening, and give way to a reading that counts
+        val said = ArrayList<String>(); val drops = ArrayList<Boolean>(); val gate = java.util.concurrent.CountDownLatch(1)
+        val slow = object : Whisper { override fun lang(pcm: FloatArray) = "en"; override fun drop(on: Boolean) { drops += on; if (on) gate.countDown() }; override fun text(pcm: FloatArray, lang: String): String { if (pcm.size == 7) gate.await(); return "Words ${pcm.size}" } }
+        val c = reader.Session(slow, "en", { said += it }) { true }; c.draft(FloatArray(5)); reader.queue { }.get(); assertEquals(listOf("Words 5"), said); assertFalse(c.enough(0L))
+        c.draft(FloatArray(7)); c.pause(FloatArray(9), 300L); assertEquals("Words 9", c.text(FloatArray(9), 300L)); assertEquals("the dropped draft is not shown", listOf("Words 5", "Words 9"), said); assertFalse("the reading that counts is not dropped", drops.last())
         assertFalse("dictation may go on", Reflex.whole("Type hello", apps)); assertFalse(Reflex.whole("Tap search", apps)); assertTrue(Reflex.whole("뒤로 가줘", apps)); reader.close()
     }
 }

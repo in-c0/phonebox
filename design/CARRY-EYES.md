@@ -2,7 +2,7 @@
 
 Owner, verbatim: “Much better. Lets use it rn in Carry Mobile”.
 
-This replaces the active RoboEyes visual renderer with the approved Shadertoy eye anatomy: solid pearl-white organic silhouettes, dark pupils, no face, no flames, no cyan shadow. The earlier readiness, touch, settings and accessibility contracts below remain unchanged. The old RoboEyes implementation is retained for now; this change does not alter the licensing assessment.
+This replaces the active RoboEyes visual renderer with the approved Shadertoy eye anatomy: solid pearl-white organic silhouettes, dark pupils, no face, no flames, no cyan shadow. The earlier readiness, touch, settings and accessibility contracts below remain unchanged. The old RoboEyes implementation was removed in 0.5.0.
 
 - OpenGL ES 3 fragment shader (`android/carry/src/main/assets/eyes.frag`), 12 continuous values per eye. GPU shader has no timing logic; `EyeMotion` supplies authored trajectories as a replaceable controller. No neural model is trained yet.
 - Real readiness selects ASLEEP; no looping demo. On wake, independent squeeze, peek, stretch and recoil (about 1.1 s). On failed readiness, immediately show the actual reason and finish independent upper/lower-lid close within 120 ms as in the previous acceptance contract. Reduced motion snaps to the target. Normal ready and acting states blink occasionally.
@@ -50,6 +50,10 @@ Asleep, first failed check wins. Text 14sp medium, "Switch greyed out?" 12sp, ta
 
 Awake: tap talks; Stop has its own button. Hold opens settings. Over other apps a panel shows the same eyes, see CARRY-STATUS.md. The face shifts by 0.012 S each minute against burn-in.
 
-## Poses since 0.4.0 (2026-12-17), so that states differ without their word
+## Poses since 0.5.0 (2026-12-17): the approved eyes, one pose per state
 
-Parts of the normal eye. LISTENING 78 % wide, 100 to 130 % high with the microphone. TRANSCRIBING 50 % high. UNDERSTOOD 112 x 85 %, raised. WAITING right eye 40 % high. ACTING 72 %, looking down. CHECKING 60 x 95 %, closer together. DONE a thin raised smile. UNSURE 60 % high, right eye taller, looking left. REFUSED a level lid. FAILED 55 %, tired. STOPPING 30 x 95 %, the pause sign. STOPPED 24 % high. Where the table above differs, this counts.
+`EyeMotion.target` holds the numbers; this says what they mean. Every change starts from the pose on screen and takes 240 ms, falling asleep 120 ms, waking up (only to READY) 1.1 s. No two states overlap more than 75 % (`FaceTest.statesDiffer`; the closest are READY and LISTENING, 71 %).
+
+LISTENING narrower, height +-12 % with the microphone (70 ms up, 160 ms down). TRANSCRIBING half closed, looking down. UNDERSTOOD wide and raised. WAITING even and smaller. THINKING looks up and aside, one lid lower. ACTING lids lowered, looking down at the work. CHECKING narrow, drawn together. DONE smiling lids without pupils. UNSURE one eye larger, looking aside. REFUSED wide, level, calm. FAILED outer corners a little down. STOPPING narrower, drawn apart. STOPPED half open, at rest.
+
+Face screen: `ExpressiveFaceView`, the approved shader. Panel: `SmallEyes`, the same poses drawn as outlines; closed eyes are brighter there, with a 1.2 dp line. RoboEyes (GPL) is gone from the code.
