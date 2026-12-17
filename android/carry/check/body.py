@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Drives Carry's body in an emulator (or a phone over adb) and checks what it does. Usage: body.py <apk> <out dir>
+Needs a debug build. Every check prints the state it judged, so a failure can be read without running it again."""
+import pathlib, re, subprocess, sys, time
+
+APK, OUT = sys.argv[1], pathlib.Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
+PKG = "com.inc0.carry"; results = []
+
+def adb(*a, t=60, raw=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=t)
+    return r.stdout if raw else (r.stdout + r.stderr).decode(errors="replace").strip()
+def sh(c, t=60): return adb("shell", c, t=t)
+def check(name, ok, seen): results.append((name, ok)); print(("PASS " if ok else "FAIL ") + name + "\n     " + str(seen)[:600], flush=True)
+def shot(name): (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True))
+def say(text=None):
+    """Asks the body for its state, after saying something to it."""
+    sh("logcat -c"); sh(f"am broadcast -a {PKG}.BODY -n {PKG}/carry.Shell" + (f" --es say '{text}'" if text else ""))
+    for _ in range(20):
+        o = sh("logcat -d -s CarryBody:I")
+        if "doing=" in o or "no body" in o: break
+        time.sleep(.3)
+    return o
+def state(text=None):
+    o = say(text); s = dict(re.findall(r"(\w+)=(\S+)", o.split("doing=", 1)[-1] and "doing=" + o.split("doing=", 1)[-1])); s["_"] = o[-900:]; return s
+def at(s): return tuple(int(v) for v in s.get("at", "0,0").split(","))
+def top(): return sh("dumpsys activity activities | grep -m1 topResumedActivity")
+def wait(want, secs=12):
+    end = time.time() + secs; s = state()
+    while time.time() < end and not want(s): time.sleep(.7); s = state()
+    return s
+def record(name, secs, act):
+    p = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {secs} /sdcard/{name}.mp4"]); time.sleep(1.2)
+    try: act()
+    finally: p.wait(timeout=secs + 30); adb("pull", f"/sdcard/{name}.mp4", str(OUT / f"{name}.mp4"))
+def tilt(x, y, z=1.0): adb("emu", "sensor", "set", "acceleration", f"{x}:{y}:{z}")
+
+def enable():
+    sh(f"settings put secure enabled_accessibility_services {PKG}/carry.Hands; settings put secure accessibility_enabled 1")
+
+print(adb("install", "-r", "-g", APK, t=300)); sh("svc power stayon true; input keyevent 82; wm dismiss-keyguard")
+tilt(0, 9.7); sh("input keyevent HOME"); time.sleep(3); sh("logcat -c -b all"); enable()
+s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT", 25); shot("01-home")
+check("appears on the home screen and settles", s.get("visible") == "true" and s.get("doing") == "SIT", s["_"])
+print(sh(f"run-as {PKG} sh -c 'grep -rh BODY files | tail -5'"))
+wins = sh("dumpsys window windows | grep -A12 'Window #.*Carry'"); check("its drawing window never takes touches", "NOT_TOUCHABLE" in wins, wins)
+
+for i, (name, start) in enumerate([("settings", "am start -a android.settings.SETTINGS"), ("clock", "am start -a android.intent.action.SHOW_ALARMS"), ("contacts", "am start -a android.intent.action.VIEW -t vnd.android.cursor.dir/contact")]):
+    sh("input keyevent HOME"); time.sleep(1.5)
+    record(f"open-{name}", 7, lambda: sh(start)); s = wait(lambda s: s.get("visible") == "true" and s.get("doing") == "SIT"); shot(f"02-{name}")
+    check(f"is still there in {name}", s.get("visible") == "true", top() + " | " + s["_"])
+
+sh("am force-stop com.android.settings; am start -a android.settings.SETTINGS"); time.sleep(3); s = wait(lambda s: s.get("doing") == "SIT"); a = at(s)
+check("sits on something in Settings", s.get("on", "0") != "0", s["_"])
+def scroll():
+    for _ in range(3): sh("input swipe 540 1700 540 1350 700"); time.sleep(.5)
+record("scroll", 10, scroll); s2 = wait(lambda s: s.get("doing") == "SIT"); shot("03-scrolled")
+check("moves when the list under it scrolls", at(s2) != a and s2.get("visible") == "true", f"{a} -> {at(s2)} " + s2["_"])
+
+# An ordinary tap must reach the app although Carry's window covers the whole screen.
+sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml"); before = top()
+rows = [tuple(map(int, m)) for m in re.findall(r'clickable="true"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)]
+row = next((r for r in rows if r[2] - r[0] > 700 and 500 < r[1] < 1900), None)
+if row: sh(f"input tap {(row[0] + row[2]) // 2} {(row[1] + row[3]) // 2}"); time.sleep(2.5)
+check("a tap goes through to the app", row is not None and top() != before, f"{row} {before} -> {top()}")
+enable(); sh("input keyevent HOME"); s = wait(lambda s: s.get("doing") == "SIT", 20)
+
+def fall(): tilt(8.5, 4.5); time.sleep(4); tilt(0, 9.7)
+a = at(s); seen = []
+def watch():
+    tilt(8.5, 4.5)
+    for _ in range(7): seen.append(state()); time.sleep(.1)
+    tilt(0, 9.7)
+record("tilt", 12, watch); did = {q.get("doing") for q in seen}
+check("a strong tilt makes it lose its hold", bool(did & {"SLIP", "TUMBLE"}), f"{did} {a} -> {[at(q) for q in seen]} {seen[0]['_']}")
+wait(lambda s: s.get("doing") == "SIT", 15)
+s = state("Don't fall when I tilt my phone"); check("understands: don't fall when I tilt my phone", s.get("nature", "1") != "1" and "answer null" not in s["_"], s["_"])
+seen = []; watch(); did = {q.get("doing") for q in seen}; check("and then holds on through the same tilt", not did & {"SLIP", "TUMBLE"}, did)
+
+before = state(); s = state("Move like a curious cat"); check("understands: move like a curious cat", s.get("nature") != before.get("nature"), s["_"])
+record("cat", 12, lambda: sh("am start -a android.settings.SETTINGS")); kept = state()
+pid = sh(f"pidof {PKG}"); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(3); enable(); s = wait(lambda s: "nature" in s, 20)
+check("keeps its changes after its process dies", s.get("nature") == kept.get("nature") and sh(f"pidof {PKG}") != pid, s["_"])
+s = state("undo that"); check("can go back", s.get("nature") != kept.get("nature"), s["_"])
+
+sh("input keyevent HOME"); wait(lambda s: s.get("doing") == "SIT")
+record("notification", 8, lambda: sh("cmd notification post -t Test tag 'A test note'")); check("a notification does not break it", state().get("visible") == "true", state()["_"])
+
+sh(f"pm revoke {PKG} android.permission.RECORD_AUDIO"); time.sleep(3); enable(); time.sleep(2)
+sh("pm clear com.android.camera2; am start -a android.media.action.STILL_IMAGE_CAMERA"); time.sleep(4); t = top(); s = state(); shot("04-dialog")
+if "permission" in t.lower(): check("hides from a permission dialog", s.get("visible") == "false", t + s["_"])
+else: print("SKIP permission dialog: none appeared: " + t)
+
+sh("input keyevent HOME"); time.sleep(2); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); s = wait(lambda s: s.get("doing") == "SIT", 15); shot("05-landscape"); check("stays when the screen turns", s.get("visible") == "true", s["_"]); sh("settings put system user_rotation 0"); time.sleep(2)
+s = wait(lambda s: s.get("ticking") == "false", 15); check("stops drawing at rest", s.get("ticking") == "false", s["_"])
+sh("svc power stayon false; input keyevent SLEEP"); time.sleep(3); s = state(); check("draws nothing with the screen off", s.get("ticking") == "false", s["_"]); sh("input keyevent WAKEUP")
+crash = sh(f"logcat -d -b crash | grep -A25 {PKG}"); check("no crash", not crash, crash or "none")
+(OUT / "log.txt").write_text(sh("logcat -d | tail -4000")); (OUT / "diary.txt").write_text(sh(f"run-as {PKG} sh -c 'grep -rhE \"BODY|NATURE\" files'"))
+bad = [n for n, ok in results if not ok]; print(f"\n{len(results) - len(bad)} of {len(results)} passed" + (": failed " + "; ".join(bad) if bad else "")); sys.exit(bool(bad))
