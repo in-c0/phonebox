@@ -12,6 +12,8 @@ static double now_ms() {
 }
 
 static constexpr llama_seq_id PREFIX = 0, WORK = 1;
+static std::atomic<bool> give_up{false};
+void Engine::cancel_load() { give_up = true; }
 
 std::string StepStats::json() const {
     char b[512];
@@ -25,6 +27,7 @@ std::string StepStats::json() const {
 Engine * Engine::load(const LoadOpts & o, std::string & err) {
     const double t0 = now_ms();
     Engine * e = new Engine();
+    give_up = false;
     e->o_ = o;
     ggml_backend_dev_t gpu = nullptr;
     for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
@@ -39,8 +42,9 @@ Engine * Engine::load(const LoadOpts & o, std::string & err) {
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = o.gpu ? -1 : 0;
     mp.devices = devs;                       // an empty list keeps a CPU run off the GPU entirely
+    mp.progress_callback = [](float, void *) { return !give_up.load(); };
     e->model_ = llama_model_load_from_file(o.model.c_str(), mp);
-    if (!e->model_) { err = "model did not load"; delete e; return nullptr; }
+    if (!e->model_) { err = give_up ? "cancelled" : "model did not load"; delete e; return nullptr; }
 
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = o.n_ctx;
@@ -51,7 +55,7 @@ Engine * Engine::load(const LoadOpts & o, std::string & err) {
     cp.n_threads = cp.n_threads_batch = o.threads;
     cp.offload_kqv = o.gpu;
     cp.op_offload = o.gpu;
-    cp.abort_callback = [](void * p) { return static_cast<Engine *>(p)->cancel_.load(); };
+    cp.abort_callback = [](void * p) { auto * x = static_cast<Engine *>(p); return x->cancel_.load() || (x->loading_ && give_up.load()); };
     cp.abort_callback_data = e;
     e->ctx_ = llama_init_from_model(e->model_, cp);
     if (!e->ctx_) { err = "context did not start"; delete e; return nullptr; }
@@ -69,7 +73,9 @@ Engine * Engine::load(const LoadOpts & o, std::string & err) {
     e->greedy_ = llama_sampler_init_greedy();
     e->load_ms = now_ms() - t0;
     const double t1 = now_ms();
-    if (!e->eval_prefix(err)) { delete e; return nullptr; }
+    e->prefix_from_disk = e->restore_prefix();
+    if (!e->prefix_from_disk) { if (!e->eval_prefix(err)) { if (give_up) err = "cancelled"; delete e; return nullptr; } e->save_prefix(); }
+    e->loading_ = false;                     // a load given up from now on is not this one
     e->prefix_ms = now_ms() - t1;
     return e;
 }
@@ -81,11 +87,36 @@ Engine::~Engine() {
     if (model_) llama_model_free(model_);
 }
 
-bool Engine::eval_text(const std::string & text, llama_seq_id seq, llama_pos & pos, bool logits_last, int & n_tokens) {
-    const llama_vocab * v = llama_model_get_vocab(model_);
+std::vector<llama_token> Engine::tokens(const std::string & text) const {
     std::vector<llama_token> t(text.size() + 8);
-    const int n = llama_tokenize(v, text.data(), (int) text.size(), t.data(), (int) t.size(), false, true);
-    if (n < 0) return false;
+    const int n = llama_tokenize(llama_model_get_vocab(model_), text.data(), (int) text.size(), t.data(), (int) t.size(), false, true);
+    t.resize(std::max(n, 0));
+    return t;
+}
+std::string Engine::prefix_text() const { return "<|im_start|>system\n" + o_.system + "<|im_end|>\n"; }
+
+// The file carries its tokens: a changed system prompt does not match and is read again. The caller names the file after
+// the model, because a state from another model of the same shape would load.
+bool Engine::restore_prefix() {
+    if (o_.saved.empty()) return false;
+    FILE * f = fopen(o_.saved.c_str(), "rb"); if (!f) return false; fclose(f);
+    const std::vector<llama_token> want = tokens(prefix_text());
+    std::vector<llama_token> got(want.size() + 1); size_t n = 0;
+    const bool ok = llama_state_seq_load_file(ctx_, o_.saved.c_str(), PREFIX, got.data(), got.size(), &n) > 0;
+    got.resize(std::min(n, got.size()));
+    if (!ok || got != want) { llama_memory_clear(llama_get_memory(ctx_), true); remove(o_.saved.c_str()); return false; }
+    prefix_pos_ = prefix_tokens_ = (int) n;
+    return true;
+}
+void Engine::save_prefix() {
+    if (o_.saved.empty()) return;
+    const std::vector<llama_token> t = tokens(prefix_text()); const std::string part = o_.saved + ".part";
+    if (llama_state_seq_save_file(ctx_, part.c_str(), PREFIX, t.data(), t.size()) == 0 || rename(part.c_str(), o_.saved.c_str()) != 0) remove(part.c_str());
+}
+
+bool Engine::eval_text(const std::string & text, llama_seq_id seq, llama_pos & pos, bool logits_last, int & n_tokens) {
+    const std::vector<llama_token> t = tokens(text);
+    const int n = (int) t.size();
     llama_batch b = llama_batch_init(1024, 0, 1);
     bool ok = true;
     for (int i = 0; i < n && ok; i += 1024) {
@@ -104,7 +135,7 @@ bool Engine::eval_text(const std::string & text, llama_seq_id seq, llama_pos & p
 bool Engine::eval_prefix(std::string & err) {
     llama_memory_clear(llama_get_memory(ctx_), true);
     prefix_pos_ = 0; prefix_tokens_ = 0;
-    if (!eval_text("<|im_start|>system\n" + o_.system + "<|im_end|>\n", PREFIX, prefix_pos_, false, prefix_tokens_)) {
+    if (!eval_text(prefix_text(), PREFIX, prefix_pos_, false, prefix_tokens_)) {
         err = "system prompt did not evaluate"; prefix_pos_ = 0; return false;
     }
     llama_synchronize(ctx_);

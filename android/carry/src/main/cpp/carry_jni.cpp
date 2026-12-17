@@ -32,18 +32,18 @@ JNIEXPORT jbyteArray JNICALL Java_carry_Native_backends(JNIEnv * e, jclass, jbyt
     return bytes(e, llama_print_system_info());
 }
 // result[0]: error text. Returns 0 on failure.
-JNIEXPORT jlong JNICALL Java_carry_Native_load(JNIEnv * e, jclass, jbyteArray model, jbyteArray mmproj, jbyteArray system, jboolean gpu, jint threads, jint imageTokens, jobjectArray result) {
-    carry::LoadOpts o; o.model = str(e, model); o.mmproj = str(e, mmproj); o.system = str(e, system);
+JNIEXPORT jlong JNICALL Java_carry_Native_load(JNIEnv * e, jclass, jbyteArray model, jbyteArray mmproj, jbyteArray system, jbyteArray saved, jboolean gpu, jint threads, jint imageTokens, jobjectArray result) {
+    carry::LoadOpts o; o.model = str(e, model); o.mmproj = str(e, mmproj); o.system = str(e, system); o.saved = str(e, saved);
     o.gpu = gpu; o.threads = threads; o.image_tokens = imageTokens;
     std::string err;
     Engine * en = Engine::load(o, err);
-    char b[256]; if (en) snprintf(b, sizeof b, "{\"load_ms\":%.0f,\"prefix_ms\":%.0f}", en->load_ms, en->prefix_ms);
+    char b[256]; if (en) snprintf(b, sizeof b, "{\"load_ms\":%.0f,\"prefix_ms\":%.0f,\"prefix_saved\":%s}", en->load_ms, en->prefix_ms, en->prefix_from_disk ? "true" : "false");
     e->SetObjectArrayElement(result, 0, bytes(e, en ? std::string(b) : err));
     if (en) e->SetObjectArrayElement(result, 1, bytes(e, en->info()));
     return (jlong) en;
 }
 JNIEXPORT void JNICALL Java_carry_Native_free(JNIEnv *, jclass, jlong h) { delete (Engine *) h; }
-JNIEXPORT void JNICALL Java_carry_Native_cancel(JNIEnv *, jclass, jlong h) { if (h) ((Engine *) h)->cancel(); }
+JNIEXPORT void JNICALL Java_carry_Native_cancel(JNIEnv *, jclass, jlong h) { if (h) ((Engine *) h)->cancel(); else Engine::cancel_load(); }
 // result: [reply, stats json, error]
 JNIEXPORT jboolean JNICALL Java_carry_Native_step(JNIEnv * e, jclass, jlong h, jbyteArray user, jbyteArray rgb, jint w, jint ht, jbyteArray prefill, jint maxTokens, jboolean useCache, jobjectArray result) {
     std::string out, err; carry::StepStats st;
@@ -57,6 +57,11 @@ JNIEXPORT jlong JNICALL Java_carry_Native_sttLoad(JNIEnv * e, jclass, jbyteArray
     return (jlong) carry::speech_load(str(e, path).c_str());
 }
 JNIEXPORT void JNICALL Java_carry_Native_sttFree(JNIEnv *, jclass, jlong h) { if (h) whisper_free((whisper_context *) h); }
+JNIEXPORT jbyteArray JNICALL Java_carry_Native_sttLang(JNIEnv * e, jclass, jlong h, jfloatArray pcm, jint threads) {
+    const jsize n = e->GetArrayLength(pcm);
+    std::vector<float> a(n); e->GetFloatArrayRegion(pcm, 0, n, a.data());
+    return bytes(e, carry::speech_lang((whisper_context *) h, a.data(), n, threads));
+}
 JNIEXPORT jbyteArray JNICALL Java_carry_Native_stt(JNIEnv * e, jclass, jlong h, jfloatArray pcm, jbyteArray lang, jint threads) {
     const jsize n = e->GetArrayLength(pcm);
     std::vector<float> a(n); e->GetFloatArrayRegion(pcm, 0, n, a.data());

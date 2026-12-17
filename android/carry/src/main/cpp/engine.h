@@ -16,6 +16,7 @@ namespace carry {
 
 struct LoadOpts {
     std::string model, mmproj, system;
+    std::string saved;         // where the evaluated system prompt is kept between starts; empty: not kept
     bool gpu = false;          // offload the language model and vision encoder to the first GPU device
     int threads = 4;
     int n_ctx = 4096;
@@ -39,12 +40,18 @@ public:
     bool step(const std::string & user, const uint8_t * rgb, int w, int h, const std::string & prefill,
               const std::string & stop, int max_tokens, bool use_cache, std::string & out, StepStats & st, std::string & err);
     void cancel() { cancel_ = true; }
+    static void cancel_load();   // gives up a load in progress; err is then "cancelled"
+    bool prefix_from_disk = false;
     std::string info() const { return info_; }
     double load_ms = 0, prefix_ms = 0;
 
 private:
     Engine() = default;
     bool eval_prefix(std::string & err);
+    bool restore_prefix();
+    void save_prefix();
+    std::vector<llama_token> tokens(const std::string & text) const;
+    std::string prefix_text() const;
     bool eval_text(const std::string & text, llama_seq_id seq, llama_pos & pos, bool logits_last, int & n_tokens);
     LoadOpts o_;
     llama_model * model_ = nullptr;
@@ -55,6 +62,7 @@ private:
     int prefix_tokens_ = 0;
     std::string info_;
     std::atomic<bool> cancel_{false};
+    std::atomic<bool> loading_{true};
 };
 
 } // namespace carry

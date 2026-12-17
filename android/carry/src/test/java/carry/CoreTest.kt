@@ -81,4 +81,14 @@ class CoreTest {
         assertNull("another repository", pick(r("carry-v7", host = "https://github.com/else/where/")))
         assertNull(pick())
     }
+    @Test fun readsWhileTheOwnerTalks() {
+        val asked = ArrayList<String>(); val reader = Reader()
+        val w = object : Whisper { override fun lang(pcm: FloatArray): String { asked += "lang"; return "en" }; override fun text(pcm: FloatArray, lang: String): String { asked += "text ${pcm.size}"; return if (pcm.size < 20) "Open Settings." else "Open Settings and turn on Wi-Fi." } }
+        val apps = listOf(App("Settings", "s")); fun session(l: String) = reader.Session(w, l) { Reflex.whole(it, apps) }
+        val a = session("auto"); a.voice(FloatArray(5)); a.pause(FloatArray(10), 100L); assertEquals("Open Settings.", a.text(FloatArray(12), 100L)); assertTrue(a.enough(100L))
+        assertEquals("language once, text once", listOf("lang", "text 10"), asked)
+        asked.clear(); val b = session("en"); b.pause(FloatArray(10), 100L); reader.queue { }.get(); assertTrue(b.enough(100L)); assertFalse("more was said", b.enough(200L))
+        assertEquals("Open Settings and turn on Wi-Fi.", b.text(FloatArray(30), 200L)); assertFalse(b.enough(200L)); assertFalse("lang" in asked)
+        assertFalse("dictation may go on", Reflex.whole("Type hello", apps)); assertFalse(Reflex.whole("Tap search", apps)); assertTrue(Reflex.whole("뒤로 가줘", apps)); reader.close()
+    }
 }

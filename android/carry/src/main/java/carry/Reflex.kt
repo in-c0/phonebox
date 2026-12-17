@@ -66,6 +66,9 @@ object Reflex {
         return null
     }
 
+    /** Safe to act on without waiting for more words. Dictation and names to tap may go on after a pause. */
+    fun whole(said: String, apps: List<App>) = when (parse(said, apps)) { is Act.Open, is Act.Global, is Act.Scroll, Act.Stop -> true; else -> false }
+
     /** Exact name, then alias, then one unambiguous prefix. Two candidates mean the model decides. */
     fun app(name: String, apps: List<App>): App? {
         val q = norm(name); val names = listOfNotNull(q, ALIAS[q])
