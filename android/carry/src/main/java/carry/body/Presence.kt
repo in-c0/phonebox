@@ -111,7 +111,7 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
     fun use() { ui.post { mind.nature = natures.now.nature; size(); stir() } }
 
     private val power = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { awake = i.action != Intent.ACTION_SCREEN_OFF
-        if (awake) { if (enabled) open(); sight.changed(true); stir() } else { report("screen off"); hide(); senses.rate(Senses.Rate.OFF); keep(); halt() }       // hidden until the next look: what comes up may be the lock screen } }
+        if (awake) { if (enabled) open(); sight.changed(true); stir() } else { report("screen off"); hide(); senses.rate(Senses.Rate.OFF); keep(); halt() } } }       // hidden until the next look: what comes up may be the lock screen
     private val displays = object : DisplayManager.DisplayListener { override fun onDisplayAdded(i: Int) = moved(); override fun onDisplayRemoved(i: Int) = moved(); override fun onDisplayChanged(i: Int) = moved()
         private fun moved() { val l = lit() ?: return; if (enabled && l.displayId != display) { log("BODY moves to display ${l.displayId}"); senses.ignoreAMoment(); open() } else if (stage != null && senses.turned != l.rotation) measure() } }
 
