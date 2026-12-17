@@ -84,15 +84,15 @@ class Presence(private val s: AccessibilityService, private val closed: (String)
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> if (e.windowChanges and (AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED) != 0) another() else sight.changed(true)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> sight.scrolled()
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> if (e.className?.contains("Toast") != true) { now.notice(null); stir() }
-            else -> { if (!touched) noHand(); sight.changed(false) }       // a new button may be under it: no touch until it has looked
+            else -> { if (!touched && e.packageName?.toString() == under) noHand(); sight.changed(false) }       // a new button may be under it: no touch until it has looked
         }
     }
     private fun secret() = Scene("", sight.room, secret = true)
     /** Another window is in front. It may be a secret one: without an answer in time Carry leaves, and comes back when it knows. */
     private fun another() { if (asked == 0L) ui.postDelayed(slow, 300); asked = SystemClock.uptimeMillis(); sight.changed(true) }
-    private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
+    private var under = ""; private var asked = 0L; private val slow = Runnable { if (asked != 0L) hide() }
     private fun hide() { now.see(secret()); noHand(); place() }
-    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; ui.removeCallbacks(slow); typing = sc.keyboard != null
+    private fun saw(sc: Scene) { if (stage == null || !awake || sc.at < asked) return; asked = 0; under = sc.app; ui.removeCallbacks(slow); typing = sc.keyboard != null
         now.see(sc); sight.rideOn(mind.sitsOn); if (!mind.visible) noHand() else if (mind.resting) touchable() else grip(0); if (!mind.resting) stir() else place() }
     /** Carry's other half says what it is doing, so that the eyes are true. */
     fun work(w: Work) { if (w != mind.work) ui.post { now.work = w; stir() } }
