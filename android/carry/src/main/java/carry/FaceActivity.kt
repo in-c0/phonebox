@@ -59,7 +59,7 @@ class FaceActivity : Activity() {
         Fix.DOWNLOAD -> Fetch.start(this)
         Fix.WAKE -> CarryService.wake()
         Fix.RETRY -> CarryService.retry()
-        null -> if (!Fetch.running) CarryService.toggle(this)        // loading or hot: simple commands work
+        null -> {}                                        // nothing to press: the text says what it is waiting for
     } }
     override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) {
         CarryService.start(this)
@@ -94,7 +94,8 @@ class AssistActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val a = CarryService.asleep(this)
-        if (a?.fix in listOf(Fix.ALLOW_MIC, Fix.ALLOW_NOTES, Fix.ACCESSIBILITY, Fix.DOWNLOAD) || Fetch.running) startActivity(Intent(this, FaceActivity::class.java)) else CarryService.talk(this)
+        if (a == null || CarryService.busy) CarryService.talk(this)
+        else { if (a.fix == Fix.WAKE) CarryService.wake(); startActivity(Intent(this, FaceActivity::class.java)) }   // asleep: show why
         finish()
     }
 }

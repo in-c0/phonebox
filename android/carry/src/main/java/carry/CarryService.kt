@@ -18,7 +18,7 @@ import kotlin.concurrent.withLock
 
 /**
  * Keeps the models in memory between commands and runs one command at a time. The model
- * loads on its own thread, so a command that does not need it never waits for it. A foreground service, because Android
+ * loads on its own thread; until it is there, Carry does not listen. A foreground service, because Android
  * reclaims a background process of this size first. It holds a wake lock only while a command runs, and has no timers.
  */
 class CarryService : Service() {
@@ -143,6 +143,8 @@ class CarryService : Service() {
     // ---- one command
     private fun hear() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { say("Carry needs the microphone. Open Carry to allow it."); return }
+        // Asleep means not listening, however the press arrived. Say why instead.
+        asleep(this)?.let { a -> if (a.fix == Fix.WAKE) wake(); say(if (a.fix == Fix.WAKE) "Waking up. Talk when the eyes open." else "Carry is asleep. ${a.reason}"); return }
         buzz(); feel(Look.LISTENING)                  // answer the press at once, whatever happens next
         begin {
             if (ears == 0L) loadEars()
