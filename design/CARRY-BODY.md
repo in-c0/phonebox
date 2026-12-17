@@ -53,3 +53,16 @@ Native: Android does it. Imitated: it only looks that way. All from code and doc
 
 ## Not built
 Peeking and hiding; hiding in video and games; a settings page with history, undo and off switch; settings that obey spoken changes; avoiding Carry's own status panel.
+
+## Following a row: measured
+
+Emulator (Android 15, 60 Hz), Settings list, six slow swipes, recorded from the host, `android/carry/check/follow.py`. SYNTHETIC: not a phone.
+
+| build | recording | moving frames | row speed p95, px a frame | error median | error p95 | after it stops |
+|---|---|---|---|---|---|---|
+| before | old1, old2 | 223, 60 | 18, 56 | 22, 69 | 60, 207 | 4, 232 |
+| first version of following | new1, new2 | 200, 77 | 20, 57 | 4, 6 | 16, 54 | 0, 0 |
+| now | now1, now2, now3 | 234, 122, 140 | 16, 27, 36 | 2, 4, 4 | 11, 12, 22 | 2, 0, 2 |
+
+The computer was busy (load 60 to 110), so frames were dropped and rows jumped further than they would on an idle one. Limit (C04): 12 px or one
+frame of scrolling, whichever is larger. "Before" is not a build with following switched off, so C04's negative control is still open.
